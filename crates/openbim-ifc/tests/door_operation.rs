@@ -14,7 +14,7 @@ mod door_support;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 use door_support::*;
-use ifc::{door_operation, DoorOperationType, LeafMotion, PanelPosition, Side};
+use ifc::{door_operation, DoorOperationType, LeafMotion, PanelPosition, PanelSource, Side};
 use ifc_properties::{ExactSource, SchemaVersion};
 
 const IFC4: SchemaVersion = SchemaVersion::Ifc4;
@@ -45,14 +45,19 @@ fn single_swing_left_hinges_at_the_origin_and_opens_to_positive_y() {
     let op = door_operation(&door.model(), DOOR).expect("derivable");
     assert_eq!(op.operation, DoorOperationType::SingleSwingLeft);
     assert_eq!(op.operation_source, ExactSource::Type(DOOR_TYPE));
-    assert_eq!(op.panel_source, ExactSource::Type(DOOR_TYPE));
+    assert_eq!(
+        op.panel_source,
+        PanelSource::Stated {
+            source: ExactSource::Type(DOOR_TYPE)
+        }
+    );
     assert_near(op.overall_width, 0.9);
     let [leaf] = &op.leaves[..] else {
         panic!("one leaf: {:?}", op.leaves)
     };
     // `PanelWidth` `$` is the schema's documented 1: the whole opening.
     assert_near(leaf.width, 0.9);
-    assert_eq!(leaf.panel_set, EntityId(20));
+    assert_eq!(leaf.panel_set, Some(EntityId(20)));
     assert_eq!(leaf.position, PanelPosition::Left);
     assert_eq!(leaf.motion, LeafMotion::Swing);
     assert_eq!(leaf.hinge_side, Some(Side::Left));
@@ -330,7 +335,12 @@ fn operation_type_precedence_between_occurrence_and_type() {
     let op = door_operation(&untyped.model(), DOOR).expect("derivable");
     assert_eq!(op.operation, DoorOperationType::SingleSwingRight);
     assert_eq!(op.operation_source, ExactSource::Occurrence);
-    assert_eq!(op.panel_source, ExactSource::Occurrence);
+    assert_eq!(
+        op.panel_source,
+        PanelSource::Stated {
+            source: ExactSource::Occurrence
+        }
+    );
 
     // Both, agreeing: stated on the occurrence.
     let mut both = door.clone();
@@ -352,10 +362,15 @@ fn the_occurrence_panel_sets_replace_the_types_never_mix() {
         (41, panel(IFC4, 41, "SWINGING", "RIGHT", Some("0.75"))),
     ];
     let op = door_operation(&door.model(), DOOR).expect("derivable");
-    assert_eq!(op.panel_source, ExactSource::Occurrence);
+    assert_eq!(
+        op.panel_source,
+        PanelSource::Stated {
+            source: ExactSource::Occurrence
+        }
+    );
     assert_eq!(
         (op.leaves[0].panel_set, op.leaves[1].panel_set),
-        (EntityId(40), EntityId(41))
+        (Some(EntityId(40)), Some(EntityId(41)))
     );
     assert_near(op.leaves[0].width, 0.225);
 }

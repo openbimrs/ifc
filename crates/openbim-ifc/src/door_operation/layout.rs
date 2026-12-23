@@ -44,7 +44,9 @@ pub(super) enum Motion {
 /// A leaf placed along the width, in fractions of `OverallWidth`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Placed {
-    pub(super) set: EntityId,
+    /// The panel set it was read from; `None` when derived from the
+    /// operation type.
+    pub(super) set: Option<EntityId>,
     pub(super) position: PanelPosition,
     pub(super) motion: Motion,
     /// Low-x edge of the closed leaf.
@@ -131,6 +133,61 @@ pub(super) fn place_leaves(
     }
 }
 
+/// Whether `operation` fixes its leaves without panel sets: one leaf of the
+/// full width for a single swing, two equal leaves for a double door that
+/// swings (#625). Every other operation needs its panels stated.
+pub(super) fn derivable(operation: DoorOperationType) -> bool {
+    use DoorOperationType as T;
+    matches!(
+        operation,
+        T::SingleSwingLeft
+            | T::SingleSwingRight
+            | T::DoubleDoorSingleSwing
+            | T::DoubleDoorDoubleSwing
+    )
+}
+
+/// The leaves a [`derivable`] operation implies, as the table above lays
+/// them out with the panel widths a stated door would carry: 1 for the
+/// single leaf, 0.5 each for the pair. A single leaf's position is
+/// `NOTDEFINED`, since nothing states one; the pair's are LEFT and RIGHT.
+pub(super) fn derive(operation: DoorOperationType) -> Vec<Placed> {
+    use DoorOperationType as T;
+    use Side::{Left, Right};
+    let leaf = |position, motion, start, width| Placed {
+        set: None,
+        position,
+        motion,
+        start,
+        width,
+    };
+    let pair = |left, right| {
+        vec![
+            leaf(PanelPosition::Left, left, 0.0, 0.5),
+            leaf(PanelPosition::Right, right, 0.5, 0.5),
+        ]
+    };
+    match operation {
+        T::SingleSwingLeft => vec![leaf(
+            PanelPosition::NotDefined,
+            Motion::Swing(Left),
+            0.0,
+            1.0,
+        )],
+        T::SingleSwingRight => {
+            vec![leaf(
+                PanelPosition::NotDefined,
+                Motion::Swing(Right),
+                0.0,
+                1.0,
+            )]
+        }
+        T::DoubleDoorSingleSwing => pair(Motion::Swing(Left), Motion::Swing(Right)),
+        T::DoubleDoorDoubleSwing => pair(Motion::DoubleSwing(Left), Motion::DoubleSwing(Right)),
+        other => unreachable!("{other:?} is not derivable"),
+    }
+}
+
 fn mismatch(panel: &Panel, attribute: &'static str) -> DoorOperationError {
     DoorOperationError::PanelMismatch {
         set: panel.set,
@@ -189,7 +246,7 @@ fn single(
         }
     };
     Ok(vec![Placed {
-        set: panel.set,
+        set: Some(panel.set),
         position: panel.position,
         motion,
         start,
@@ -252,14 +309,14 @@ fn pair_with(
     }
     Ok(vec![
         Placed {
-            set: ordered[0].set,
+            set: Some(ordered[0].set),
             position: PanelPosition::Left,
             motion: motions[0],
             start: 0.0,
             width: widths[0],
         },
         Placed {
-            set: ordered[1].set,
+            set: Some(ordered[1].set),
             position: PanelPosition::Right,
             motion: motions[1],
             start: 1.0 - widths[1],

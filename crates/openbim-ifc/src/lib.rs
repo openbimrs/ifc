@@ -365,8 +365,9 @@ mod window_operation;
 #[cfg(all(feature = "geometry-select", feature = "properties"))]
 pub use {
     door_operation::{
-        door_operation, DoorOperation, DoorOperationError, DoorOperationType, Leaf, LeafMotion,
-        PanelPosition, RefusedOperation,
+        door_operation, door_operation_with, DoorOperation, DoorOperationError,
+        DoorOperationOptions, DoorOperationType, Leaf, LeafMotion, PanelPosition, PanelSource,
+        RefusedOperation,
     },
     operation::{Sector, Side},
     window_operation::{
