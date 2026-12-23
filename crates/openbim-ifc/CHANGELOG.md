@@ -12,6 +12,16 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#625)
+
+- `door_operation_with` and `DoorOperationOptions::derive_without_panels`: opt in to deriving the leaves of a door that carries no `IfcDoorPanelProperties` from its operation type. `SINGLE_SWING_LEFT`/`_RIGHT` gives one leaf of the full width; `DOUBLE_DOOR_SINGLE_SWING` and `DOUBLE_DOOR_DOUBLE_SWING` give two equal leaves at LEFT and RIGHT. Every other operation still refuses with `NoPanelProperties`, and refused operations and a missing `OverallWidth` stay refused. `door_operation` is unchanged and refuses as before.
+
+### Changed (#625)
+
+- Breaking: `DoorOperation::panel_source` is now `PanelSource` instead of `ExactSource`: `PanelSource::Stated { source }` carries the former value, and `PanelSource::OperationType` marks derived leaves (the operation type's origin stays in `operation_source`). `Leaf::panel_set` is now `Option<EntityId>`: `Some` for every stated leaf, `None` for a derived one. Migrate `op.panel_source` to `PanelSource::Stated { source } => source` and `leaf.panel_set` to `leaf.panel_set.expect(..)` or a match.
+
+Semver: minor (pre-1.0 breaking).
+
 ## [0.42.0] - 2026-11-09
 
 ### Fixed (#610)
