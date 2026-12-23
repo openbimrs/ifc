@@ -209,7 +209,7 @@ pub struct StagedAuthoring {
     /// Per operation, the id of the entity it produces.
     pub ids: Vec<Option<EntityId>>,
     /// Per operation, what a [`AuthorOp::RemoveProduct`],
-    /// [`AuthorOp::Purge`], [`AuthorOp::UnassignRepresentation`] or
+    /// [`AuthorOp::RemoveRelationship`], [`AuthorOp::Purge`], [`AuthorOp::UnassignRepresentation`] or
     /// [`AuthorOp::RemoveRepresentation`] would remove and keep: staging is
     /// the dry run.
     pub reports: Vec<Option<RemovalReport>>,
@@ -234,7 +234,7 @@ pub struct AuthoringOutcome {
     /// them.
     pub removed: Vec<EntityId>,
     /// Per operation, what a [`AuthorOp::RemoveProduct`],
-    /// [`AuthorOp::Purge`], [`AuthorOp::UnassignRepresentation`] or
+    /// [`AuthorOp::RemoveRelationship`], [`AuthorOp::Purge`], [`AuthorOp::UnassignRepresentation`] or
     /// [`AuthorOp::RemoveRepresentation`] removed and kept, and why.
     pub reports: Vec<Option<RemovalReport>>,
     /// Per operation, what an [`AuthorOp::CopyProduct`] or
