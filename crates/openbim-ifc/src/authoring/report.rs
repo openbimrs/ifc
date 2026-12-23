@@ -2,7 +2,8 @@
 
 use ifc_model::EntityId;
 
-/// What [`AuthorOp::RemoveProduct`](super::AuthorOp::RemoveProduct) or
+/// What [`AuthorOp::RemoveProduct`](super::AuthorOp::RemoveProduct),
+/// [`AuthorOp::RemoveRelationship`](super::AuthorOp::RemoveRelationship) or
 /// [`AuthorOp::Purge`](super::AuthorOp::Purge) removed, and what it kept
 /// and why. Every list is in id order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,7 +15,9 @@ pub struct RemovalReport {
     /// Entities the cascade reached and kept, each with its reason.
     pub kept: Vec<KeptEntity>,
     /// Relationships and presentation layer assignments that lost a
-    /// removed member from a list and stay, relating the rest.
+    /// removed member from a list and stay, relating the rest, and
+    /// relationships whose optional reference to a removed relationship was
+    /// unset ([`AuthorOp::RemoveRelationship`](super::AuthorOp::RemoveRelationship)).
     pub detached: Vec<EntityId>,
     /// Placements that were relative to a removed placement, re-based onto
     /// the nearest kept ancestor with the composed transform

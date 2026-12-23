@@ -18,6 +18,12 @@ everything released before per-crate changelogs began.
 
 Semver: follows `ifc-geometry`.
 
+### Added (#721)
+
+- `AuthorOp::RemoveRelationship` removes an `IfcRelationship` with the resources only it uses, by the cascade rules of `RemoveProduct`: a space boundary goes with its `ConnectionGeometry`, a property set with its last relationship. Shared resources, related objects and definitions stay and are reported in the `RemovalReport`; nothing else unreferenced is touched. Another relationship's optional reference to it (`ParentBoundary`, `CorrespondingBoundary`) is unset and that relationship reported as detached.
+
+Semver: minor (additive).
+
 ## [0.43.0] - 2026-12-23
 
 ### Added (#625)
