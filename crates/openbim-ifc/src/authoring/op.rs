@@ -83,6 +83,33 @@ pub enum AuthorOp {
         /// What to do where the removal would otherwise be refused.
         options: RemoveProductOptions,
     },
+    /// Remove an objectified relationship with the resources only it uses,
+    /// by the cascade rules of [`Self::RemoveProduct`] (#721). Produces
+    /// nothing; the batch outcome carries a
+    /// [`RemovalReport`](super::RemovalReport).
+    ///
+    /// For an `IfcRelSpaceBoundary` that is its `ConnectionGeometry` down to
+    /// the points and directions no one else uses; for an
+    /// `IfcRelDefinesByProperties`, the property set when no other object
+    /// has it; for an `IfcRelAssociatesMaterial`, the layer set usage. The
+    /// objects it relates stay, and so do definitions and whatever an entity
+    /// that stays still uses; each is reported with the reason. Nothing else
+    /// unreferenced in the model is touched.
+    ///
+    /// Another relationship may name it in an optional attribute (the
+    /// `ParentBoundary` of an inner space boundary, the
+    /// `CorrespondingBoundary` of a second level one). That attribute is
+    /// unset, and the relationship stays and is reported as detached.
+    ///
+    /// Refused with [`NotA`] for anything but an `IfcRelationship`, and with
+    /// [`StillReferenced`] when an entity that stays cannot do without it.
+    ///
+    /// [`NotA`]: super::AuthoringFailure::NotA
+    /// [`StillReferenced`]: super::AuthoringFailure::StillReferenced
+    RemoveRelationship {
+        /// The `IfcRelationship` to remove.
+        relationship: EntityId,
+    },
     /// Remove unreferenced entities. Without classes: every entity that is
     /// not an `IfcRoot` and that no `IfcRoot` reaches through references,
     /// nor annotates something reached (a styled item, a layer
@@ -446,6 +473,9 @@ impl AuthorOp {
             Self::Create { .. } | Self::OwnerHistory(_) | Self::Purge(_) => {}
             Self::Edit { entity, .. }
             | Self::Remove { entity }
+            | Self::RemoveRelationship {
+                relationship: entity,
+            }
             | Self::ReassignClass { entity, .. }
             | Self::RemoveProduct {
                 product: entity, ..
