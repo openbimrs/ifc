@@ -17,18 +17,19 @@ use ifc_properties::{
 };
 use ifc_schema::Schema;
 
-use super::{layout, DoorOperationError, DoorOperationType, PanelPosition};
+use super::{layout, DoorOperationError, DoorOperationType, PanelPosition, PanelSource};
 use crate::operation;
 
 /// Everything the derivation needs, read and validated.
 pub(super) struct DoorInputs {
     pub(super) operation: DoorOperationType,
     pub(super) operation_source: ExactSource,
-    pub(super) panel_source: ExactSource,
+    pub(super) panel_source: PanelSource,
     /// Metres.
     pub(super) overall_width: f64,
     /// World transform in metres.
     pub(super) world: Transform,
+    /// Empty when the leaves are derived from the operation type.
     pub(super) panels: Vec<Panel>,
 }
 
@@ -43,7 +44,13 @@ pub(super) struct Panel {
     pub(super) width: Option<f64>,
 }
 
-pub(super) fn read_door(model: &Model, door: EntityId) -> Result<DoorInputs, DoorOperationError> {
+/// `derive` admits a door without panel sets whose operation type alone
+/// fixes its leaves ([`layout::derivable`]); it then has no panels.
+pub(super) fn read_door(
+    model: &Model,
+    door: EntityId,
+    derive: bool,
+) -> Result<DoorInputs, DoorOperationError> {
     let version = exact_schema(model)?;
     let schema = ifc_schema::for_version(version).expect("exact releases are bundled");
     let entity = model
@@ -66,8 +73,18 @@ pub(super) fn read_door(model: &Model, door: EntityId) -> Result<DoorInputs, Doo
     let overall_width = operation::positive_length(model, schema, door, entity, "OverallWidth")
         .map_err(DoorOperationError::read)?
         .ok_or(DoorOperationError::MissingOverallWidth { door })?;
-    let (panel_source, panels) = governing_panels(door, &sets)?;
-    let panels = panels.iter().map(panel).collect::<Result<_, _>>()?;
+    let (panel_source, panels) = match governing_panels(door, &sets) {
+        Ok((source, panels)) => (
+            PanelSource::Stated { source },
+            panels.iter().map(panel).collect::<Result<_, _>>()?,
+        ),
+        Err(DoorOperationError::NoPanelProperties { .. })
+            if derive && layout::derivable(operation) =>
+        {
+            (PanelSource::OperationType, Vec::new())
+        }
+        Err(error) => return Err(error),
+    };
     let world = operation::world_transform(model, door).map_err(DoorOperationError::read)?;
     Ok(DoorInputs {
         operation,
