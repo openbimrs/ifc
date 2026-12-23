@@ -172,6 +172,29 @@ fn both_resolutions_give_one_verdict() {
             lenient(&units(&[], "#20=IFCSITE($);\n#11=IFCSITE(#1;#20,#46);\n")),
             Verdict::Incomplete,
         ),
+        // An assignment without a length unit is undeclared, unless a skip may
+        // have swallowed the record that declares it (#685).
+        (
+            "undeclared unit",
+            lenient(&units(&[(9, "#9=IFCUNITASSIGNMENT((#2));")], "")),
+            Verdict::Refused,
+        ),
+        (
+            "undeclared unit after a held-id skip",
+            lenient(&units(
+                &[(9, "#9=IFCUNITASSIGNMENT((#2));")],
+                "#20=IFCSITE($);\n#11=IFCSITE(#1;#20,#46);\n",
+            )),
+            Verdict::Incomplete,
+        ),
+        (
+            "no assignment after a held-id skip",
+            lenient(&units(
+                &[(10, "#10=IFCPROJECT('p',$,'P',$,$,$,$,$,$);")],
+                "#20=IFCSITE($);\n#11=IFCSITE(#1;#20,#46);\n",
+            )),
+            Verdict::Incomplete,
+        ),
         (
             "skipped project",
             lenient(&units(&[(10, "#10=XXBROKEN(;")], "")),

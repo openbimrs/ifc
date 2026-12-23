@@ -39,9 +39,24 @@ impl Damage {
         if self.0.records_lost() {
             self.incomplete()
         } else {
+            self.undeclared(None, None)
+        }
+    }
+
+    /// The refusal for a length unit the project does not declare. A skip
+    /// that names an id a kept record holds may have swallowed the record that
+    /// declares it, so the unit is then not shown to be undeclared (#685).
+    pub(super) fn undeclared(
+        &self,
+        project: Option<EntityId>,
+        assignment: Option<EntityId>,
+    ) -> GeometryError {
+        if self.0.held_id_skipped() {
+            self.incomplete()
+        } else {
             GeometryError::LengthUnitUndeclared {
-                project: None,
-                assignment: None,
+                project,
+                assignment,
             }
         }
     }
