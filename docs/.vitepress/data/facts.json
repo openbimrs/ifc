@@ -205,10 +205,10 @@
           "url": "https://crates.io/crates/ifc-properties"
         }
       ],
-      "released": "0.10.7",
-      "released_date": "2026-11-09",
+      "released": "0.11.0",
+      "released_date": "2026-12-23",
       "status": "implemented",
-      "version": "0.10.7"
+      "version": "0.11.0"
     },
     "ifc-resource": {
       "description": "Construction resources: labour, equipment, material, crew, subcontract.",
@@ -400,10 +400,10 @@
           "url": "https://crates.io/crates/openbim-ifc"
         }
       ],
-      "released": "0.42.0",
-      "released_date": "2026-11-09",
+      "released": "0.43.0",
+      "released_date": "2026-12-23",
       "status": "implemented",
-      "version": "0.42.0"
+      "version": "0.43.0"
     },
     "openbim-ifc-binding-core": {
       "description": "Host-independent core shared by the openbim-ifc language bindings (WebAssembly, C ABI, Python).",

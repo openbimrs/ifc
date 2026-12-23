@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-23
+
 ### Added (#625)
 
 - `door_operation_with` and `DoorOperationOptions::derive_without_panels`: opt in to deriving the leaves of a door that carries no `IfcDoorPanelProperties` from its operation type. `SINGLE_SWING_LEFT`/`_RIGHT` gives one leaf of the full width; `DOUBLE_DOOR_SINGLE_SWING` and `DOUBLE_DOOR_DOUBLE_SWING` give two equal leaves at LEFT and RIGHT. Every other operation still refuses with `NoPanelProperties`, and refused operations and a missing `OverallWidth` stay refused. `door_operation` is unchanged and refuses as before.
@@ -1638,7 +1640,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.42.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.43.0...HEAD
+[0.43.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.43.0
 [0.42.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.42.0
 [0.41.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.41.0
 [0.40.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.40.0

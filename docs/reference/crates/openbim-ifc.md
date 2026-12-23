@@ -11,7 +11,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.42.0 (2026-11-09) |
+| Latest release | 0.43.0 (2026-12-23) |
 | Registries | [crates.io `openbim-ifc`](https://crates.io/crates/openbim-ifc) |
 | API documentation | [rustdoc](/api/rustdoc/ifc/index.html){target="_self"} · [docs.rs](https://docs.rs/openbim-ifc) |
 | Source | [`crates/openbim-ifc/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc) |
@@ -103,65 +103,22 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 
 ## Changes
 
-Latest release, 0.42.0 (2026-11-09):
+Latest release, 0.43.0 (2026-12-23):
 
-### Fixed (#610)
+### Added (#625)
 
-- `product_meshes` triangle order is deterministic: `axiolid-mesh-compile` 0.3.44 flips Delaunay edges deterministically (axiolid/kernel#425), so a product's mesh no longer differs from call to call or between a subset and the whole model. Floor raised to 0.3.44.
+- `door_operation_with` and `DoorOperationOptions::derive_without_panels`: opt in to deriving the leaves of a door that carries no `IfcDoorPanelProperties` from its operation type. `SINGLE_SWING_LEFT`/`_RIGHT` gives one leaf of the full width; `DOUBLE_DOOR_SINGLE_SWING` and `DOUBLE_DOOR_DOUBLE_SWING` give two equal leaves at LEFT and RIGHT. Every other operation still refuses with `NoPanelProperties`, and refused operations and a missing `OverallWidth` stay refused. `door_operation` is unchanged and refuses as before.
 
-### Changed (#705)
+### Changed (#625)
 
-- `material_layer_bounds` and `material_layer_meshes` accept a layered Body of several coaxial extrusions, such as a wall interrupted at a crossing (see `ifc-geometry`).
-
-### Changed (#706)
-
-- Breaking: `MaterialLayerMeshes` positions are now in the object frame `bounds` is stated in, whatever the representation context's `WorldCoordinateSystem`, and `MaterialLayerMeshes::world` is the Body's full frame (the context frame above the product's placement), so `world` applied to a position is still its world position. Results for an identity context frame are unchanged; with another one, positions no longer carry the context frame and `world` includes it.
-
-### Added (#709)
-
-- `History::rollback` (re-exported from `ifc-model`): undoes the newest entry
-  and drops it, leaving nothing to redo.
-
-Semver: minor (additive).
-
-### Changed (#603)
-
-- Breaking: `ColourResolver` reports the colour that all materials of a layer, profile or constituent set state as `ColourSource::MaterialSet { definition, materials }` naming the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) and the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct), instead of `Material` of the first. A set of one material keeps `Material`; differing styles stay `ColourError::AmbiguousMaterial`. `ColourSource` and `SurfaceColour` are no longer `Copy` (`ifc-style`).
+- Breaking: `DoorOperation::panel_source` is now `PanelSource` instead of `ExactSource`: `PanelSource::Stated { source }` carries the former value, and `PanelSource::OperationType` marks derived leaves (the operation type's origin stays in `operation_source`). `Leaf::panel_set` is now `Option<EntityId>`: `Some` for every stated leaf, `None` for a derived one. Migrate `op.panel_source` to `PanelSource::Stated { source } => source` and `leaf.panel_set` to `leaf.panel_set.expect(..)` or a match.
 
 Semver: minor (pre-1.0 breaking).
 
-### Fixed (#695)
+### Changed (#546)
 
-- `georeferencing` no longer answers an empty list when the reader's damage may have hidden what its presence gate scans. After a lenient read, a skipped record or a diagnostic the reader's classification cannot place refuses with `GeorefError::RecordsIncomplete` behind either gate (the IFC2X3 property-set test and the IFC4 operation scan), and a reported duplicate of a property set the IFC2X3 gate reads refuses with `GeorefError::RecordDamaged`. Clean models and damage elsewhere still resolve to an empty list.
+- `ifc::properties` (from `ifc-properties`): a property set and a quantity set of one name on one object no longer refuse every exact lookup; the set that holds the requested property answers, and both holding it is still refused. `ExactSetKind` on `ExactProperty` and `ExactPropertySetEntry`, and `*_of_kind` lookups that read one kind only.
 
-### Added (#636)
-
-- `AuthorOp::ReassignClass` reassigns type objects (`IfcTypeObject` to `IfcTypeObject`). `ReassignClassOptions::move_pairs`: where the new class's type rule does not accept the other end of a type assignment, that end is reassigned too (an occurrence's type to the class its rule names, a type's unsatisfied occurrences to the class that type pairs with), each in `ReassignReport::paired`. Classes pair by rule owner (`IfcWall.CorrectTypeAssigned` with `IfcWallType`), checked against the normative EXPRESS. `AuthoringFailure::TypeNotAccepted`, `PairNotReassigned`. IFC2X3 declares no type rules; nothing is paired there.
-
-### Changed (#636)
-
-- `TypeRuleChanged` is raised only when the new class's type rule differs from the old class's and the type object's class is not the type class the new rule requires.
-- `RemovedRelationship::object` names the object taken out of the relationship: the reassigned entity, or, for a type object reassigned with `remove_relationships`, the occurrence whose type assignment was detached.
-- A `move_pairs` occurrence whose class the schema does not declare, or that no type class pairs with, is refused with `PairNotReassigned` (cause `UnsupportedReassignment`).
-
-### Added (#635)
-
-- `ReassignClassOptions::remove_relationships`: a reassignment takes the entity out of the relationships the new class cannot hold (`WrongReferenceType`, `RelationshipLost`, `TypeRuleChanged`) as `AuthorOp::Remove` detaches. `ReassignReport::removed_relationships` lists each (`RemovedRelationship`, `RelationshipConflict`). Only `IfcRelationship`s are touched; `InverseCardinality` is still refused; a removal that leaves another entity below a mandatory inverse (an opening's `VoidsElements`) is refused with `AuthoringFailure::RelationshipRequired`.
-
-### Added (#661)
-
-- With `geometry-select`: `BodyItem::swept_disk` and `SweptDisk`: radius, inner radius, fillet radius, directrix and authored `StartParam`/`EndParam` of `IfcSweptDiskSolid` and `IfcSweptDiskSolidPolygonal`, in the item frame.
-
-### Changed (#661)
-
-- With `geometry-select`: a swept disk with a non-positive radius, a bore at least its radius, a half-open range or a non-positive fillet now refuses `body_description`.
-
-Semver: minor.
-
-### Fixed (#670)
-
-- `AuthorOp::ReassignClass` no longer treats `IfcEvent.CorrectTypeAssigned` as a type rule: it checks `EventTriggerType`, not the type object, so a typed object reassigned to `IfcEvent` is not refused with `TypeRuleChanged`.
-
-Semver: patch (refusals narrowed).
+Semver: minor (follows `ifc-properties`).
 
 Full history: [`crates/openbim-ifc/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc/CHANGELOG.md)

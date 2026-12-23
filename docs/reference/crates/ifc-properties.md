@@ -11,7 +11,7 @@ Property sets, quantities, and unit resolution. No geometry.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.10.7 (2026-11-09) |
+| Latest release | 0.11.0 (2026-12-23) |
 | Registries | [crates.io `ifc-properties`](https://crates.io/crates/ifc-properties) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `properties` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_properties/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-properties) |
@@ -44,24 +44,17 @@ standard Psets are data here rather than hand-written tables.
 
 ## Changes
 
-Latest release, 0.10.7 (2026-11-09):
+Latest release, 0.11.0 (2026-12-23):
 
-### Fixed (#630)
+### Added (#546)
 
-- The permissive property and quantity views read an IFC4+ `IfcRelDefinesByProperties.RelatingPropertyDefinition` that is an `IfcPropertySetDefinitionSet` member by member, each as if attached individually, instead of skipping the list. A member absent from the model gives `PropertyAnomaly::MissingDefinition`, and an empty list, a member or a value that is no reference gives `PropertyAnomaly::MalformedAttribute`. The exact API already read the list.
+- `ExactSetKind` (`PropertySet`, `QuantitySet`, `Predefined`, `MaterialProperties`) on `ExactProperty::set_kind` and `ExactPropertySetEntry::kind`, so a caller can tell an `IfcPropertySet` from an `IfcElementQuantity` of the same name.
+- `exact_property_of_kind`, `exact_properties_of_kind_where` and `exact_property_sets_of_kind_where`, and the same methods on `PropertyIndex`: read only the sets of one kind, so a same-named set of another kind can neither answer nor make the answer ambiguous.
 
-Semver: patch.
+### Changed (#546)
 
-### Fixed (#632)
+- A property set and a quantity set of one name on one source are no longer refused as `DuplicateMatchingSets` before their members are read. `exact_property` answers from the one set that holds the requested property, and still refuses `DuplicateMatchingSets` when both hold it; the enumerations list both sets, each with its kind, and refuse only a selected member both hold. Two sets of one kind and one name on one source are refused as before.
 
-- The permissive property and quantity views report an id in `IfcTypeObject.HasPropertySets` that is absent from the model as the new `PropertyAnomaly::MissingTypeSet { type_object, definition }` instead of skipping it silently. The variant is additive (the enum is `#[non_exhaustive]`). A `HasPropertySets` that is not a list, or whose list is empty or holds a non-reference, gives `PropertyAnomaly::MalformedAttribute`.
-
-Semver: patch.
-
-### Fixed (#631)
-
-- The permissive property and quantity views decide which entities are type objects with the declared release's table instead of IFC4's, so a type object only a later release defines (an IFC4X3 `IfcBearingType`) has its `HasPropertySets` read. A header naming no bundled release still reads through the baseline table.
-
-Semver: patch.
+Semver: minor (pre-1.0: additive API on `#[non_exhaustive]` types; a refusal becomes an answer).
 
 Full history: [`crates/ifc-properties/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-properties/CHANGELOG.md)
