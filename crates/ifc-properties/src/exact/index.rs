@@ -19,7 +19,7 @@ use super::predefined::predefined_sets_in;
 use super::release::{validate_model, Release};
 use super::{
     property_in, ExactPredefinedSet, ExactPropertyEntry, ExactPropertyError, ExactPropertySetEntry,
-    ExactResolution,
+    ExactResolution, ExactSetKind,
 };
 
 /// The exact resolver's view of one model, scanned once for many queries.
@@ -137,6 +137,31 @@ impl<'m> PropertyIndex<'m> {
             release,
             Some(relations),
             object,
+            None,
+            set_name,
+            property_name,
+        )
+    }
+
+    /// [`exact_property_of_kind`](super::exact_property_of_kind) of `object`.
+    ///
+    /// # Errors
+    ///
+    /// As for [`exact_property`](super::exact_property).
+    pub fn exact_property_of_kind(
+        &self,
+        object: EntityId,
+        kind: ExactSetKind,
+        set_name: Option<&str>,
+        property_name: &str,
+    ) -> Result<ExactResolution, ExactPropertyError> {
+        let (release, relations) = self.bound()?;
+        property_in(
+            self.model,
+            release,
+            Some(relations),
+            object,
+            Some(kind),
             set_name,
             property_name,
         )
@@ -176,6 +201,36 @@ impl<'m> PropertyIndex<'m> {
             release,
             Some(relations),
             object,
+            None,
+            &mut select_set,
+            &mut select_property,
+        )
+    }
+
+    /// [`exact_properties_of_kind_where`](super::exact_properties_of_kind_where)
+    /// of `object`.
+    ///
+    /// # Errors
+    ///
+    /// As for [`exact_properties_where`](super::exact_properties_where).
+    pub fn exact_properties_of_kind_where<S, P>(
+        &self,
+        object: EntityId,
+        kind: ExactSetKind,
+        mut select_set: S,
+        mut select_property: P,
+    ) -> Result<Vec<ExactPropertyEntry>, ExactPropertyError>
+    where
+        S: FnMut(&str) -> bool,
+        P: FnMut(&str) -> bool,
+    {
+        let (release, relations) = self.bound()?;
+        properties_where_in(
+            self.model,
+            release,
+            Some(relations),
+            object,
+            Some(kind),
             &mut select_set,
             &mut select_property,
         )
@@ -201,6 +256,33 @@ impl<'m> PropertyIndex<'m> {
             release,
             Some(relations),
             object,
+            None,
+            &mut select_set,
+        )
+    }
+
+    /// [`exact_property_sets_of_kind_where`](super::exact_property_sets_of_kind_where)
+    /// of `object`.
+    ///
+    /// # Errors
+    ///
+    /// As for [`exact_property_sets_where`](super::exact_property_sets_where).
+    pub fn exact_property_sets_of_kind_where<S>(
+        &self,
+        object: EntityId,
+        kind: ExactSetKind,
+        mut select_set: S,
+    ) -> Result<Vec<ExactPropertySetEntry>, ExactPropertyError>
+    where
+        S: FnMut(&str) -> bool,
+    {
+        let (release, relations) = self.bound()?;
+        property_sets_where_in(
+            self.model,
+            release,
+            Some(relations),
+            object,
+            Some(kind),
             &mut select_set,
         )
     }

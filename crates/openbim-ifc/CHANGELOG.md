@@ -22,6 +22,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (pre-1.0 breaking).
 
+### Changed (#546)
+
+- `ifc::properties` (from `ifc-properties`): a property set and a quantity set of one name on one object no longer refuse every exact lookup; the set that holds the requested property answers, and both holding it is still refused. `ExactSetKind` on `ExactProperty` and `ExactPropertySetEntry`, and `*_of_kind` lookups that read one kind only.
+
+Semver: minor (follows `ifc-properties`).
+
 ## [0.42.0] - 2026-11-09
 
 ### Fixed (#610)

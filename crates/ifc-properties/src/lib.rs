@@ -79,12 +79,14 @@ pub use exact::{
 };
 pub use exact::{
     exact_material_properties_where, exact_material_property, exact_material_property_sets_where,
-    exact_predefined_sets, exact_properties, exact_properties_where, exact_property,
-    exact_property_sets_where, exact_schema, exact_unit, ExactBoundedValue, ExactComplexMember,
-    ExactComplexValue, ExactEntityRef, ExactEnumeratedValue, ExactEnumeration, ExactLogical,
-    ExactPredefinedSet, ExactProperty, ExactPropertyEntry, ExactPropertyError,
-    ExactPropertySetEntry, ExactReferenceValue, ExactResolution, ExactSource, ExactTableRow,
-    ExactTableValue, ExactTypedValue, ExactUnit, ExactUnitError, ExactValue, PropertyIndex,
+    exact_predefined_sets, exact_properties, exact_properties_of_kind_where,
+    exact_properties_where, exact_property, exact_property_of_kind,
+    exact_property_sets_of_kind_where, exact_property_sets_where, exact_schema, exact_unit,
+    ExactBoundedValue, ExactComplexMember, ExactComplexValue, ExactEntityRef, ExactEnumeratedValue,
+    ExactEnumeration, ExactLogical, ExactPredefinedSet, ExactProperty, ExactPropertyEntry,
+    ExactPropertyError, ExactPropertySetEntry, ExactReferenceValue, ExactResolution, ExactSetKind,
+    ExactSource, ExactTableRow, ExactTableValue, ExactTypedValue, ExactUnit, ExactUnitError,
+    ExactValue, PropertyIndex,
 };
 /// The IFC release an exact resolution binds to (re-exported from `ifc-schema`).
 pub use ifc_schema::SchemaVersion;
