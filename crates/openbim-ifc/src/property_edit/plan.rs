@@ -24,6 +24,7 @@ use super::si::SiInput;
 use super::template::{template, SetTemplate};
 use super::value::{check_ifc_value, describe, quantity_number, wrapper};
 use crate::input_units::InputUnits;
+use crate::unit_rules::governing::is_temperature_difference_property;
 
 /// The member forms this writer writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,7 +234,7 @@ impl<'m> Planner<'m> {
                     MemberState::InPlace { id, form, .. } => (*form, Some(*id)),
                     MemberState::Fresh { form, source, .. } => (*form, *source),
                 };
-                let value = &self.input_value(form, value, source)?;
+                let value = &self.input_value((set, name), form, value, source)?;
                 self.check_value(form, value, source)?;
                 if let Some(member) = member_template {
                     check_template(self.release, set, name, member, form, value, false)?;
@@ -291,7 +292,7 @@ impl<'m> Planner<'m> {
                         set_type.entity()
                     )));
                 }
-                let value = &self.input_value(form, value, source)?;
+                let value = &self.input_value((set, name), form, value, source)?;
                 if let Some(member) = member_template {
                     check_template(self.release, set, name, member, form, value, true)?;
                 }
@@ -534,6 +535,7 @@ impl<'m> Planner<'m> {
     /// unit that applies to the member, or as given.
     fn input_value(
         &mut self,
+        (set, name): (&str, &str),
         form: Form,
         value: &Value,
         source: Option<EntityId>,
@@ -547,7 +549,10 @@ impl<'m> Planner<'m> {
         };
         let unit = self.stated_unit(form, source, measure.unwrap_or_default())?;
         match &mut self.si {
-            Some(si) => si.convert(form, value, unit),
+            Some(si) => {
+                let difference = is_temperature_difference_property(set, name);
+                si.convert(form, value, unit, difference)
+            }
             None => Ok(value.clone()),
         }
     }

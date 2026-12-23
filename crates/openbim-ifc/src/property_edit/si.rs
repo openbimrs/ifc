@@ -38,20 +38,23 @@ impl<'m> SiInput<'m> {
     }
 
     /// `value`, as written to a member of `form` whose stated unit is
-    /// `unit`, with its SI numbers converted.
+    /// `unit`, with its SI numbers converted: by the unit's factor alone when
+    /// they are a temperature `difference`, which has no offset (10 K is 10
+    /// degrees Celsius, not -263.15).
     pub(super) fn convert(
         &mut self,
         form: Form,
         value: &Value,
         unit: Option<EntityId>,
+        difference: bool,
     ) -> Result<Value, PropertyEditFailure> {
         match (form, value) {
             (Form::Enumerated | Form::List, Value::List(items)) => items
                 .iter()
-                .map(|item| self.item(form, item, unit))
+                .map(|item| self.item(form, item, unit, difference))
                 .collect::<Result<_, _>>()
                 .map(Value::List),
-            _ => self.item(form, value, unit),
+            _ => self.item(form, value, unit, difference),
         }
     }
 
@@ -60,6 +63,7 @@ impl<'m> SiInput<'m> {
         form: Form,
         value: &Value,
         unit: Option<EntityId>,
+        difference: bool,
     ) -> Result<Value, PropertyEditFailure> {
         let Value::Typed {
             type_name,
@@ -112,7 +116,7 @@ impl<'m> SiInput<'m> {
             ));
         }
         let key = (type_name.to_ascii_uppercase(), unit);
-        let conversion = match self.conversions.get(&key) {
+        let mut conversion = match self.conversions.get(&key) {
             Some(conversion) => *conversion,
             None => {
                 let conversion = si_conversion(self.model, type_name, unit)
@@ -121,6 +125,9 @@ impl<'m> SiInput<'m> {
                 conversion
             }
         };
+        if difference {
+            conversion.offset = 0.0;
+        }
         Ok(Value::Typed {
             type_name: type_name.clone(),
             value: Box::new(Value::Real(conversion.apply(number))),
