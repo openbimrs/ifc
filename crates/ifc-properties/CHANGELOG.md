@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#685)
+
+- After a lenient read, a unit the project does not declare is refused as `IncompleteModel` instead of `NoProjectUnit` when a skipped record names an id a kept record holds: the skip may have swallowed the record that declares it.
+
+Semver: patch (a stricter verdict on damaged models).
+
 ## [0.11.0] - 2026-12-23
 
 ### Added (#546)

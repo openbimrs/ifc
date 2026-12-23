@@ -12,6 +12,21 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#694)
+
+- `StartParam`/`EndParam` over an `IfcIndexedPolyCurve` directrix are read in the curve's own parameter, 1 per straight edge and each arc's angle in the plane-angle unit (IFC4 ADD2 TC1, Figure 392), and applied by cutting its segments. They were scaled as lengths. A range past the curve is `Degenerate`. An `IfcPointOnCurve` parameter on an indexed curve with `Segments` is refused as `Unsupported`.
+- A trim parameter of a B-spline curve is a knot value and is no longer scaled by the length unit.
+
+### Fixed (#653)
+
+- `product_bounds` bounds only the positions a mesh's faces use, so points of a shared or padded `IfcCartesianPointList3D` no face names no longer enlarge the box, exact or tessellated.
+
+### Changed (#685)
+
+- After a lenient read, an undeclared length unit is `UnitsIncomplete` instead of `LengthUnitUndeclared` when a skipped record names an id a kept record holds.
+
+Semver: patch.
+
 ## [0.34.1] - 2026-11-09
 
 ### Changed (#693)
