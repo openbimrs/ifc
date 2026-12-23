@@ -26,6 +26,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (a removal that committed an invalid model is refused).
 
+### Changed (kernel floors, #714)
+
+- Geometry through `ifc-geometry`'s raised kernel floors (`axiolid-mesh-compile` 0.3.54): advanced faces on revolved and linearly extruded surfaces and through a sphere pole now mesh.
+
+Semver: follows `ifc-geometry`.
+
 ### Added (#721)
 
 - `AuthorOp::RemoveRelationship` removes an `IfcRelationship` with the resources only it uses, by the cascade rules of `RemoveProduct`: a space boundary goes with its `ConnectionGeometry`, a property set with its last relationship. Shared resources, related objects and definitions stay and are reported in the `RemovalReport`; nothing else unreferenced is touched. Another relationship's optional reference to it (`ParentBoundary`, `CorrespondingBoundary`) is unset and that relationship reported as detached.

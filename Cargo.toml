@@ -87,13 +87,13 @@ axiolid-mesh = { version = "0.3.0" }
 # `IfcPolygonalBoundedHalfSpace` (axiolid/kernel#321; #515); wire format 1.4
 # carries it. `BoundedHalfSpace` now reads its placement whole
 # (axiolid/kernel#322).
-axiolid-model = { version = "0.3.14" }
+axiolid-model = { version = "0.3.19" }
 axiolid-primitive = { version = "0.3.0" }
 axiolid-profile = { version = "0.3.0" }
 axiolid-surface = { version = "0.3.0" }
 # 0.3.8: the release built with the open-end curve and evaluate crates
 # (axiolid/kernel#298; #427).
-axiolid-reference = { version = "0.3.8" }
+axiolid-reference = { version = "0.3.20" }
 # Dev-only: the worked example indexing product bounds (#36). The index is
 # Axiolid's; this repository only produces the boxes it consumes.
 axiolid-spatial = { version = "0.3.0" }
@@ -205,8 +205,13 @@ axiolid-contracts = { version = "0.3.1" }
 # 0.3.31 reports a faceted face without a surface whose corners are not
 # exactly coplanar with its slab width instead of 0. 0.3.44: deterministic
 # Delaunay flips, so triangle order no longer varies (axiolid/kernel#425;
-# #610), and trims of curve relations (axiolid/kernel#424; #693).
-axiolid-mesh-compile = { version = "0.3.44" }
+# #610), and trims of curve relations (axiolid/kernel#424; #693). 0.3.48
+# meshes faces over revolved and extruded surfaces from their 3D edges
+# (axiolid/kernel#411, #454; #714), and 0.3.45, 0.3.47, 0.3.49 and 0.3.54
+# certify runs beside a mitre and with folds (axiolid/kernel#335, #406; #443),
+# close a trim across a sphere pole (#463) and share a face's chord budget with
+# its trims (#462). It needs `axiolid-construct` 0.4.
+axiolid-mesh-compile = { version = "0.3.54" }
 axiolid-mesh-compile-contract = { version = "0.3.4" }
 # 0.3.5: batch booleans keep their memory budget (axiolid/kernel#259).
 # 0.3.6: a boolean whose result outgrows its operands keeps its memory
@@ -227,8 +232,9 @@ axiolid-mesh-boolean-boolmesh = { version = "0.3.6" }
 # release `axiolid-mesh-compile` 0.3.27 is built with. 0.3.20: a rectangle
 # corner radius over its limit by at most 4 ulps of the half-extent snaps to
 # the limit (axiolid/kernel#339), the release `axiolid-mesh-compile` 0.3.31
-# is built with.
-axiolid-construct = { version = "0.3.20" }
+# is built with. 0.4: a region whose rings cross into each other is refused
+# (axiolid/kernel#448), the line 0.3.45 and later are built with.
+axiolid-construct = { version = "0.4.1" }
 # Not used directly: `axiolid-mesh-compile` reaches it. Pinned here only to
 # raise the floor to 0.3.5, whose orient2d, incircle and insphere signs are
 # correct at extreme scales, the release `axiolid-mesh-compile` 0.3.44 is

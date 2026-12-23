@@ -447,6 +447,13 @@ fn swept_generatrix(
 ///
 /// `Position` (#547) is composed into the frame for the generatrix and the
 /// axis alike.
+///
+/// The neutral relation reads `u` as the right-handed angle about
+/// `axis_direction` from the generatrix (axiolid ADR 0103). A mirroring frame
+/// turns that angle around: the image of the point at `u` lies at `-u` about
+/// the image of the axis, which is `u` about its opposite. So the axis is
+/// negated there, and every trim and parameter curve keeps the values the file
+/// states (#714).
 pub fn lower_revolution(
     session: &mut LoweringSession<'_>,
     id: EntityId,
@@ -479,7 +486,10 @@ pub fn lower_revolution(
         to_metres(session, raw_origin[1]),
         to_metres(session, raw_origin[2]),
     ]);
-    let direction = placed.apply_direction(axis.axis(session.model())?);
+    let mut direction = placed.apply_direction(axis.axis(session.model())?);
+    if placed.determinant() < 0.0 {
+        direction = direction.map(|component| -component);
+    }
 
     session.node_for(
         id,
