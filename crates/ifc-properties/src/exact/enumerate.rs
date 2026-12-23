@@ -29,7 +29,7 @@ use ifc_model::{EntityId, Model};
 use super::assignment::{assigned_sets, Relations};
 use super::release::{validate_model, Release};
 use super::set::load_source_set;
-use super::{ExactProperty, ExactPropertyError, ExactSource};
+use super::{ExactProperty, ExactPropertyError, ExactSetKind, ExactSource};
 
 /// One property of an enumeration, with the name it was selected by.
 #[derive(Debug, Clone, PartialEq)]
@@ -121,6 +121,37 @@ where
         release,
         None,
         object,
+        None,
+        &mut select_set,
+        &mut select_property,
+    )
+}
+
+/// [`exact_properties_where`] restricted to the sets of `kind` (#546):
+/// sets of other kinds are not read, so a same-named set of another kind
+/// can neither answer nor make the answer ambiguous.
+///
+/// # Errors
+///
+/// As for [`exact_properties_where`].
+pub fn exact_properties_of_kind_where<S, P>(
+    model: &Model,
+    object: EntityId,
+    kind: ExactSetKind,
+    mut select_set: S,
+    mut select_property: P,
+) -> Result<Vec<ExactPropertyEntry>, ExactPropertyError>
+where
+    S: FnMut(&str) -> bool,
+    P: FnMut(&str) -> bool,
+{
+    let release = validate_model(model)?;
+    properties_where_in(
+        model,
+        release,
+        None,
+        object,
+        Some(kind),
         &mut select_set,
         &mut select_property,
     )
@@ -133,11 +164,13 @@ pub(super) fn properties_where_in(
     release: Release,
     relations: Option<&Relations>,
     object: EntityId,
+    kind: Option<ExactSetKind>,
     select_set: &mut dyn FnMut(&str) -> bool,
     select_property: &mut dyn FnMut(&str) -> bool,
 ) -> Result<Vec<ExactPropertyEntry>, ExactPropertyError> {
     let assigned = assigned_sets(model, release, relations, object)?;
     let mut selector = Selector {
+        kind,
         set: select_set,
         property: select_property,
     };
@@ -169,8 +202,10 @@ pub(super) fn properties_where_in(
     Ok(entries)
 }
 
-/// The caller's two selectors.
+/// The caller's kind filter and two selectors.
 pub(super) struct Selector<'a> {
+    /// Only sets of this kind are read; `None` reads every kind.
+    pub(super) kind: Option<ExactSetKind>,
     pub(super) set: &'a mut dyn FnMut(&str) -> bool,
     pub(super) property: &'a mut dyn FnMut(&str) -> bool,
 }
@@ -184,9 +219,12 @@ pub(super) fn collect(
     select: &mut Selector<'_>,
 ) -> Result<Vec<ExactPropertyEntry>, ExactPropertyError> {
     let mut entries = Vec::new();
-    let mut selected_sets: BTreeMap<&str, EntityId> = BTreeMap::new();
+    let mut selected_sets = BTreeMap::new();
     for &set_id in sets {
         let set = load_source_set(model, release, source, set_id)?;
+        if !set.is_kind(select.kind) {
+            continue;
+        }
         if !(select.set)(set.name) {
             set.refuse_unselected(release, &mut *select.property)?;
             continue;
@@ -216,7 +254,8 @@ pub(super) fn collect(
         for (member, name) in in_order {
             let resolved = set.value(model, release, member)?;
             // A predefined set without a `Name` shares its entity name with
-            // any other such set: a member both hold is ambiguous, as
+            // any other such set, and a property set may share its name with
+            // a quantity set (#546): a member both hold is ambiguous, as
             // `exact_property` finds it.
             let earlier = entries.iter().find(|entry: &&ExactPropertyEntry| {
                 entry.property.property_set.as_ref() == set.name && entry.name.as_ref() == name
@@ -249,6 +288,9 @@ pub struct ExactPropertySetEntry {
     /// Whether the object carries the set itself or inherits it from its
     /// type; a queried type object's own sets are `Type` of that object.
     pub source: ExactSource,
+    /// What kind of set it is. A property set and a quantity set may share
+    /// a name, so an enumeration can list two entries of one name (#546).
+    pub kind: ExactSetKind,
     /// How many members the set holds, each validated; `0` for an empty set.
     pub members: usize,
 }
@@ -278,8 +320,10 @@ pub struct ExactPropertySetEntry {
 /// # Errors
 ///
 /// Any [`ExactPropertyError`], as for [`exact_properties_where`]; in
-/// particular two selected sets of one name on one source are
-/// [`ExactPropertyError::DuplicateMatchingSets`].
+/// particular two selected sets of one kind and one name on one source are
+/// [`ExactPropertyError::DuplicateMatchingSets`]. A property set and a
+/// quantity set of one name are both listed, each with its
+/// [`ExactPropertySetEntry::kind`] (#546).
 pub fn exact_property_sets_where<S>(
     model: &Model,
     object: EntityId,
@@ -289,7 +333,25 @@ where
     S: FnMut(&str) -> bool,
 {
     let release = validate_model(model)?;
-    property_sets_where_in(model, release, None, object, &mut select_set)
+    property_sets_where_in(model, release, None, object, None, &mut select_set)
+}
+
+/// [`exact_property_sets_where`] restricted to the sets of `kind` (#546).
+///
+/// # Errors
+///
+/// As for [`exact_property_sets_where`].
+pub fn exact_property_sets_of_kind_where<S>(
+    model: &Model,
+    object: EntityId,
+    kind: ExactSetKind,
+    mut select_set: S,
+) -> Result<Vec<ExactPropertySetEntry>, ExactPropertyError>
+where
+    S: FnMut(&str) -> bool,
+{
+    let release = validate_model(model)?;
+    property_sets_where_in(model, release, None, object, Some(kind), &mut select_set)
 }
 
 /// [`exact_property_sets_where`] once the model is bound to `release`, from
@@ -299,6 +361,7 @@ pub(super) fn property_sets_where_in(
     release: Release,
     relations: Option<&Relations>,
     object: EntityId,
+    kind: Option<ExactSetKind>,
     select_set: &mut dyn FnMut(&str) -> bool,
 ) -> Result<Vec<ExactPropertySetEntry>, ExactPropertyError> {
     let assigned = assigned_sets(model, release, relations, object)?;
@@ -307,6 +370,7 @@ pub(super) fn property_sets_where_in(
         release,
         &assigned.occurrence_sets,
         ExactSource::Occurrence,
+        kind,
         select_set,
     )?;
     if let Some((type_id, sets)) = &assigned.type_sets {
@@ -315,6 +379,7 @@ pub(super) fn property_sets_where_in(
             release,
             sets,
             ExactSource::Type(*type_id),
+            kind,
             select_set,
         )?);
     }
@@ -327,13 +392,14 @@ pub(super) fn list_sets(
     release: Release,
     sets: &[EntityId],
     source: ExactSource,
+    kind: Option<ExactSetKind>,
     select_set: &mut dyn FnMut(&str) -> bool,
 ) -> Result<Vec<ExactPropertySetEntry>, ExactPropertyError> {
     let mut entries = Vec::new();
-    let mut selected: BTreeMap<&str, EntityId> = BTreeMap::new();
+    let mut selected = BTreeMap::new();
     for &set_id in sets {
         let set = load_source_set(model, release, source, set_id)?;
-        if !select_set(set.name) {
+        if !set.is_kind(kind) || !select_set(set.name) {
             continue;
         }
         if let Some(first) = set.shares_name(&mut selected) {
@@ -354,6 +420,7 @@ pub(super) fn list_sets(
             name: Arc::from(set.name),
             set_id,
             source,
+            kind: set.kind,
             members,
         });
     }

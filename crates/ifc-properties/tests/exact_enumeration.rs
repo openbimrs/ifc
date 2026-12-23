@@ -12,8 +12,8 @@ use std::sync::Arc;
 use ifc_model::{Codec, EntityId, Model};
 use ifc_properties::{
     exact_properties, exact_properties_where, exact_property, property_sets_by_object,
-    quantity_sets, ExactPropertyEntry, ExactPropertyError, ExactResolution, ExactSource,
-    ExactValue,
+    quantity_sets, ExactPropertyEntry, ExactPropertyError, ExactResolution, ExactSetKind,
+    ExactSource, ExactValue,
 };
 use ifc_step::StepCodec;
 
@@ -372,16 +372,23 @@ fn ambiguity_among_selected_sets_and_members_is_refused_per_source() {
     // with the occurrence's: the base fixture has one on each.
     assert!(exact_properties(&wall_model(&[]), EntityId(1)).is_ok());
 
-    // A property set and a quantity set of one name are ambiguous too.
+    // A property set and a quantity set of one name are not ambiguous by
+    // name (#546): each member answers once, with its set's kind.
     let mixed = wall_model(&[
         "#93=IFCQUANTITYAREA('Area',$,$,9.,$);",
         &qset(94, "Pset_WallCommon", &[93]),
         &defines(95, &[1], 94),
     ]);
-    assert!(matches!(
-        exact_properties(&mixed, EntityId(1)),
-        Err(ExactPropertyError::DuplicateMatchingSets { .. })
-    ));
+    let area = exact_properties_where(
+        &mixed,
+        EntityId(1),
+        |set| set == "Pset_WallCommon",
+        |name| name == "Area",
+    )
+    .expect("only the quantity set holds Area");
+    assert_eq!(area.len(), 1);
+    assert_eq!(area[0].property.set_id, EntityId(94));
+    assert_eq!(area[0].property.set_kind, ExactSetKind::QuantitySet);
 
     // Two selected members of one name in one set.
     let doubled = wall_model(&[

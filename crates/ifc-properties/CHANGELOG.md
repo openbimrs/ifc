@@ -12,6 +12,17 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#546)
+
+- `ExactSetKind` (`PropertySet`, `QuantitySet`, `Predefined`, `MaterialProperties`) on `ExactProperty::set_kind` and `ExactPropertySetEntry::kind`, so a caller can tell an `IfcPropertySet` from an `IfcElementQuantity` of the same name.
+- `exact_property_of_kind`, `exact_properties_of_kind_where` and `exact_property_sets_of_kind_where`, and the same methods on `PropertyIndex`: read only the sets of one kind, so a same-named set of another kind can neither answer nor make the answer ambiguous.
+
+### Changed (#546)
+
+- A property set and a quantity set of one name on one source are no longer refused as `DuplicateMatchingSets` before their members are read. `exact_property` answers from the one set that holds the requested property, and still refuses `DuplicateMatchingSets` when both hold it; the enumerations list both sets, each with its kind, and refuse only a selected member both hold. Two sets of one kind and one name on one source are refused as before.
+
+Semver: minor (pre-1.0: additive API on `#[non_exhaustive]` types; a refusal becomes an answer).
+
 ## [0.10.7] - 2026-11-09
 
 ### Fixed (#630)

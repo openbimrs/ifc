@@ -40,7 +40,8 @@ use ifc_schema::SchemaVersion;
 
 use assignment::{assigned_sets, Relations};
 pub use enumerate::{
-    exact_properties, exact_properties_where, exact_property_sets_where, ExactPropertyEntry,
+    exact_properties, exact_properties_of_kind_where, exact_properties_where,
+    exact_property_sets_of_kind_where, exact_property_sets_where, ExactPropertyEntry,
     ExactPropertySetEntry,
 };
 pub use index::PropertyIndex;
@@ -142,6 +143,29 @@ pub enum ExactValue {
     Complex(ExactComplexValue),
 }
 
+/// The kind of property-set definition a value was read from (#546).
+///
+/// IFC gives `IfcPropertySet` and `IfcElementQuantity` one name space, and
+/// models reuse a name across the two, so a set's name alone does not say
+/// which it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum ExactSetKind {
+    /// An `IfcPropertySet`.
+    PropertySet,
+    /// An `IfcElementQuantity`.
+    QuantitySet,
+    /// Any other `IfcPropertySetDefinition` (`IfcDoorLiningProperties` and
+    /// the like), or an IFC2X3 typed `IfcMaterialProperties` subtype
+    /// (#218): a predefined set, whose values are attributes of its own
+    /// entity.
+    Predefined,
+    /// An IFC4 or IFC4X3 `IfcMaterialProperties`, or an IFC2X3
+    /// `IfcExtendedMaterialProperties`: named properties of a material
+    /// (#218).
+    MaterialProperties,
+}
+
 /// A uniquely resolved property with IFC identity and provenance.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -153,6 +177,8 @@ pub struct ExactProperty {
     /// predefined set its `Name`, or its entity name in the release's
     /// spelling (`IfcDoorLiningProperties`) when it states none.
     pub property_set: Arc<str>,
+    /// The kind of set `set_id` is (#546).
+    pub set_kind: ExactSetKind,
     /// Entity id of the `IfcPropertySet`, `IfcElementQuantity` or
     /// predefined set.
     pub set_id: EntityId,
@@ -515,7 +541,11 @@ impl std::error::Error for ExactPropertyError {}
 /// Quantity sets are searched like property sets, as buildingSMART IDS
 /// treats a quantity as a property: `Qto_WallBaseQuantities.Length` resolves
 /// to the `IfcQuantityLength` of that name. A property set and a quantity set
-/// of the same matching name on one source are ambiguous and refused.
+/// of the same matching name on one source are searched together (#546): the
+/// one that holds the property answers, and if both hold it the answer is
+/// refused as [`ExactPropertyError::DuplicateMatchingSets`], never picked. To
+/// search one kind only, use [`exact_property_of_kind`]. Two sets of one kind
+/// and one name on one source are refused whatever is asked.
 /// WHERE rules such as `LengthValue >= 0` are not evaluated; the value is
 /// the file's.
 ///
@@ -531,7 +561,33 @@ pub fn exact_property(
     property_name: &str,
 ) -> Result<ExactResolution, ExactPropertyError> {
     let release = validate_model(model)?;
-    property_in(model, release, None, object, set_name, property_name)
+    property_in(model, release, None, object, None, set_name, property_name)
+}
+
+/// [`exact_property`] searching only the sets of `kind` (#546): sets of other
+/// kinds are not read, so a same-named set of another kind can neither
+/// answer nor make the answer ambiguous.
+///
+/// # Errors
+///
+/// As for [`exact_property`].
+pub fn exact_property_of_kind(
+    model: &Model,
+    object: EntityId,
+    kind: ExactSetKind,
+    set_name: Option<&str>,
+    property_name: &str,
+) -> Result<ExactResolution, ExactPropertyError> {
+    let release = validate_model(model)?;
+    property_in(
+        model,
+        release,
+        None,
+        object,
+        Some(kind),
+        set_name,
+        property_name,
+    )
 }
 
 /// [`exact_property`] once the model is bound to `release`, from a scan of
@@ -541,6 +597,7 @@ fn property_in(
     release: Release,
     relations: Option<&Relations>,
     object: EntityId,
+    kind: Option<ExactSetKind>,
     set_name: Option<&str>,
     property_name: &str,
 ) -> Result<ExactResolution, ExactPropertyError> {
@@ -550,6 +607,7 @@ fn property_in(
         release,
         &assigned.occurrence_sets,
         ExactSource::Occurrence,
+        kind,
         set_name,
         property_name,
     )?;
@@ -559,6 +617,7 @@ fn property_in(
             release,
             sets,
             ExactSource::Type(*type_id),
+            kind,
             set_name,
             property_name,
         )?,

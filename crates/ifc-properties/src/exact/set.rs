@@ -27,22 +27,7 @@ use super::release::Release;
 use super::value::{exact_property_value, ResolvedValue};
 use super::{ExactProperty, ExactPropertyError, ExactSource};
 
-/// The kind of an assigned definition, once it is known to be readable.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum SetKind {
-    /// An `IfcPropertySet`.
-    Properties,
-    /// An `IfcElementQuantity`.
-    Quantities,
-    /// Any other `IfcPropertySetDefinition`, or an IFC2X3 typed
-    /// `IfcMaterialProperties` subtype (#218): a predefined set, whose
-    /// values are attributes of its own entity.
-    Predefined,
-    /// An IFC4 or IFC4X3 `IfcMaterialProperties`, or an IFC2X3
-    /// `IfcExtendedMaterialProperties`: named properties of a material
-    /// (#218).
-    MaterialProperties,
-}
+pub(super) use super::ExactSetKind as SetKind;
 
 /// One member of a set: a property or quantity entity, or the slot of a
 /// predefined set's own attribute.
@@ -86,9 +71,9 @@ pub(super) fn load_set(
         })?;
     release.require_exact_slots(set_id, set)?;
     let kind = if set.is_type("IFCPROPERTYSET") {
-        SetKind::Properties
+        SetKind::PropertySet
     } else if schema.is_a(&set.type_name, "IFCELEMENTQUANTITY") {
-        SetKind::Quantities
+        SetKind::QuantitySet
     } else if schema.is_a(&set.type_name, "IFCPROPERTYSETDEFINITION") {
         SetKind::Predefined
     } else {
@@ -226,22 +211,29 @@ impl<'m> LoadedSet<'m> {
         Ok(())
     }
 
-    /// Record this selected set's name among `selected`, returning the set
-    /// that already stated it.
+    /// Record this selected set's kind and name among `selected`, returning
+    /// the set of that kind that already stated the name.
     ///
-    /// Two sets that state one `Name` on one source are ambiguous whatever
-    /// is asked. Sets that state none (predefined or material sets) are not:
-    /// a door carries one `IfcDoorPanelProperties` per leaf. Those are
-    /// ambiguous only for a member both hold, which the callers detect per
+    /// Two sets of one kind that state one `Name` on one source are
+    /// ambiguous whatever is asked. Sets of different kinds are not (#546):
+    /// an `IfcPropertySet` and an `IfcElementQuantity` may share a name, and
+    /// only a member both hold is ambiguous. Sets that state no name
+    /// (predefined or material sets) are not either: a door carries one
+    /// `IfcDoorPanelProperties` per leaf. The callers detect those per
     /// member.
     pub(super) fn shares_name(
         &self,
-        selected: &mut BTreeMap<&'m str, EntityId>,
+        selected: &mut BTreeMap<(SetKind, &'m str), EntityId>,
     ) -> Option<EntityId> {
         if !self.named {
             return None;
         }
-        selected.insert(self.name, self.id)
+        selected.insert((self.kind, self.name), self.id)
+    }
+
+    /// Whether a kind filter admits this set; `None` admits every kind.
+    pub(super) fn is_kind(&self, kind: Option<SetKind>) -> bool {
+        kind.is_none_or(|kind| kind == self.kind)
     }
 
     /// Whether the set's member list is empty or unset (`()` or `$`).
@@ -252,8 +244,8 @@ impl<'m> LoadedSet<'m> {
     /// A predefined set has no member list.
     pub(super) fn member_list_is_empty(&self, release: Release) -> bool {
         let slot = match self.kind {
-            SetKind::Properties => slot(release, "IFCPROPERTYSET", "HasProperties"),
-            SetKind::Quantities => slot(release, "IFCELEMENTQUANTITY", "Quantities"),
+            SetKind::PropertySet => slot(release, "IFCPROPERTYSET", "HasProperties"),
+            SetKind::QuantitySet => slot(release, "IFCELEMENTQUANTITY", "Quantities"),
             SetKind::MaterialProperties => {
                 let Some((slot, _)) = material_member_list(release, &self.entity.type_name) else {
                     return false;
@@ -288,7 +280,7 @@ impl<'m> LoadedSet<'m> {
                 .collect()
         };
         Ok(match self.kind {
-            SetKind::Properties => entities(property_members(
+            SetKind::PropertySet => entities(property_members(
                 model,
                 release,
                 self.id,
@@ -306,7 +298,7 @@ impl<'m> LoadedSet<'m> {
                 material_member_list(release, &self.entity.type_name)
                     .expect("classified by its member list"),
             )?),
-            SetKind::Quantities => {
+            SetKind::QuantitySet => {
                 entities(quantity_members(model, release, self.id, self.entity)?)
             }
             SetKind::Predefined => own_attributes(release, self.entity)
@@ -337,7 +329,7 @@ impl<'m> LoadedSet<'m> {
         member: Member,
     ) -> Result<ResolvedValue, ExactPropertyError> {
         match (self.kind, member) {
-            (SetKind::Quantities, Member::Entity(id)) => quantity_value(model, release, id),
+            (SetKind::QuantitySet, Member::Entity(id)) => quantity_value(model, release, id),
             (_, Member::Entity(id)) => property_value(model, release, id),
             (_, Member::Attribute(slot)) => {
                 attribute_value(model, release, self.id, self.entity, slot)
@@ -355,6 +347,7 @@ impl<'m> LoadedSet<'m> {
         ExactProperty {
             source,
             property_set: Arc::from(self.name),
+            set_kind: self.kind,
             set_id: self.id,
             property_id: self.member_id(member),
             value_type: resolved.value_type,
@@ -448,12 +441,17 @@ pub(super) fn simple_property_value(
 
 /// The one property, quantity or predefined attribute named
 /// `wanted_property` among `sets` of one source, optionally restricted to
-/// sets named `wanted_set`.
+/// sets of `kind` and to sets named `wanted_set`.
+///
+/// Same-named sets of different kinds are searched together: the one that
+/// holds the property answers, and two that both hold it are refused as
+/// [`ExactPropertyError::DuplicateMatchingSets`] (#546).
 pub(super) fn find_property(
     model: &Model,
     release: Release,
     sets: &[EntityId],
     source: ExactSource,
+    kind: Option<SetKind>,
     wanted_set: Option<&str>,
     wanted_property: &str,
 ) -> Result<Option<ExactProperty>, ExactPropertyError> {
@@ -461,6 +459,10 @@ pub(super) fn find_property(
     let mut matching_sets = BTreeMap::new();
     for &set_id in sets {
         let set = load_source_set(model, release, source, set_id)?;
+        // A set of another kind is ruled out by its kind, whatever its name.
+        if !set.is_kind(kind) {
+            continue;
+        }
         if wanted_set.is_some_and(|name| set.name != name) {
             set.refuse_unselected(release, |name| name == wanted_property)?;
             continue;
