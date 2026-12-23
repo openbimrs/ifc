@@ -10,7 +10,7 @@ Every page here is generated from the crate itself: its manifest, its crate docu
 
 | Crate | Status | Latest release | Description |
 | --- | --- | --- | --- |
-| [`openbim-ifc`](./crates/openbim-ifc) | <span class="status-implemented">Implemented</span> | 0.42.0 | Facade for the openBIM IFC crates: pick codecs and domains as features. |
+| [`openbim-ifc`](./crates/openbim-ifc) | <span class="status-implemented">Implemented</span> | 0.43.0 | Facade for the openBIM IFC crates: pick codecs and domains as features. |
 
 ## Model, codecs, schema, authoring and validation
 
@@ -35,7 +35,7 @@ Every page here is generated from the crate itself: its manifest, its crate docu
 | [`ifc-element-type`](./crates/ifc-element-type) | <span class="status-implemented">Implemented</span> | 0.4.2 | Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | [`ifc-material`](./crates/ifc-material) | <span class="status-implemented">Implemented</span> | 0.6.4 | Material definitions: layer sets, profile sets, constituents, usage. |
 | [`ifc-occurrence`](./crates/ifc-occurrence) | <span class="status-implemented">Implemented</span> | 0.4.2 | Built element and distribution occurrence classes and their type pairing. |
-| [`ifc-properties`](./crates/ifc-properties) | <span class="status-implemented">Implemented</span> | 0.10.7 | Property sets, quantities, and unit resolution. No geometry. |
+| [`ifc-properties`](./crates/ifc-properties) | <span class="status-implemented">Implemented</span> | 0.11.0 | Property sets, quantities, and unit resolution. No geometry. |
 | [`ifc-resource`](./crates/ifc-resource) | <span class="status-implemented">Implemented</span> | 0.5.2 | Construction resources: labour, equipment, material, crew, subcontract. |
 | [`ifc-schedule`](./crates/ifc-schedule) | <span class="status-implemented">Implemented</span> | 0.5.2 | IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage. |
 | [`ifc-spatial`](./crates/ifc-spatial) | <span class="status-implemented">Implemented</span> | 0.6.2 | IFC spatial containment and objectified relationship traversal: project, site, building, storey, element. |
