@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (kernel floors, #714)
+
+- Geometry through `ifc-geometry`'s raised kernel floors (`axiolid-mesh-compile` 0.3.54): advanced faces on revolved and linearly extruded surfaces and through a sphere pole now mesh.
+
+Semver: follows `ifc-geometry`.
+
 ## [0.43.0] - 2026-12-23
 
 ### Added (#625)

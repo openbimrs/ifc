@@ -37,19 +37,15 @@ fn seam(curve: &str, points: &[[f64; 3]], against: bool) -> String {
 /// - a straight polyline past both vertices, and one with a collinear
 ///   corner between them at `z = 0.5`.
 ///
-/// The last field says whether the kernel's bound meets the 1 mm request.
-/// A seam trimmed to one straight span does. The quadratic B-spline and the
-/// polyline with a corner between the vertices are bounded piecewise: their
-/// wall is chorded to just under the request and the trim terms of the
-/// seam's pieces are added to it, so the certified bound, `1.59e-3` m,
-/// exceeds the request while the wall measured lies within it. That is the
-/// kernel's answer, as for the pillow, and is pinned as such.
-const PARTIAL_SEAMS: [(&str, &str, &[[f64; 3]], bool); 5] = [
+/// The kernel's bound meets the 1 mm request for each. The quadratic B-spline
+/// and the polyline with a corner between the vertices are bounded piecewise,
+/// and until `axiolid-mesh-compile` 0.3.54 shared the budget between a wall's
+/// chords and its trims (axiolid/kernel#462) their bound was `1.59e-3` m.
+const PARTIAL_SEAMS: [(&str, &str, &[[f64; 3]]); 5] = [
     (
         "quadratic B-spline",
         "IFCBSPLINECURVEWITHKNOTS(2,{points},.UNSPECIFIED.,.F.,.F.,(3,3),(0.,1.),.UNSPECIFIED.)",
         &[[1.0, 0.0, -1.0], [1.0, 0.0, 0.2], [1.0, 0.0, 3.0]],
-        false,
     ),
     (
         "linear B-spline turning at the vertices",
@@ -60,7 +56,6 @@ const PARTIAL_SEAMS: [(&str, &str, &[[f64; 3]], bool); 5] = [
             [1.0, 0.0, 2.0],
             [1.0, 1.0, 3.0],
         ],
-        true,
     ),
     (
         "polyline turning at the vertices",
@@ -71,19 +66,16 @@ const PARTIAL_SEAMS: [(&str, &str, &[[f64; 3]], bool); 5] = [
             [1.0, 0.0, 2.0],
             [1.0, 1.0, 3.0],
         ],
-        true,
     ),
     (
         "straight polyline",
         "IFCPOLYLINE({points})",
         &[[1.0, 0.0, -1.0], [1.0, 0.0, 3.0]],
-        true,
     ),
     (
         "polyline with a corner between the vertices",
         "IFCPOLYLINE({points})",
         &[[1.0, 0.0, -1.0], [1.0, 0.0, 0.5], [1.0, 0.0, 3.0]],
-        false,
     ),
 ];
 
@@ -116,15 +108,14 @@ fn sampled_wall_deviation(mesh: &TriMesh, r: f64) -> f64 {
 /// the split-rim cylinder closes at `pi r^2 h`, within the cylinder's
 /// extent (the tails past the vertices are not meshed). Its report is
 /// certified, with no unbounded contribution; the wall measured lies within
-/// the bound and the request; the bound meets the request where
-/// `PARTIAL_SEAMS` says so and stays within 1.6 times it otherwise.
+/// the bound, and the bound within the request.
 #[test]
 fn a_bspline_or_polyline_edge_covering_part_of_its_curve_compiles() {
     let (r, h) = (1.0_f64, 2.0_f64);
     let exact = PI * r * r * h;
     let area = 2.0 * PI * r * h + 2.0 * PI * r * r;
     for schema in ["IFC4", "IFC4X3"] {
-        for (what, curve, points, meets) in PARTIAL_SEAMS {
+        for (what, curve, points) in PARTIAL_SEAMS {
             for against in [false, true] {
                 let what = format!("{schema}, {what}, against {against}");
                 let model = split_rim_cylinder(schema, [false; 4], &seam(curve, points, against));
@@ -138,11 +129,10 @@ fn a_bspline_or_polyline_edge_covering_part_of_its_curve_compiles() {
                 let report = report(&model, "SPLIT");
                 let bound = report.bound.expect("certified");
                 assert_eq!(report.unbounded().count(), 0, "{what}: {report:?}");
-                assert_eq!(report.meets_requested(), meets, "{what}: {report:?}");
-                assert!(bound <= 1.6 * report.requested, "{what}: {report:?}");
+                assert!(report.meets_requested(), "{what}: {report:?}");
                 let measured = sampled_wall_deviation(&mesh, r);
                 assert!(
-                    measured <= bound && measured <= report.requested,
+                    measured <= bound,
                     "{what}: measured {measured} against {report:?}"
                 );
             }

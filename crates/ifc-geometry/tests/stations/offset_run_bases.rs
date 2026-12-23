@@ -289,7 +289,6 @@ mod kernel {
     use axiolid_curve_evaluate_contract::{CurveEvaluator, CurveMeasure};
     use axiolid_evaluate::ReferenceCurveEvaluator;
     use axiolid_mesh_compile::station::{curve_path, resolve};
-    use axiolid_mesh_compile::DeviationBound;
     use ifc_geometry::compile::{self, compile_product_mesh, SeamWindowRefusal, Tolerance};
     use ifc_geometry::constraint::placement::derive::{
         basis_curve_path, derive_linear_placement_transform,
@@ -308,16 +307,11 @@ mod kernel {
     /// which `axiolid-evaluate` 0.3.15 certifies (axiolid/kernel#307). It
     /// is a closed solid of 2 m2 x 5 m by Pappus, within the deck's surface
     /// area times the 1 mm tolerance. Its deviation from the exact solid is
-    /// not certified. Since `axiolid-mesh-compile` 0.3.28 the frame law
-    /// along the ellipse's offset, read by quadrature, is bounded
-    /// (axiolid/kernel#316); what stays unbounded is the cell beside the
-    /// mitre the deck's widening law makes at station 2, a 0.8 degree
-    /// corner on a curved piece (`MITRED_SECTIONS`, axiolid/kernel#335).
-    /// Since `axiolid-mesh-compile` 0.3.42 the run is unbounded by the fold
-    /// check instead (axiolid/kernel#361): a frame read by quadrature is
-    /// checked only by a conservative forward rate, so a fold cannot be
-    /// excluded and the report says so by name. The mesh and its volume
-    /// are unchanged.
+    /// certified within the request since `axiolid-mesh-compile` 0.3.45
+    /// bounds the cells beside the mitre the deck's widening law makes at
+    /// station 2, a 0.8 degree corner on a curved piece
+    /// (axiolid/kernel#335), and 0.3.47 decides folds of stationed sections
+    /// exactly (axiolid/kernel#406).
     #[test]
     fn the_ring_deck_compiles_through_the_kernel() {
         let model = bases();
@@ -346,23 +340,7 @@ mod kernel {
             )
             .unwrap_or_else(|e| panic!("compiles with a report: {e:?}"));
         assert_eq!(outcome.mesh.positions, mesh.positions, "the same mesh");
-        assert_eq!(report.bound, None, "{report:?}");
-        assert!(
-            report.unbounded().any(|c| matches!(
-                c.bound,
-                DeviationBound::Unbounded(reason)
-                    if reason.contains("a fold cannot be excluded")
-            )),
-            "{report:?}"
-        );
-        assert!(
-            !report.unbounded().any(|c| matches!(
-                c.bound,
-                DeviationBound::Unbounded(reason)
-                    if reason.contains("frame law along this basis has no certified derivative bounds")
-            )),
-            "the frame law is certified (axiolid/kernel#316): {report:?}"
-        );
+        assert!(report.meets_requested(), "{report:?}");
     }
 
     fn signed_volume(mesh: &axiolid_mesh::TriMesh) -> f64 {

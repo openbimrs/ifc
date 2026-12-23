@@ -12,6 +12,16 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#714)
+
+- `IfcSurfaceOfRevolution` under a mirroring frame lowers with its axis negated, so `u` keeps running as the file's trims and faces read it. A part of the surface taken by angle was the complementary part before.
+
+### Changed (kernel floors)
+
+- With `compile`: `axiolid-mesh-compile` 0.3.54, `axiolid-model` 0.3.19, `axiolid-reference` 0.3.20 and, for the reference backend, `axiolid-construct` 0.4.1. `IfcAdvancedFace`s on `IfcSurfaceOfRevolution` and `IfcSurfaceOfLinearExtrusion` mesh from their 3D edges, and a face through a sphere pole meshes (both were refused); curved faces meet the requested tolerance where their certified bound exceeded it; an offset run beside a mitre is certified. A region whose rings cross into each other is refused (axiolid/kernel#448). A boolean's bound also covers the mesh's distance to the exact result, and is far too large for some clips whose mesh is right (#739, axiolid/kernel#523).
+
+Semver: minor (kernel floors on a new `axiolid-construct` line).
+
 ## [0.34.1] - 2026-11-09
 
 ### Changed (#693)
