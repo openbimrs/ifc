@@ -467,3 +467,102 @@ fn a_refusing_backend_refuses_naming_the_sweep() {
         other => panic!("expected CompilationRefused, got {other:?}"),
     }
 }
+
+const STIRRUP_POINTS: &str = "((0.,0.,0.),(100.,0.,0.),(150.,50.,0.),(100.,100.,0.),(0.,100.,0.))";
+const STIRRUP_SEGMENTS: &str = "(IFCLINEINDEX((1,2)),IFCARCINDEX((2,3,4)),IFCLINEINDEX((4,5)))";
+
+fn indexed(segments: &str, range: (f64, f64)) -> String {
+    format!(
+        "#204=IFCCARTESIANPOINTLIST3D({STIRRUP_POINTS});
+         #205=IFCINDEXEDPOLYCURVE(#204,{segments},.F.);
+         #206=IFCSWEPTDISKSOLID(#205,6.,$,{:?},{:?});",
+        range.0, range.1
+    )
+}
+
+/// The ends of the directrix `model` sweeps #206 along, and its bound.
+fn ends(model: &Model) -> ([f64; 3], [f64; 3], f64) {
+    let polyline = compile(model, 206, Transform::identity());
+    (
+        arr(polyline.points.first().expect("points")),
+        arr(polyline.points.last().expect("points")),
+        polyline.deviation.bound,
+    )
+}
+
+fn assert_ends(model: &Model, expected: [[f64; 3]; 2], what: &str) {
+    let (first, last, bound) = ends(model);
+    assert!(bound <= TOLERANCE.linear(), "{what}: {bound}");
+    for (found, expected) in [(first, expected[0]), (last, expected[1])] {
+        let off = (0..3).map(|i| (found[i] - expected[i]).abs()).sum::<f64>();
+        assert!(off < 1e-9, "{what}: {found:?}, expected {expected:?}");
+    }
+}
+
+/// The range of an `IfcIndexedPolyCurve` directrix is in the curve's own
+/// parameter, 1 per straight edge and the angle of an arc (IFC4 ADD2 TC1,
+/// Figure 392), never a length: the file's millimetres do not scale it (#694).
+#[test]
+fn a_ranged_indexed_directrix_counts_edges_and_arc_angles() {
+    let millimetres = |entities: &str| step::model("IFC4", ".MILLI.", "1.,0.,0.", entities, "#206");
+    // Without `Segments`, four edges.
+    for (range, expected) in [
+        ((0.0, 1.0), [[0.0, 0.0, 0.0], [0.1, 0.0, 0.0]]),
+        ((0.5, 1.5), [[0.05, 0.0, 0.0], [0.125, 0.025, 0.0]]),
+        ((0.0, 4.0), [[0.0, 0.0, 0.0], [0.0, 0.1, 0.0]]),
+    ] {
+        assert_ends(
+            &millimetres(&indexed("$", range)),
+            expected,
+            &format!("no segments, {range:?}"),
+        );
+    }
+    // With them: 1, a half turn, 1.
+    let half = std::f64::consts::PI;
+    for (range, expected) in [
+        ((0.0, 0.5), [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]]),
+        (
+            (0.5, 1.0 + half / 2.0),
+            [[0.05, 0.0, 0.0], [0.15, 0.05, 0.0]],
+        ),
+        (
+            (1.0 + half / 2.0, 1.5 + half),
+            [[0.15, 0.05, 0.0], [0.05, 0.1, 0.0]],
+        ),
+        ((0.0, 2.0 + half), [[0.0, 0.0, 0.0], [0.0, 0.1, 0.0]]),
+    ] {
+        assert_ends(
+            &millimetres(&indexed(STIRRUP_SEGMENTS, range)),
+            expected,
+            &format!("segments, {range:?}"),
+        );
+    }
+    // The arc's angle is in the file's unit: here 180.
+    let degrees = step::degrees(&indexed(STIRRUP_SEGMENTS, (1.0, 91.0)), "#206");
+    let polyline = compile(&degrees, 206, Transform::identity());
+    for p in &polyline.points {
+        let radial = (p.x - 100.0).hypot(p.y - 50.0);
+        assert!((radial - 50.0).abs() < 2e-3, "on the arc: {radial}");
+    }
+    let last = arr(polyline.points.last().expect("points"));
+    assert!((last[0] - 150.0).abs() < 1e-9 && (last[1] - 50.0).abs() < 1e-9);
+}
+
+/// A range past the curve is refused, naming the parameter it is in.
+#[test]
+fn a_range_past_an_indexed_directrix_is_degenerate() {
+    let model = step::model(
+        "IFC4",
+        ".MILLI.",
+        "1.,0.,0.",
+        &indexed(STIRRUP_SEGMENTS, (0.0, 357.0)),
+        "#206",
+    );
+    match refusal(&model, 206) {
+        GeometryError::Degenerate { entity, detail, .. } => {
+            assert_eq!(entity, EntityId(206));
+            assert!(detail.contains("parametric length"), "{detail}");
+        }
+        other => panic!("{other:?}"),
+    }
+}

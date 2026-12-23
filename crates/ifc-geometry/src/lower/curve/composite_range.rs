@@ -82,30 +82,11 @@ pub(crate) fn lower_composite_directrix(
         .iter()
         .map(|segment| segment.composite_length)
         .sum();
-    let slack = RELATIVE_SLACK * total.max(1.0);
-    let (lo, hi) = (start.min(end), start.max(end));
-
-    if !(lo.is_finite() && hi.is_finite()) || lo < -slack || hi > total + slack {
-        return Err(session.degenerate(
-            sweep,
-            sweep_type,
-            format!(
-                "StartParam/EndParam ({start}, {end}) exceed the directrix's parametric \
-                 length {total}; the range is in the composite's own parameter \
-                 (1 per polyline edge, the angle of each arc), not a length"
-            ),
-        ));
-    }
-    if hi - lo <= slack {
-        return Err(session.degenerate(
-            sweep,
-            sweep_type,
-            format!("StartParam/EndParam ({start}, {end}) select an empty sweep"),
-        ));
-    }
-    if lo <= slack && hi >= total - slack {
-        return lower_curve_node(session, directrix, frame);
-    }
+    let Covered { lo, hi, slack } = match covered(session, sweep, sweep_type, total, (start, end))?
+    {
+        Some(part) => part,
+        None => return lower_curve_node(session, directrix, frame),
+    };
 
     let mut kept = Vec::new();
     let mut offset = 0.0;
@@ -165,6 +146,51 @@ pub(crate) fn lower_composite_directrix(
         directrix,
         GeometryNode::CurveRelation(CurveRelation::Composite { segments: kept }),
     )
+}
+
+/// The part of a directrix a range covers, in the directrix's own parameter.
+pub(super) struct Covered {
+    pub(super) lo: f64,
+    pub(super) hi: f64,
+    /// How far two parameters may differ and still be one.
+    pub(super) slack: f64,
+}
+
+/// What `(StartParam, EndParam)` covers of a directrix of parametric length
+/// `total`; `None` for the whole of it.
+///
+/// # Errors
+///
+/// `Degenerate` for a range past the directrix or an empty one.
+pub(super) fn covered(
+    session: &LoweringSession<'_>,
+    sweep: EntityId,
+    sweep_type: &str,
+    total: f64,
+    (start, end): (f64, f64),
+) -> GeometryResult<Option<Covered>> {
+    let slack = RELATIVE_SLACK * total.max(1.0);
+    let (lo, hi) = (start.min(end), start.max(end));
+    if !(lo.is_finite() && hi.is_finite()) || lo < -slack || hi > total + slack {
+        return Err(session.degenerate(
+            sweep,
+            sweep_type,
+            format!(
+                "StartParam/EndParam ({start}, {end}) exceed the directrix's parametric \
+                 length {total}; the range is in the composite's own parameter \
+                 (1 per polyline edge, the angle of each arc), not a length"
+            ),
+        ));
+    }
+    if hi - lo <= slack {
+        return Err(session.degenerate(
+            sweep,
+            sweep_type,
+            format!("StartParam/EndParam ({start}, {end}) select an empty sweep"),
+        ));
+    }
+    let whole = lo <= slack && hi >= total - slack;
+    Ok((!whole).then_some(Covered { lo, hi, slack }))
 }
 
 /// One composite segment, with its parametric length resolved.

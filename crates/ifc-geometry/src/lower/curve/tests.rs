@@ -345,6 +345,13 @@ fn parameter_units_follow_curve_parameterisation() {
         scale_parameter(&session, EntityId(1), "IFCCIRCLE", 0.5).unwrap(),
         0.5
     );
+    // A knot value, whatever the length unit (#694).
+    assert_eq!(
+        scale_parameter(&session, EntityId(1), "IFCBSPLINECURVEWITHKNOTS", 0.5).unwrap(),
+        0.5
+    );
+    // Edges and arc angles: no one factor.
+    assert!(scale_parameter(&session, EntityId(1), "IFCINDEXEDPOLYCURVE", 1.0).is_err());
 }
 
 #[test]

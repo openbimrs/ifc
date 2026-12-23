@@ -76,8 +76,8 @@ const KIND: &str = "curve";
 ///   dimensionless: converted by [`scale_parameter`] and handed on;
 /// - an `IfcCompositeCurve` accumulates each segment's PARAMETRIC length
 ///   (1 per polyline edge, an arc's angle), which no kernel arc length
-///   matches. The range is applied here, structurally, and the returned range
-///   is `None`.
+///   matches, and an `IfcIndexedPolyCurve` does the same (#694). The range
+///   is applied here, structurally, and the returned range is `None`.
 ///
 /// One end without the other is refused: a half-open sweep is undefined.
 pub(crate) fn lower_sweep_directrix(
@@ -105,6 +105,11 @@ pub(crate) fn lower_sweep_directrix(
         let node = composite_range::lower_composite_directrix(
             session, sweep, sweep_type, directrix, frame, range,
         )?;
+        return Ok((node, None));
+    }
+    if kind == "IFCINDEXEDPOLYCURVE" {
+        let node =
+            indexed::lower_indexed_directrix(session, sweep, sweep_type, directrix, frame, range)?;
         return Ok((node, None));
     }
     let node = lower_curve_node(session, directrix, frame)?;
@@ -515,6 +520,11 @@ fn selectors(
 /// - A conic (`IfcCircle`, `IfcEllipse`) parameterises by ANGLE.
 /// - A line parameter multiplies its already-scaled `IfcVector`, so it is
 ///   dimensionless. A polyline parameter is a point/segment ordinal.
+/// - A B-spline parameter is a knot value: dimensionless (#694).
+/// - An `IfcIndexedPolyCurve` parameter counts 1 per straight edge and the
+///   angle of each arc (IFC4 ADD2 TC1, Figure 392), which no factor maps onto
+///   the neutral curve: refused here. A caller with a range resolves it by
+///   segment, as [`lower_sweep_directrix`] does (#694).
 /// - A composite curve parameter is cumulative path LENGTH and converts.
 /// - Other non-conic families parameterise by length and convert.
 pub(crate) fn scale_parameter(
@@ -538,6 +548,13 @@ pub(crate) fn parameter_factor(
     match basis_kind {
         "IFCCIRCLE" | "IFCELLIPSE" => session.units().radians_per_unit(entity),
         "IFCLINE" | "IFCPOLYLINE" => Ok(1.0),
+        "IFCBSPLINECURVEWITHKNOTS" | "IFCRATIONALBSPLINECURVEWITHKNOTS" => Ok(1.0),
+        "IFCINDEXEDPOLYCURVE" => Err(session.unsupported(
+            entity,
+            basis_kind,
+            "a parameter of an indexed poly-curve, which counts straight edges and arc \
+             angles, outside a sweep's directrix",
+        )),
         _ => Ok(session.units().length_to_metres),
     }
 }
