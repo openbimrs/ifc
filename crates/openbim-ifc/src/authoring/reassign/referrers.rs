@@ -208,11 +208,7 @@ impl Planner<'_, '_> {
         let type_name = declared(self.schema, &before.type_name)?.name.clone();
         let removed = self.detach(id, relationship)?;
         if removed {
-            let mut ends = Vec::new();
-            references(&before.attributes, &mut ends);
-            for end in ends.into_iter().filter(|end| *end != id) {
-                self.require_filled(relationship, &before, end)?;
-            }
+            self.require_ends(relationship, &before, id)?;
         }
         Ok(RemovedRelationship {
             relationship,
@@ -227,6 +223,22 @@ impl Planner<'_, '_> {
         self.view
             .get(id)
             .is_some_and(|entity| self.schema.is_a(&entity.type_name, "IfcRelationship"))
+    }
+
+    /// Every end of the removed `relationship` (as it was in `before`) other
+    /// than `except` still fills its mandatory inverses.
+    pub(in crate::authoring) fn require_ends(
+        &self,
+        relationship: EntityId,
+        before: &ifc_model::Entity,
+        except: EntityId,
+    ) -> Result<(), F> {
+        let mut ends = Vec::new();
+        references(&before.attributes, &mut ends);
+        for end in ends.into_iter().filter(|end| *end != except) {
+            self.require_filled(relationship, before, end)?;
+        }
+        Ok(())
     }
 
     /// `end` keeps the filler of each mandatory inverse the removed

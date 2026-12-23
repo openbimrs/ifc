@@ -248,7 +248,7 @@ fn cases() -> Vec<Case> {
             .expect("creates");
         }),
         case("remove_with_relationships", Cascade, |m| {
-            m.remove_with_relationships(20).expect("removes");
+            m.remove_with_relationships(100).expect("removes");
         }),
     ]
 }

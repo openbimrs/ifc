@@ -90,8 +90,9 @@ pub enum AuthoringFailure {
         /// The new class.
         to: String,
     },
-    /// Taking the entity out of a relationship, which removes it, would
-    /// leave another entity below a mandatory inverse attribute (#635).
+    /// Removing a relationship, or taking an entity out of one, which removes
+    /// it, would leave another entity below a mandatory inverse attribute
+    /// (#635, #671).
     RelationshipRequired {
         /// The relationship that would be removed.
         relationship: EntityId,
