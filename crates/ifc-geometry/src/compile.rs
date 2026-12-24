@@ -73,8 +73,8 @@ pub use outline::{compile_profile_outline_with, SampledArc, SampledProfileOutlin
 pub use output::{compile_product_curves, compile_product_mesh_for, compile_product_polylines};
 pub use output::{
     compile_product_curves_with, compile_product_mesh_for_with, compile_product_polylines_with,
-    ChordDeviation, CompiledPolyline, MeshClosure, NonCurveItem, Point3, PolylineCompiler,
-    ProductPolylines, SkippedItem,
+    ChordDeviation, CompiledFillArea, CompiledPolyline, MeshClosure, NonCurveItem, Point3,
+    PolylineCompiler, ProductPolylines, SkippedItem,
 };
 pub use window::SeamWindowRefusal;
 

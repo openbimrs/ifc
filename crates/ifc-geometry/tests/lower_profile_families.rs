@@ -40,12 +40,16 @@ fn profile_named(model: &Model, type_name: &str) -> Profile {
 /// The schema owns the profile-family inventory; adding a concrete subtype
 /// must force either an exact implementation or a named neutral blocker.
 ///
-/// Both IFC4 ADD2 TC1 and IFC4X3 ADD2 are enumerated: IFC4X3 adds
-/// `IfcOpenCrossProfileDef`, which a single-release inventory never saw.
+/// Every release is enumerated: IFC4X3 adds `IfcOpenCrossProfileDef` and only
+/// IFC2X3 has the crane rails, which a single-release inventory never saw.
 #[test]
-fn every_concrete_ifc4_and_ifc4x3_profile_family_has_an_executable_disposition() {
+fn every_concrete_profile_family_has_an_executable_disposition() {
     let mut expected = std::collections::BTreeSet::new();
-    for schema in [ifc_schema::ifc4(), ifc_schema::ifc4x3()] {
+    for schema in [
+        ifc_schema::ifc2x3(),
+        ifc_schema::ifc4(),
+        ifc_schema::ifc4x3(),
+    ] {
         expected.extend(
             schema
                 .entity_names()

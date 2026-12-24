@@ -7,6 +7,7 @@
 
 use axiolid_profile::{CircleProfile, EllipseProfile, Profile, RectangleProfile, SectionProfile};
 
+use super::crane_rail;
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::profile::{ProfileDescription, ProfileParameters};
 
@@ -192,6 +193,7 @@ pub(super) fn parameterized(
             y: y_dim,
             top_offset: top_x_offset,
         }),
+        ProfileParameters::CraneRailA { .. } => crane_rail::contour(description, parameters)?,
         // The caller handles every non-parameterised family before reaching
         // here; a new one must be routed there, not silently accepted.
         ProfileParameters::ArbitraryClosed { .. }

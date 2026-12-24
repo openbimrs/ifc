@@ -69,15 +69,14 @@ Each concrete `IfcRepresentationItem` has one disposition:
 | Disposition | Count |
 | --- | ---: |
 | `nested-exact` | 29 |
-| `non-shape` | 13 |
+| `non-shape` | 12 |
 | `typed-refusal` | 4 |
-| **Total** | **46** |
+| **Total** | **45** |
 
-<details><summary>Every representation item (46)</summary>
+<details><summary>Every representation item (45)</summary>
 
 | Entity | Disposition | Owner | Why |
 | --- | --- | --- | --- |
-| `IFCANNOTATIONFILLAREA` | `non-shape` | `ifc-style` | presentation fill whose boundary curves lower separately |
 | `IFCAXIS1PLACEMENT` | `nested-exact` | `resource::placement` | placement input to exact geometry |
 | `IFCAXIS2PLACEMENT2D` | `nested-exact` | `resource::placement` | placement input to exact geometry |
 | `IFCAXIS2PLACEMENT3D` | `nested-exact` | `resource::placement` | placement input to exact geometry |

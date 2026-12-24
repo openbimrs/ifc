@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#710, #642, #459)
+
+- `ProductCurves::fill_areas`: each `IfcAnnotationFillArea` as `ProductFillArea { item, outer, inner }`, polylines in the product's frame. A refused boundary refuses the product.
+- `product_meshes_for` meshes an `IfcAnnotationFillArea` as a planar surface instead of refusing the product, and the IFC2X3 crane rail section `IfcCraneRailAShapeProfileDef` meshes.
+
+Semver: minor (additive).
+
 ### Added (#711)
 
 - `product_meshes_with(model, products, ProductMeshOptions)`: the meshes of `product_meshes` with the representation (`purpose`) and `body: LayerBody` chosen. `LayerBody::Net` subtracts each product's openings; the frame, the `f32` narrowing and the colour are those of the gross mesh. `ProductMesh` gains `openings` and `taken_as_applied`. `LayerBody` is available with `mesh` alone.

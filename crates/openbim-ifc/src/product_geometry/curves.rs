@@ -20,12 +20,14 @@
 //! `IfcAnnotationFillArea` among the representation's own items is not
 //! drawn and is listed in [`ProductCurves::skipped`], so a caller sees it
 //! was there and reads it with `ifc_style::StyleView`. A fill area's
-//! boundaries are not returned as polylines. Any other item that cannot
-//! be lowered still refuses the product.
+//! boundaries are in [`ProductCurves::fill_areas`] (#710). Any other item
+//! that cannot be lowered still refuses the product.
 
 #![cfg(feature = "mesh")]
 
-use ifc_geometry::compile::{compile_product_curves_with, default_backend, Tolerance};
+use ifc_geometry::compile::{
+    compile_product_curves_with, default_backend, CompiledPolyline, Tolerance,
+};
 pub use ifc_geometry::compile::{NonCurveItem, SkippedItem};
 use ifc_geometry::{
     geometric_products, products_world_transforms, units, GeometryResult, RepresentationPurpose,
@@ -67,6 +69,23 @@ pub struct ProductCurves {
     /// The representation's text literals and annotation fill areas, in
     /// authored order: not drawn, left to `ifc_style::StyleView` (#512).
     pub skipped: Vec<SkippedItem>,
+    /// The boundaries of every `IfcAnnotationFillArea` (#710): those of
+    /// `skipped`, in authored order, then those of mapped representations.
+    pub fill_areas: Vec<ProductFillArea>,
+}
+
+/// One `IfcAnnotationFillArea` as the polylines that bound it (#710), in the
+/// form of [`ProductCurves::polylines`]. How the area is filled is its style's
+/// (`ifc_style::StyleView::annotation_fill_area`).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ProductFillArea {
+    /// The `IfcAnnotationFillArea`.
+    pub item: EntityId,
+    /// `OuterBoundary`.
+    pub outer: ProductPolyline,
+    /// `InnerBoundaries`: the areas left out, in authored order.
+    pub inner: Vec<ProductPolyline>,
 }
 
 /// The curves of each product's representation for `purpose` as
@@ -112,29 +131,35 @@ pub fn product_curves(
                 )?
                 .unwrap_or_default();
                 let skipped = compiled.skipped;
-                if compiled.polylines.is_empty() {
+                if compiled.polylines.is_empty() && compiled.fill_areas.is_empty() {
                     return Ok(ProductCurves {
                         world,
                         polylines: Vec::new(),
                         skipped,
+                        fill_areas: Vec::new(),
                     });
                 }
                 let to_local = Inverse::checked(model, product, &world)?;
-                let polylines = compiled
-                    .polylines
-                    .into_iter()
-                    .map(|polyline| ProductPolyline {
-                        curve: polyline.curve,
-                        positions: to_local.narrow(polyline.points.iter().map(|p| [p.x, p.y, p.z])),
-                        closed: polyline.closed,
-                        chord_bound: polyline.deviation.bound,
-                        chord_requested: polyline.deviation.requested,
-                    })
-                    .collect();
+                let polyline = |polyline: CompiledPolyline| ProductPolyline {
+                    curve: polyline.curve,
+                    positions: to_local.narrow(polyline.points.iter().map(|p| [p.x, p.y, p.z])),
+                    closed: polyline.closed,
+                    chord_bound: polyline.deviation.bound,
+                    chord_requested: polyline.deviation.requested,
+                };
                 Ok(ProductCurves {
                     world,
-                    polylines,
+                    polylines: compiled.polylines.into_iter().map(polyline).collect(),
                     skipped,
+                    fill_areas: compiled
+                        .fill_areas
+                        .into_iter()
+                        .map(|area| ProductFillArea {
+                            item: area.item,
+                            outer: polyline(area.outer),
+                            inner: area.inner.into_iter().map(polyline).collect(),
+                        })
+                        .collect(),
                 })
             });
             (product, curves)

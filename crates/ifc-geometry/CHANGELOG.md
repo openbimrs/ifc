@@ -12,6 +12,17 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#642, #459)
+
+- `IfcAnnotationFillArea` lowers to a planar surface, its outer boundary less the inner ones, so `compile_product_mesh_for` meshes it with closure `Surface`. 2D boundaries lie in the representation's xy plane; 3D polylines, indexed poly-curves, conics, trims and composites state their own. Boundaries that leave one plane by more than the model's `Precision`, or mix 2D and 3D, are `Degenerate`. `BodyKind::classify` knows the family.
+- `IfcCraneRailAShapeProfileDef` (IFC2X3) is read (`ProfileParameters::CraneRailA`) and lowers to the outline of its published figure, `Radius` rounding the two top edges of the head. `IfcCraneRailFShapeProfileDef` stays refused.
+
+### Added (#710)
+
+- With `compile`: `ProductPolylines::fill_areas`, the boundary polylines of every `IfcAnnotationFillArea` of a representation, also inside an `IfcMappedItem`, to the same chord bound as the curves. `skipped` still lists the representation's own.
+
+Semver: minor (additive; a fill area no longer refuses a mesh).
+
 ### Added (#665)
 
 - With `compile`: `compile_product_item_meshes_net_with` / `compile_product_item_meshes_net`, one mesh per leaf item of a Body with every voiding opening subtracted from each, as `ItemNetMeshes { items, openings, taken_as_applied }`. Without openings the items are the gross ones bit for bit. A refusal names the opening, or the item when it is a surface.

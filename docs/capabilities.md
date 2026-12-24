@@ -302,6 +302,7 @@ neither implemented nor planned with a reason.
 | `IfcAdvancedFace` | <span class="status-implemented">Implemented</span> |
 | `IfcGeometricSet` | <span class="status-implemented">Implemented</span> |
 | `IfcGeometricCurveSet` | <span class="status-implemented">Implemented</span> |
+| `IFCANNOTATIONFILLAREA` | <span class="status-implemented">Implemented</span> |
 | `IfcLine` | <span class="status-implemented">Implemented</span> |
 | `IfcCircle` | <span class="status-implemented">Implemented</span> |
 | `IfcEllipse` | <span class="status-implemented">Implemented</span> |
@@ -451,6 +452,7 @@ and any other boundary curve family is refused by name.
 | `IfcCircleHollowProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcCircleProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcCompositeProfileDef` | <span class="status-implemented">Implemented</span> |
+| `IFCCRANERAILASHAPEPROFILEDEF` | <span class="status-implemented">Implemented</span> |
 | `IfcCShapeProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcDerivedProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcEllipseProfileDef` | <span class="status-implemented">Implemented</span> |
@@ -465,6 +467,7 @@ and any other boundary curve family is refused by name.
 | `IfcTrapeziumProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcUShapeProfileDef` | <span class="status-implemented">Implemented</span> |
 | `IfcZShapeProfileDef` | <span class="status-implemented">Implemented</span> |
+| `IFCCRANERAILFSHAPEPROFILEDEF` | <span class="status-partial">Planned</span> — IFC2X3 only, DIN 536 shape F: its outline is not read |
 | `IfcProfileDef` | <span class="status-partial">Refused</span> — generic profile declaration carries no concrete geometry to lower |
 
 <!-- CAPABILITIES:PROFILE:END -->
