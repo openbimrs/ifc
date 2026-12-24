@@ -33,6 +33,8 @@ pub fn compiled_features() -> Vec<&'static str> {
     features.push("properties");
     #[cfg(feature = "selector")]
     features.push("selector");
+    #[cfg(feature = "alignment-design")]
+    features.push("alignment-design");
     #[cfg(feature = "cobie")]
     features.push("cobie");
     #[cfg(feature = "cost-sheet")]
