@@ -18,6 +18,14 @@ everything released before per-crate changelogs began.
 
 Semver: patch.
 
+### Changed (#535)
+
+- `validate` checks INVERSE cardinality by default, as `ifc-validate` does.
+- `AuthorOp::RemoveProduct` and `RemoveProducts` also remove a group whose last member they remove in IFC2X3, which has no group without members. The report lists it. IFC4 and IFC4X3 keep the empty group.
+- Both also remove the projections and IFC4X3 surface features on a removed element, which stayed behind without one.
+
+Semver: minor (behaviour).
+
 ### Added (#486)
 
 - `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.

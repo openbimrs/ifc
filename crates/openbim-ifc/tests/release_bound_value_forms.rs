@@ -24,7 +24,7 @@ use ifc::alignment::{
     axis2_placement_linear, linear_placement, point_by_distance, referent, stationing,
 };
 use ifc::geometry::authoring::{
-    axis2_placement_3d, cartesian_point, circle, curve_segment, direction,
+    axis2_placement_3d, cartesian_point, circle, composite_curve, curve_segment, direction,
     fixed_reference_swept_area_solid_in, plane, point_on_curve, point_on_surface, polyline,
     rectangle_profile, rectangular_trimmed_surface, reparametrised_composite_curve_segment,
     surface_curve_swept_area_solid_in, swept_disk_solid_in, swept_disk_solid_polygonal,
@@ -104,18 +104,18 @@ fn author(model: &mut Model, version: SchemaVersion) -> Vec<Expect> {
         ),
     ];
     if !x2 {
+        let segment = reparametrised_composite_curve_segment(
+            &mut tx,
+            TransitionCode::Continuous,
+            true,
+            arc,
+            2.5,
+        )
+        .expect("segment");
+        // A segment is one of a curve (`UsingCurves : SET [1:?]`).
+        composite_curve(&mut tx, &[segment], Some(false)).expect("curve");
         out.extend([
-            (
-                reparametrised_composite_curve_segment(
-                    &mut tx,
-                    TransitionCode::Continuous,
-                    true,
-                    arc,
-                    2.5,
-                )
-                .expect("segment"),
-                ",2.5)",
-            ),
+            (segment, ",2.5)"),
             (
                 swept_disk_solid_polygonal(&mut tx, line, 0.2, None, TRIM, None).expect("poly"),
                 ",0.25,0.75,$)",
@@ -221,6 +221,7 @@ fn author(model: &mut Model, version: SchemaVersion) -> Vec<Expect> {
             by_parameter,
             ",IFCPARAMETERVALUE(0.),IFCPARAMETERVALUE(0.5),#",
         ));
+        composite_curve(&mut tx, &[by_length, by_parameter], Some(false)).expect("curve");
         // Referents: IFC4X3 only.
         let point = point_by_distance(&mut tx, 125.0, (None, None, None), line).expect("point");
         out.push((point, "(IFCLENGTHMEASURE(125.),$,$,$,#"));

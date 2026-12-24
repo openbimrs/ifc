@@ -13,8 +13,9 @@
 
 use std::collections::BTreeSet;
 
-use ifc_model::{EntityId, Value};
+use ifc_model::{Entity, EntityId, Value};
 
+use super::kinds::Kinds;
 use super::overlay::holds;
 use super::plan::Planner;
 use super::report::RemovalReport;
@@ -56,6 +57,65 @@ impl Planner<'_, '_> {
         report.detached.sort_unstable();
         report.detached.dedup();
         Ok(report)
+    }
+
+    /// The projections or surface features `relationship` puts on a removed
+    /// element: each is of exactly one element, by `ProjectsElements` and
+    /// `AdheresToElement`.
+    pub(super) fn hosted_features(
+        &self,
+        kinds: &Kinds<'_>,
+        removed: &BTreeSet<EntityId>,
+        relationship: &Entity,
+    ) -> Vec<EntityId> {
+        for (type_name, features) in [
+            ("IfcRelProjectsElement", "RelatedFeatureElement"),
+            ("IfcRelAdheresToElement", "RelatedSurfaceFeatures"),
+        ] {
+            if self.schema.is_a(&relationship.type_name, type_name)
+                && kinds
+                    .reference(relationship, "RelatingElement")
+                    .is_some_and(|host| removed.contains(&host))
+            {
+                return kinds.references(relationship, features);
+            }
+        }
+        Vec::new()
+    }
+
+    /// The group whose members `assignment`, a removed relationship, gave, when
+    /// they are all removed and the release has no group without an
+    /// assignment: IFC2X3's `IsGroupedBy` is one `IfcRelAssignsToGroup`, IFC4's
+    /// a `SET [0:?]`.
+    pub(super) fn emptied_group(
+        &self,
+        kinds: &Kinds<'_>,
+        removed: &BTreeSet<EntityId>,
+        assignment: &Entity,
+    ) -> Option<EntityId> {
+        if !self
+            .schema
+            .is_a(&assignment.type_name, "IfcRelAssignsToGroup")
+        {
+            return None;
+        }
+        let members = kinds.references(assignment, "RelatedObjects");
+        if !members.iter().all(|member| removed.contains(member)) {
+            return None;
+        }
+        let mandatory = self
+            .schema
+            .entity("IfcGroup")?
+            .inverses
+            .iter()
+            .find(|inverse| inverse.name.eq_ignore_ascii_case("IsGroupedBy"))
+            .is_some_and(|inverse| match &inverse.aggregation {
+                None => true,
+                Some(set) => set.lower.as_integer().is_some_and(|lower| lower > 0),
+            });
+        kinds
+            .reference(assignment, "RelatingGroup")
+            .filter(|_| mandatory)
     }
 
     /// Unset every single-valued attribute in which a relationship names
