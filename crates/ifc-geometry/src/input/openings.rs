@@ -207,6 +207,18 @@ pub fn openings_of(model: &Model, host: EntityId) -> Vec<EntityId> {
         .collect()
 }
 
+/// [`openings_of`] every host at once: each element some opening voids, with
+/// its openings in ascending id (#643). One scan, for a caller that asks about
+/// many products.
+pub fn openings_by_host(model: &Model) -> BTreeMap<EntityId, Vec<EntityId>> {
+    let mut by_host: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+    // One host per opening, in ascending opening id.
+    for (opening, host) in kept_hosts(&all_voidings(model)) {
+        by_host.entry(host).or_default().push(opening);
+    }
+    by_host
+}
+
 fn ref_at(value: Option<&Value>) -> Option<EntityId> {
     match value? {
         Value::Ref(id) => Some(*id),

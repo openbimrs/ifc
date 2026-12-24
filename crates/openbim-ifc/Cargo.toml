@@ -306,7 +306,7 @@ required-features = ["authoring", "ifc4x3"]
 [[bench]]
 name = "mesh_subset"
 harness = false
-required-features = ["authoring", "ifc4x3", "mesh"]
+required-features = ["authoring", "ifc4", "ifc4x3", "mesh"]
 
 [[example]]
 name = "wasm_fresh_seed"
