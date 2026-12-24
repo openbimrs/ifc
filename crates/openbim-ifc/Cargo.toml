@@ -60,6 +60,7 @@ cost-sheet = "Cost schedules as tables (`ifc::cost_sheet`, #476): build an `IfcC
 costing = "Costs computed from what a model states (`ifc::costing`, #489): an item's quantities summed over its own or its elements' quantity sets, applied-value formulas evaluated, unit costs multiplied out, and a resource's work from its productivity. Whatever the standard leaves undefined is refused by name."
 doctor = "What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry."
 plan-exchange = "Construction schedules (`ifc::plan_exchange`, #475) read from and written to Microsoft Project XML and Primavera P6 XML: tasks, links with lags, calendars with exceptions, progress; into and out of `IfcWorkSchedule`, with what does not carry over counted by name."
+generate = "Shapes from parameters (`ifc::generate`, #482): walls between two points and slabs from an outline, with their layer set usage, doors and windows from the lining and panel properties of their type, and railings along a path, each as one checked batch that can be run again."
 recipe = "Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed."
 sheet = "Tables of values by path (`ifc::sheet`, #474): export selected entities by attribute, property, quantity and relation paths as CSV or TSV, and import a table back by `GlobalId` or id as one checked transaction, with a planned diff and typed refusals by row and column."
 sheet-xlsx = "`sheet` with XLSX workbooks too, through the pure-Rust `rust_xlsxwriter` (write) and `calamine` (read) crates."
@@ -173,6 +174,8 @@ ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc
 ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-alignment?/ifc4x1", "ifc-structural?/ifc4x1", "ifc-resource?/ifc4x1", "ifc-control?/ifc4x1", "ifc-constraint?/ifc4x1", "ifc-approval?/ifc4x1", "ifc-schedule?/ifc4x1", "ifc-georef?/ifc4x1"]
 ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-alignment?/ifc4x2", "ifc-structural?/ifc4x2", "ifc-resource?/ifc4x2", "ifc-control?/ifc4x2", "ifc-constraint?/ifc4x2", "ifc-approval?/ifc4x2", "ifc-schedule?/ifc4x2", "ifc-georef?/ifc4x2"]
 ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-alignment?/ifc4x3", "ifc-structural?/ifc4x3", "ifc-resource?/ifc4x3", "ifc-control?/ifc4x3", "ifc-constraint?/ifc4x3", "ifc-approval?/ifc4x3", "ifc-schedule?/ifc4x3", "ifc-georef?/ifc4x3"]
+# Parametric shapes (#482): joins authoring, units and predefined properties.
+generate = ["authoring", "geometry-select"]
 # Recipes that change a whole model (#471): new GlobalIds, moving everything,
 # the origin of the representation contexts, extracting, splitting, merging.
 recipe = ["authoring", "geometry-select", "georef", "properties"]
@@ -305,7 +308,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "plan-exchange", "recipe", "costing", "doctor", "cobie", "cost-sheet", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "plan-exchange", "recipe", "generate", "costing", "doctor", "cobie", "cost-sheet", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production

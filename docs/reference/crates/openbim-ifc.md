@@ -41,6 +41,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | `domains` |  | Every domain view, plus authoring and spatial traversal. |
 | `element-type` |  | [`ifc-element-type`](./ifc-element-type): Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | `full` |  | Everything: codecs and ifcZIP, schema tables, every domain, catalogues, geometry and meshes, georeferencing and alignment. |
+| `generate` |  | Shapes from parameters (`ifc::generate`, #482): walls between two points and slabs from an outline, with their layer set usage, doors and windows from the lining and panel properties of their type, and railings along a path, each as one checked batch that can be run again. |
 | `geometry` |  | Representation selection plus lowering into the neutral geometry DAG. |
 | `geometry-select` |  | Representation selection only: contexts, plan/body choice, placements and units, with no geometry kernel. |
 | `geometry-wire` |  | Each product's Body as Axiolid's neutral geometry graph (`product_graphs`), exact and in world metres, encodable in Axiolid's versioned wire format (1.0; 1.1 where a station carries a seam-snapping window, 1.2 where a run's sections do, 1.3 where an offset run continues to a basis end the kernel measures, 1.4 where a polygonal bounded half-space clips) as JSON or CBOR (`ifc::geometry::wire`); a typed refusal per product. Computes nothing; adds the lowering and serde. |

@@ -486,6 +486,10 @@ pub mod cobie;
 // itself on `recipe` with an inner `#![cfg]`.
 pub mod recipe;
 
+// Shapes of walls, slabs, doors, windows and railings from parameters
+// (#482); gates itself on `generate`.
+pub mod generate;
+
 // What is wrong with a valid model beside the others (#734); gates itself on
 // `doctor`.
 pub mod doctor;
