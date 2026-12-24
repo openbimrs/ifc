@@ -281,6 +281,17 @@ impl ReadRelease {
             .position(|declared| declared.eq_ignore_ascii_case(name))
     }
 
+    /// Put `value` into `attribute` (IFC4 name) of `record`; an attribute
+    /// the release does not declare is left alone.
+    pub(crate) fn set(self, record: &mut Entity, attribute: &'static str, value: Value) {
+        if let Some(slot) = self.slot(&record.type_name, attribute) {
+            if record.attributes.len() <= slot {
+                record.attributes.resize(slot + 1, Value::Null);
+            }
+            record.attributes[slot] = value;
+        }
+    }
+
     /// The value of `attribute` (IFC4 name) on a record of `entity`; `None`
     /// when the release does not declare it, the record leaves it `$`, or
     /// the record ends before it.

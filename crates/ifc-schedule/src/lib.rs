@@ -17,8 +17,9 @@
 //! evaluates a work calendar: which days are worked, for how long, how many
 //! there are between two dates and which one is so many days on (#468).
 //!
-//! Not computed: the critical path (#488). The crate supplies the sequence
-//! graph, its cycles and a deterministic execution order.
+//! [`critical_path`](critical_path()) plans the tasks along their sequences
+//! on those calendars: early and late dates, float, and what the finish
+//! depends on (#488).
 //!
 //! # Modules
 //!
@@ -29,12 +30,14 @@
 //! | [`sequence`] | `IfcRelSequence`, lag, and cycle reporting |
 //! | [`calendar`] | `IfcWorkCalendar` and recurrence patterns |
 //! | [`time`] | Dates, times and durations as values |
+//! | [`critical_path`](mod@critical_path) | Forward and backward pass over the sequences |
 //! | [`event`] | `IfcEvent` and `IfcEventTime` |
 //! | [`query`] | Deterministic membership and ordering queries |
 //! | [`error`] | Contradictions a file can state |
 
 pub mod authoring;
 pub mod calendar;
+pub mod critical_path;
 pub mod error;
 pub mod event;
 pub mod query;
@@ -43,17 +46,17 @@ pub mod schedule;
 pub mod sequence;
 
 pub use authoring::{
-    assign_tasks_to_control, assign_tasks_to_control_with_owner_history, create_event,
-    create_event_time, create_event_with_owner_history, create_lag_time, create_lag_time_in,
-    create_procedure, create_procedure_with_owner_history, create_recurrence_pattern,
-    create_recurrence_pattern_in, create_sequence, create_sequence_with_owner_history, create_task,
-    create_task_time, create_task_time_recurring, create_task_with_owner_history,
-    create_time_period, create_time_period_in, create_work_calendar,
-    create_work_calendar_with_owner_history, create_work_control,
+    assign_tasks_to_control, assign_tasks_to_control_with_owner_history, create_baseline,
+    create_event, create_event_time, create_event_with_owner_history, create_lag_time,
+    create_lag_time_in, create_procedure, create_procedure_with_owner_history,
+    create_recurrence_pattern, create_recurrence_pattern_in, create_sequence,
+    create_sequence_with_owner_history, create_task, create_task_time, create_task_time_recurring,
+    create_task_with_owner_history, create_time_period, create_time_period_in,
+    create_work_calendar, create_work_calendar_with_owner_history, create_work_control,
     create_work_control_with_owner_history, create_work_time, nest_tasks,
-    nest_tasks_with_owner_history, CalendarDate, DateTimeValue, EventDraft, EventTimeDraft,
-    LocalTime, ProcedureDraft, RecurrenceDraft, ScheduleAuthoringResult, TaskDraft, TaskTimeDraft,
-    TimeLag, WorkControlDraft,
+    nest_tasks_with_owner_history, Baseline, CalendarDate, DateTimeValue, EventDraft,
+    EventTimeDraft, LocalTime, ProcedureDraft, RecurrenceDraft, ScheduleAuthoringResult, TaskDraft,
+    TaskTimeDraft, TimeLag, WorkControlDraft,
 };
 #[allow(deprecated)]
 pub use calendar::work_calendars;
@@ -61,6 +64,7 @@ pub use calendar::{
     read_work_calendars, recurrence_pattern, CalendarError, Recurrence, RecurrenceType, TimePeriod,
     WorkCalendar, WorkTime, WorkTimeRole, WorkingDays, WorkingPeriod,
 };
+pub use critical_path::{critical_path, CriticalPath, PlanError, PlannedTask};
 pub use error::{ScheduleReadError, SequenceCycle, TaskTimeAnomaly};
 #[allow(deprecated)]
 pub use event::events;

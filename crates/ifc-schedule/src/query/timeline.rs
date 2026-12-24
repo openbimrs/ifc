@@ -9,10 +9,9 @@
 //!
 //! # What this module does NOT compute
 //!
-//! No critical path, no forward/backward pass, no date arithmetic. Those need
-//! calendar expansion and a date library, which this crate does not
-//! depend on. What it does provide is the ordering those algorithms run on,
-//! plus the anomalies that make them meaningless if ignored.
+//! No critical path and no date arithmetic: see
+//! [`critical_path`](mod@crate::critical_path). What it provides is the order
+//! tasks can be done in, and the anomalies that make one meaningless.
 
 use std::collections::{HashMap, HashSet};
 
@@ -22,8 +21,8 @@ use crate::error::ScheduleReadError;
 use crate::release::ReadRelease;
 use crate::sequence::{sequences, SequenceCycle};
 
-const ASSIGNS: &str = "IFCRELASSIGNSTOCONTROL";
-const NESTS: &str = "IFCRELNESTS";
+pub(super) const ASSIGNS: &str = "IFCRELASSIGNSTOCONTROL";
+pub(super) const NESTS: &str = "IFCRELNESTS";
 
 /// `IfcRelAssignsToControl` slots, the same in IFC2X3, IFC4 and IFC4X3.
 /// The writers lay records out with them; the readers go by name.

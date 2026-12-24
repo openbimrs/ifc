@@ -573,6 +573,7 @@ pub fn create_lag_time_in(
     create_lag_time(tx, name, lag_value, duration_type)
 }
 
+mod baseline;
 mod builders;
 mod checks;
 mod datetime;
@@ -581,6 +582,7 @@ mod procedure;
 mod recurrence;
 mod timing;
 
+pub use baseline::{create_baseline, Baseline};
 pub use owned::{
     assign_tasks_to_control_with_owner_history, create_event_with_owner_history,
     create_procedure_with_owner_history, create_sequence_with_owner_history,

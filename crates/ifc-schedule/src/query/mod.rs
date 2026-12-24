@@ -3,7 +3,9 @@
 //! ## Internal split
 //!
 //! - `timeline.rs`: membership, start/end tasks, and execution ordering.
+//! - `structure.rs`: nesting, scope and calendars, read in one pass.
 
+pub(crate) mod structure;
 mod timeline;
 
 pub use timeline::{
