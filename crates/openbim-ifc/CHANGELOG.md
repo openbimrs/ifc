@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#763)
+
+- `product_measures` gives the volume of a closed face set that holds triangles without area, as exporters leave along a split edge. It reported none.
+
+Semver: patch.
+
 ### Added (#486)
 
 - `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.

@@ -222,3 +222,35 @@ fn an_undeclared_solid_says_what_it_encloses() {
         close(wedge.footprint_area.value, 0.5, 1e-6);
     }
 }
+
+/// A triangle without area, as exporters leave where one face has a point its
+/// neighbour does not, keeps a closed face set closed (#763).
+#[test]
+fn a_triangle_without_area_does_not_hide_the_volume() {
+    // The corner of a cube, legs of 1000 mm; #5 halves the edge #1 to #2 in one
+    // face, and (1, 2, 5) closes the gap to the other.
+    let corner = |closed: &str| {
+        let text = format!(
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
+#1=IFCPROJECT('0YvctVUKr0kugbFTf53O01',$,'P',$,$,$,$,(#3),#2);
+#2=IFCUNITASSIGNMENT((#4));
+#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#8,$);
+#4=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#7=IFCCARTESIANPOINT((0.,0.,0.));
+#8=IFCAXIS2PLACEMENT3D(#7,$,$);
+#12=IFCLOCALPLACEMENT($,#8);
+#20=IFCSLAB('0YvctVUKr0kugbFTf53O20',$,'Corner',$,$,#12,#21,$,$);
+#21=IFCPRODUCTDEFINITIONSHAPE($,$,(#22));
+#22=IFCSHAPEREPRESENTATION(#3,'Body','Tessellation',(#23));
+#23=IFCTRIANGULATEDFACESET(#24,$,{closed},((1,3,2),(1,2,5),(1,5,4),(5,2,4),(1,4,3),(2,3,4)),$);
+#24=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(1000.,0.,0.),(0.,1000.,0.),(0.,0.,1000.),(500.,0.,0.)));
+ENDSEC;\nEND-ISO-10303-21;\n"
+        );
+        let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+        measure(&model, 20, LayerBody::Gross).volume
+    };
+    for closed in [".T.", "$"] {
+        close(corner(closed).expect("a solid").value, 1.0 / 6.0, 1e-9);
+    }
+}
