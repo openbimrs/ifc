@@ -96,7 +96,7 @@ fn field_value(kind: FieldKind, value: &JsValue) -> Result<Tagged, String> {
                 .map(|v| id(&v))
                 .collect::<Result<_, _>>()?,
         ),
-        FieldKind::Reals => Tagged::List(
+        FieldKind::Reals | FieldKind::Matrix => Tagged::List(
             array(value)?
                 .iter()
                 .map(|v| {

@@ -14,6 +14,7 @@ mod edits;
 mod error;
 mod geometry;
 mod model;
+mod patch;
 mod records;
 mod reports;
 mod schedule;
@@ -55,6 +56,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(canonical_selector, module)?)?;
     units::register(module)?;
     schedule::register(module)?;
+    patch::register(module)?;
     module.add(
         "SELECTOR_GRAMMAR_VERSION",
         openbim_ifc_binding_core::SELECTOR_GRAMMAR_VERSION,

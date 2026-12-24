@@ -85,4 +85,51 @@ public class RepresentationTests
         Assert.Equal("still-referenced", Assert.Throws<IfcException>(() => model.RemoveRepresentation(114)).Code);
         Assert.Equal("wrong-entity-type", Assert.Throws<IfcException>(() => model.RemoveRepresentation(26)).Code);
     }
+
+    /// <summary>Nesting, members, a survey point, placing and removing many (#491).</summary>
+    [Fact]
+    public void MoreOperations()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.CascadeIfc4));
+        static AuthorOp Task(string name) => AuthorOp.Create(
+            "IfcTask", Attributes(("Name", new Value.Text(name)), ("IsMilestone", new Value.Bool(false))));
+        // A quarter turn about Z at (10, 20, 3); the file is in metres.
+        var matrix = new double[] { 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 3, 1 };
+        var ids = model.Author(new[]
+        {
+            Task("Whole"),
+            Task("A"),
+            Task("B"),
+            AuthorOp.Nest(H(0), new[] { H(1) }),
+            AuthorOp.Nest(H(0), new[] { H(2) }, into: H(3)),
+            AuthorOp.ReorderNesting(H(3), new[] { H(2), H(1) }),
+            AuthorOp.SurveyPoint(model.IdsOfType("IfcGeometricRepresentationContext")[0], (1, 2, 3), attributes: Attributes(("Name", new Value.Text("P1")))),
+            AuthorOp.PlaceProduct(40, matrix),
+        });
+        Assert.Equal(
+            new Value.List(new Value.Ref(ids[2]!.Value), new Value.Ref(ids[1]!.Value)),
+            model.AttributeByName(ids[3]!.Value, "RelatedObjects"));
+        Assert.Equal("IFCANNOTATION", model.TypeOf(ids[6]!.Value));
+        var transform = model.ProductPlacements(new ulong[] { 40 })[0].Transform!;
+        for (var i = 0; i < 16; i++)
+        {
+            Assert.Equal(matrix[i], transform[i], 9);
+        }
+        var error = Assert.Throws<IfcException>(() => model.Author(new[] { AuthorOp.PlaceProduct(40, matrix.Skip(4)) }));
+        Assert.Equal("invalid-value", error.Code);
+
+        var units = model.IdsOfType("IfcUnitAssignment")[0];
+        var added = model.Author(new[]
+        {
+            AuthorOp.Create("IfcSIUnit", Attributes(("UnitType", new Value.Enum("TIMEUNIT")), ("Name", new Value.Enum("SECOND")))),
+            AuthorOp.AddMembers(units, new[] { H(0) }),
+        });
+        Assert.Equal(units, added[1]);
+
+        var both = new ulong[] { 20, 40 };
+        error = Assert.Throws<IfcException>(() => model.Author(new[] { AuthorOp.RemoveProducts(both) }));
+        Assert.Equal("still-referenced", error.Code);
+        model.Author(new[] { AuthorOp.RemoveProducts(both, rebasePlacements: true) });
+        Assert.Empty(model.IdsOfType("IfcWall"));
+    }
 }

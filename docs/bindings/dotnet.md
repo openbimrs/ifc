@@ -587,12 +587,17 @@ from nothing needs a header naming its release first (assign `Header`).
 | `Edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `Remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
 | `RemoveRelationship` | removes `relationship` and leaves what it relates |
+| `RemoveProducts` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes their materials too |
 | `ReassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `Project` | the model's one `IfcProject` |
 | `Spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
 | `Product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
 | `TypeObject` | a type object (`IfcWallType`, ...) |
 | `AssignType`, `Contain`, `Aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `Nest`, `ReorderNesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `AddMembers` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `SurveyPoint` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `PlaceProduct` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `relativeToParent` to its parent placement; what is placed relative to it follows, or with `childrenStay` keeps its place |
 | `Placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relativeTo`; `axis` and `refDirection` both or neither |
 | `OwnerHistory` | an `IfcOwnerHistory` with its person, organization and application |
 
@@ -823,6 +828,17 @@ each, and change nothing. The
 [cookbook](/cookbook/dotnet#convert-units-and-the-model-s-length-unit) has a
 recipe.
 
+## Send a change instead of the file
+
+`model.PatchFrom(earlier)` gives the change from `earlier` to `model` as a
+`byte[]`, and `ApplyPatch` turns another copy of `earlier` into `model`: both then
+write the same file ([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that
+is not the version the patch was made from throws `patch-mismatch`
+(`IfcStatus.PatchMismatch`) and stays as it is: send the whole file, or the
+patches between. The patch recognises its base by all of it; `touchedOnly: true`
+states only what it replaces or removes, the header and the number of entities,
+which is cheaper and does not notice a difference elsewhere.
+
 ## Undo and redo
 
 History is off until `model.SetHistoryLimit(n)` bounds the undo entries (0
@@ -867,6 +883,8 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `byte[] Write()` | Serialize as STEP bytes. |
 | `byte[] WriteIfcXml(string? xsdProfile = null)` | Serialize as ifcXML bytes, in the layout `ParseIfcXml` reads; an XSD-layout write refuses with `write` what the layout cannot carry. |
 | `byte[] WriteIfcZip(string inner = "step", string? xsdProfile = null)` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or with `inner` `ifcxml` ifcXML (`model.ifcXML`) in the layout `xsdProfile` names, as for `WriteIfcXml`; `Parse` reads it back. Refuses with `invalid-value` another `inner`, or a profile with STEP inside. |
+| `byte[] PatchFrom(IfcModel earlier, bool touchedOnly = false)` | The change from `earlier`, an earlier version of this model or any other, to this model (#708), for `ApplyPatch` on another copy of it. |
+| `void ApplyPatch(byte[] patch)` | Turn this copy of the version a patch was made from into the version it leads to: both then write the same file (#708). One undo entry while history is on. |
 | `Header Header { get; set; }` | The STEP file header; assign a changed copy (`with`) to replace it. |
 | `ValidationReport Validate(int? maxFindings = null)` | Validate against the schema the header declares; findings sorted by severity, rule, entity and slot. `maxFindings` caps the report (default 10,000). |
 | `ValidationReport ValidateExpress(string express, int? maxFindings = null)` | Validate with the EXPRESS rules of the declared release, read from `express`, the text of that release's `.exp` file, which the caller supplies (the schemas are CC BY-ND and not bundled). Every WHERE, type and global rule is evaluated; `ValidationReport.Indeterminate` counts the rules that evaluated to UNKNOWN. The text is parsed on every call. Refuses with `express-mismatch` text that declares another schema than the model's or disagrees with the release's tables, and with `invalid-express` text that does not parse. `maxFindings` caps the report (default 10,000). |
@@ -910,6 +928,10 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `MaterialAssignment? Material(ulong id)` | The material association of object `id`, its own or its type's, or null. |
 | `SystemsView Systems()` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `Cost Cost()` | Every cost schedule and cost item; values as authored, typed. |
+| `Schedule Schedule()` | Every work plan and schedule, task, sequence, calendar and event (#491). |
+| `IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)` | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `string OffsetWorkingDays(ulong calendar, string date, long days)` | The `days`-th working day after `date`, before it when negative; throws `out-of-range` when 100 years go by without another one. |
+| `CriticalPath CriticalPath(string start, ulong? schedule = null)` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task when null, when work can begin on `start` (`YYYY-MM-DD`). |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

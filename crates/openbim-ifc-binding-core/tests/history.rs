@@ -202,6 +202,13 @@ fn cases() -> Vec<Case> {
             m.copy_product_seeded(20, CopyProductOptions::new(), SEED)
                 .expect("copies");
         }),
+        case("apply_patch", Cascade, |m| {
+            let base = IfcModel::parse(&m.write().expect("writes")).expect("parses");
+            let mut later = IfcModel::parse(&m.write().expect("writes")).expect("parses");
+            later.remove_with_relationships(173).expect("removes");
+            let patch = later.patch_from(&base, true).expect("writes");
+            m.apply_patch(&patch).expect("fits");
+        }),
         case("append", Cascade, move |m| {
             m.append(&cascade_source(), &[20], &regenerate(false))
                 .expect("appends");

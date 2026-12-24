@@ -103,6 +103,7 @@ pub mod inverse;
 pub mod material;
 mod model;
 mod options;
+mod patch;
 pub mod properties;
 pub mod property_edit;
 pub mod record;

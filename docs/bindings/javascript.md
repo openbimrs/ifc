@@ -850,6 +850,7 @@ its release first (`setHeader`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `removeProducts` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes their materials too |
 | `removeRelationship` | removes `relationship` and leaves what it relates |
 | `reassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `project` | the model's one `IfcProject` |
@@ -857,6 +858,10 @@ its release first (`setHeader`).
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
 | `typeObject` | a type object (`IfcWallType`, ...) |
 | `assignType`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `nest`, `reorderNesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `addMembers` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `surveyPoint` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `placeProduct` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame: "parent"` to its parent placement; what is placed relative to it follows, or with `children: "stay"` keeps its place |
 | `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relativeTo`; `axis` and `refDirection` both or neither |
 | `ownerHistory` | an `IfcOwnerHistory` with its person, organization and application |
 | `shapeRepresentation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |
@@ -1092,6 +1097,19 @@ Early and late dates, float and the critical path, from the tasks' durations,
 their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
 
 <!-- SNIPPET:js-schedule -->
+
+```js
+const model = IfcModel.parse(bytes);
+const schedule = model.schedule();
+const names = new Map(schedule.tasks.map((task) => [task.id, task.name]));
+const plan = model.criticalPath("2027-01-04", schedule.controls[0].id);
+for (const task of plan.tasks) {
+  console.log(names.get(task.task), task.earlyStart, task.earlyFinish, task.isCritical);
+}
+const calendar = schedule.calendars[0].id;
+console.log(model.offsetWorkingDays(calendar, "2027-01-05", 1));
+```
+
 <!-- /SNIPPET -->
 
 Everything is planned in whole days; dates the file states are not constraints. A
@@ -1099,6 +1117,32 @@ calendar assigned to a schedule counts only when that schedule is named: without
 it, a task that has none of its own works every day. A task or sequence that
 cannot be planned (a loop, no duration, or one that is not whole days) refuses the
 plan with `invalid-model` and is named in the message.
+
+## Send a change instead of the file
+
+`model.patchFrom(base)` gives the change from `base` to `model` as a `Uint8Array`,
+and `applyPatch` turns another copy of `base` into `model`: both then write the
+same file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:js-patch -->
+
+```js
+const before = IfcModel.parse(bytes);
+const model = IfcModel.parse(bytes);
+model.remove(2n);
+const patch = model.patchFrom(before); // Uint8Array: send this, not the file
+
+const copy = IfcModel.parse(bytes); // the receiver's
+copy.applyPatch(patch); // copy.write() equals model.write() now
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from throws `patch-mismatch` and
+stays as it is: send the whole file, or the patches between. The patch recognises
+its base by all of it; `patchFrom(base, true)` states only what it replaces or
+removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
 
 ## Undo and redo
 
@@ -1385,6 +1429,8 @@ class, interface and type the package's `.d.ts` declares.
 | `model.inverseAttributeNames(id: bigint): InverseAttributeInfo[]` | yes | Every `INVERSE` attribute of entity `id`, inherited ones first, as the declared release defines them (#462). |
 | `model.inverseReferences(id: bigint): InverseReference[]` | yes | Every reference to entity `id`: the referencing entity and the attribute index it references through, in ascending order (#462). |
 | `model.totalInverses(id: bigint): number` | yes | How many distinct entities reference entity `id` (#462). |
+| `model.patchFrom(base: IfcModel, touchedOnly: boolean \| undefined): Uint8Array` | yes | The change from `base`, an earlier version of this model or any other, to this model (#708), for `applyPatch` on another copy. The patch recognises its base by all of it, or with `touchedOnly` by the records it replaces or removes, the header and the number of entities: cheaper, and a copy that differs elsewhere goes unnoticed. `base` stays usable. |
+| `model.applyPatch(patch: Uint8Array): void` | yes | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. Throws `patch-mismatch` when this model is another version, in which case the whole file is needed, and `parse` for bytes that are no patch; the model is unchanged then. |
 | `model.productPlacements(ids: bigint[] \| BigUint64Array \| undefined): ProductPlacement[]` | yes | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, without, for every product with a shape. A product that cannot be placed is a record with a typed `refusal`; the call itself throws only `unsupported-schema` or `feature-disabled` (feature `placements`). |
 | `model.productGeometry(ids: bigint[] \| BigUint64Array \| undefined, encoding: GeometryPayloadEncoding \| undefined): ProductGeometry[]` | yes | Each product's Body as Axiolid's neutral geometry graph (#367), exact (extrusions, sweeps, B-splines, unevaluated booleans), for `ids` or, without, every product with a shape, in Axiolid's versioned wire format: `{ format: "axiolid-geometry-graph", version: "1.0", graph: { nodes, roots } }` (the lowest version the content needs, `"1.0"` to `"1.5"`), in world coordinates, metres. `encoding` picks the `payload`: `"json"` (the default) the text, `"object"` the text parsed, `"cbor"` the CBOR bytes as a `Uint8Array`. A product that cannot be lowered has a typed `refusal`; the call itself throws only `unsupported-schema`, `feature-disabled` (feature `graph`) or `invalid-value` for an unknown encoding. |
 | `model.productMeshes(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined, contexts: string[] \| undefined): ProductMesh[]` | yes | Each product's Body as triangles from the reference backend: `positions` (`Float32Array`, metres, relative to `transform`) and `indices` (`Uint32Array`), for `ids` or, without, every product with a shape. A product that cannot be meshed has a typed `refusal`. `representation` meshes another one instead (#458), such as `"Surface"`; its curves are left to `productCurves`, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Opt-in: a build without the `mesh` feature (the npm package's default entry) throws `feature-disabled`; import `@openbim/ifc/mesh` for it. |
@@ -1392,6 +1438,10 @@ class, interface and type the package's `.d.ts` declares.
 | `model.removeProduct(id: bigint, options: RemoveProductOptions \| undefined): RemovalReport` | yes | Remove product (or type object) `id` with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction, keeping what is shared (a property set another object uses, a type's representation maps). The report says what went, what stayed and why; with `dryRun` nothing changes. Refused with `still-referenced` while other placements are relative to its placement (unless `rebasePlacements`) or a type object types objects (unless `untypeOccurrences`), `wrong-entity-type` for neither a product nor a type object, `unsupported` for a placement that cannot be re-based. |
 | `model.purge(options: PurgeOptions \| undefined): RemovalReport` | yes | Remove unreferenced entities as one checked transaction; with `dryRun`, only report. Without `classes`, every resource entity no `IfcRoot` reaches (nor annotates something reached); with them, the entities of those classes nothing references, an `IfcRoot` only with `includeRoots`. The owner history stays unless `includeOwnerHistory`. Refused with `unsupported-schema` for a class the release does not declare. |
 | `model.removeRepresentation(id: bigint, options: RemoveRepresentationOptions \| undefined): RemovalReport` | yes | Remove shape representation `id` with what only it uses (#481), as one checked transaction: taken off its product definition shape (which goes when left empty), representation map or shape aspects, then removed with its items down to what nothing else uses. Shared items, profiles, points and styles stay, and the report says why; with `dryRun` nothing changes. Refused with `still-referenced` for a representation map an `IfcMappedItem` still maps, `wrong-entity-type` for an entity that is not an `IfcShapeModel`. |
+| `model.schedule(): Schedule` | yes | Every work plan and schedule, task, sequence, calendar and event. Dates and durations are as authored: ISO 8601 text in IFC4 and IFC4X3; in IFC2X3 a reference to a date record, and a real in the project's time unit. |
+| `model.workingDays(calendar: bigint, from: string, to: string): WorkingDay[]` | yes | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. Refused with `unsupported` for a recurrence by count, which the standard does not define, and `invalid-model` for a calendar that contradicts itself or states no working times. |
+| `model.offsetWorkingDays(calendar: bigint, date: string, days: number): string` | yes | The `days`-th working day after `date`, before it when negative. Refused with `out-of-range` when 100 years go by without another one. |
+| `model.criticalPath(start: string, schedule: bigint \| undefined): CriticalPath` | yes | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. Everything is planned in whole days, from the tasks' durations, their calendars and the sequences; dates the file states are not constraints. A calendar assigned to a schedule counts only when that schedule is named: without it, a task that has none of its own works every day. Refused with `invalid-model`, naming the task or sequence, for one that cannot be planned: a loop, no duration, or one that is not whole days. |
 | `model.select(query: string, base: bigint[] \| BigUint64Array \| undefined): bigint[]` | yes | The ids selector `query` selects, ascending (#464); with `base`, from those entities alone. |
 | `model.getValue(id: bigint, path: string): IfcSelectedValue` | yes | The value `path` reads from entity `id`: `"type.Name"`, `"Pset_WallCommon.FireRating"`, `"materials.Name"`, `"occurrences.count"`. |
 | `model.setValue(id: bigint, path: string, value: IfcValue \| IfcPlainValue): void` | yes | Write `value` at `path` of entity `id` as one checked transaction: an attribute coerced as `setAttributeByName` coerces a plain value, or a property from a typed value, or a plain one when the property already states its type. A refused write changes nothing. |
@@ -1469,7 +1519,8 @@ export type IfcErrorCode =
   | "express-mismatch"
   | "invalid-express"
   | "history-empty"
-  | "history-stale";
+  | "history-stale"
+  | "patch-mismatch";
 
 /**
  * A value `IfcModel.getValue` reads by path (#464): a tagged value, a list

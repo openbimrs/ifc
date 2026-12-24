@@ -898,6 +898,28 @@ class AuthorOp:
         return cls._of("remove", entity=entity)
 
     @classmethod
+    def remove_products(
+        cls,
+        products: Sequence[int],
+        *,
+        rebase_placements: bool = False,
+        untype_occurrences: bool = False,
+        material_definitions: bool = False,
+    ) -> "AuthorOp":
+        """Remove products and type objects with what only they use, as
+        :meth:`IfcModel.remove_product` does each, in one step. Refused where a
+        placement that stays is relative to one (unless ``rebase_placements``)
+        or a type still types an object (unless ``untype_occurrences``);
+        ``material_definitions`` takes materials only they use too."""
+        return cls._of(
+            "remove_products",
+            products=list(products),
+            rebase_placements=rebase_placements,
+            untype_occurrences=untype_occurrences,
+            material_definitions=material_definitions,
+        )
+
+    @classmethod
     def remove_relationship(cls, relationship: int) -> "AuthorOp":
         """Remove one ``IfcRelationship`` and leave what it relates; another
         relationship's optional reference to it is unset."""
@@ -1077,6 +1099,83 @@ class AuthorOp:
             parts=list(parts),
             owner_history=owner_history,
             replace=replace,
+        )
+
+    @classmethod
+    def nest(
+        cls,
+        parent: int,
+        parts: Sequence[int],
+        *,
+        into: Optional[int] = None,
+        owner_history: Optional[int] = None,
+        replace: bool = False,
+    ) -> "AuthorOp":
+        """``IfcRelNests``, its parts in this order; appended to the
+        relationship ``into`` when given. A part nested elsewhere is refused
+        unless ``replace``, which moves it."""
+        return cls._of(
+            "nest",
+            parent=parent,
+            parts=list(parts),
+            into=into,
+            owner_history=owner_history,
+            replace=replace,
+        )
+
+    @classmethod
+    def reorder_nesting(cls, relationship: int, parts: Sequence[int]) -> "AuthorOp":
+        """Give an ``IfcRelNests`` exactly the parts it has in another order."""
+        return cls._of("reorder_nesting", relationship=relationship, parts=list(parts))
+
+    @classmethod
+    def add_members(cls, to: int, members: Sequence[int]) -> "AuthorOp":
+        """Add units, layered items or objects to an existing
+        ``IfcUnitAssignment``, ``IfcPresentationLayerAssignment`` or
+        ``IfcRelAssigns``; one it holds already is skipped."""
+        return cls._of("add_members", to=to, members=list(members))
+
+    @classmethod
+    def survey_point(
+        cls,
+        context: int,
+        location: Sequence[float],
+        *,
+        relative_to: Optional[int] = None,
+        attributes: Optional[Mapping[str, Value]] = None,
+        owner_history: Optional[int] = None,
+    ) -> "AuthorOp":
+        """A survey point: an ``IfcAnnotation`` at ``location``, in the model's
+        length unit, shown as one point; ``SURVEY`` in IFC4X3."""
+        return cls._of(
+            "survey_point",
+            context=context,
+            location=list(location),
+            relative_to=relative_to,
+            attributes=attributes,
+            owner_history=owner_history,
+        )
+
+    @classmethod
+    def place_product(
+        cls,
+        product: int,
+        matrix: Sequence[float],
+        *,
+        frame: str = "world",
+        children: str = "follow",
+    ) -> "AuthorOp":
+        """Put a product where a rigid, column-major 4x4 ``matrix`` says. It is
+        laid out as :attr:`ProductPlacement.transform`, but its origin is in the
+        model's length unit, not in metres. ``frame`` is ``"world"`` or
+        ``"parent"``, the placement it is relative to; the placements relative
+        to it ``"follow"`` or ``"stay"`` (``children``)."""
+        return cls._of(
+            "place_product",
+            product=product,
+            matrix=list(matrix),
+            frame=frame,
+            children=children,
         )
 
     @classmethod

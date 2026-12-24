@@ -850,6 +850,7 @@ from nothing needs a header naming its release first (`set_header`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `remove_products` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebase_placements`) or a type still types an object (unless `untype_occurrences`); `material_definitions` takes their materials too |
 | `remove_relationship` | removes `relationship` and leaves what it relates |
 | `reassign_class` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
 | `project` | the model's one `IfcProject` |
@@ -857,6 +858,10 @@ from nothing needs a header naming its release first (`set_header`).
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
 | `type_object` | a type object (`IfcWallType`, ...) |
 | `assign_type`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `nest`, `reorder_nesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `add_members` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `survey_point` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `place_product` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame="parent"` to its parent placement; what is placed relative to it follows, or with `children="stay"` keeps its place |
 | `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
 | `owner_history` | an `IfcOwnerHistory` with its person, organization and application |
 | `shape_representation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |
@@ -1110,6 +1115,19 @@ Early and late dates, float and the critical path, from the tasks' durations,
 their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
 
 <!-- SNIPPET:py-schedule -->
+
+```python
+model = openbim_ifc.open(path)
+schedule = model.schedule()
+names = {task.id: task.name for task in schedule.tasks}
+plan = model.critical_path("2027-01-04", schedule.controls[0].id)
+for task in plan.tasks:
+    mark = "critical" if task.is_critical else f"{task.total_float} days of float"
+    print(f"{names[task.task]}: {task.early_start} to {task.early_finish}, {mark}")
+calendar = schedule.calendars[0].id
+print(model.offset_working_days(calendar, "2027-01-05", 1))
+```
+
 <!-- /SNIPPET -->
 
 Everything is planned in whole days; dates the file states are not constraints. A
@@ -1117,6 +1135,33 @@ calendar assigned to a schedule counts only when that schedule is named: without
 it, a task that has none of its own works every day. A task or sequence that
 cannot be planned (a loop, no duration, or one that is not whole days) refuses the
 plan with `invalid-model` and is named in the message.
+
+## Send a change instead of the file
+
+`model.patch_from(base)` gives the change from `base` to `model` as bytes, and
+`apply_patch` turns another copy of `base` into `model`: both then write the same
+file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:py-patch -->
+
+```python
+before = openbim_ifc.open(path)
+model = openbim_ifc.open(path)
+model.remove_product(20, rebase_placements=True)
+patch = model.patch_from(before)  # bytes: send these, not the file
+
+copy = openbim_ifc.open(path)  # the receiver's
+copy.apply_patch(patch)
+assert copy.write() == model.write()
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from raises `patch-mismatch`
+and stays as it is: send the whole file, or the patches between. The patch
+recognises its base by all of it; `touched_only=True` states only what it replaces
+or removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
 
 ## Undo and redo
 
@@ -1150,6 +1195,8 @@ class, record and function of the package with its docstring and types.
 | `model.write() -> bytes` | Serialize as STEP bytes. |
 | `model.write_ifcxml(*, xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcXML bytes, in the layout `parse_ifcxml` reads. |
 | `model.write_ifczip(*, inner: str = 'step', xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or, with `inner="ifcxml"`, ifcXML (`model.ifcXML`) in the layout `xsd_profile` names, as for :meth:`write_ifcxml`. :meth:`parse` and :meth:`open` read it back. |
+| `model.patch_from(base: IfcModel, *, touched_only: bool = False) -> bytes` | The change from `base`, an earlier version of this model or any other, to this model (#708), for :meth:`apply_patch` on another copy. |
+| `model.apply_patch(patch: bytes) -> None` | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. |
 | `model.header: Header` | The STEP file header: description, name, time stamp, author, ... |
 | `model.set_header(header: Header) -> None` | Replace the STEP file header, e.g. with `dataclasses.replace`. |
 | `model.validate(max_findings: Optional[int] = None) -> ValidationReport` | Validate against the schema the header declares. |
@@ -1172,6 +1219,10 @@ class, record and function of the package with its docstring and types.
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.schedule() -> Schedule` | Every work plan and schedule, task, sequence, calendar and event. |
+| `model.working_days(calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]` | The days from `start` to `end` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `model.offset_working_days(calendar: int, date: str, days: int) -> str` | The `days`-th working day after `date`, before it when negative. Raises `out-of-range` when 100 years go by without another one. |
+| `model.critical_path(start: str, schedule: Optional[int] = None) -> CriticalPath` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. |
 | `model.georeferencing() -> List[MapConversion]` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `len(model) -> int` | Number of entities. |
 | `model.schema: Optional[str]` | The first `FILE_SCHEMA` token, e.g. `"IFC4"`, or `None`. |

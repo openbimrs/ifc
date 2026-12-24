@@ -173,6 +173,7 @@ when the C surface does, the crate version on every release.
 | `OPENBIM_IFC_PARSE_CHECK_REFERENCES` | 2 | Report duplicate instance ids and references to undefined ids as diagnostics. Nothing is dropped. |
 | `OPENBIM_IFC_PARSE_LENIENT` | 5 | The lenient preset: `SKIP_MALFORMED \| ACCEPT_REAL_WITHOUT_POINT`. |
 | `OPENBIM_IFC_PARSE_SKIP_MALFORMED` | 1 | Skip a data record that cannot be parsed and report it as a diagnostic, instead of failing the read. |
+| `OPENBIM_IFC_PATCH_TOUCHED_ONLY` | 1 | `openbim_ifc_v0_1_model_patch_from`: recognise the base only by the records the patch replaces or removes, the header and the number of entities. |
 | `OPENBIM_IFC_PURGE_DRY_RUN` | 4 | `openbim_ifc_v0_1_model_purge` flag: report only. |
 | `OPENBIM_IFC_PURGE_INCLUDE_OWNER_HISTORY` | 2 | `openbim_ifc_v0_1_model_purge` flag: also purge an unreferenced owner history with its actors. |
 | `OPENBIM_IFC_PURGE_INCLUDE_ROOTS` | 1 | `openbim_ifc_v0_1_model_purge` flag: also purge unreferenced `IfcRoot`s of the classes. |
@@ -867,6 +868,23 @@ hold; `InvalidValue` for a kept `GlobalId` the target holds;
 `ids` null (with `id_count` 0) or valid for `id_count` reads; the
 buffers as for `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_apply_patch`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_apply_patch(OpenbimIfcModel model, const uint8_t *patch, size_t len);
+```
+
+Turn `model`, a copy of the version a patch was made from, into the version
+it leads to: both then write the same file. `patch` is `len` bytes from
+`openbim_ifc_v0_1_model_patch_from`. One undo entry while history is on.
+
+`PatchMismatch` when the model is another version, in which case the whole
+file is needed; `Parse` for bytes that are no patch. The model is unchanged
+then.
+
+**Safety.**
+`patch` valid for `len` reads.
+
 ### `openbim_ifc_v0_1_model_author`
 
 ```c
@@ -1068,6 +1086,31 @@ Refusals as for `openbim_ifc_v0_1_model_author`.
 **Safety.**
 `type_name` valid for `type_len` reads; the tape as for
 `openbim_ifc_v0_1_model_author`; `out_id` valid for one write.
+
+### `openbim_ifc_v0_1_model_critical_path`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_critical_path(OpenbimIfcModel model, const uint8_t *start, size_t start_len, uint64_t schedule, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+Early and late dates, float and the critical path of the tasks of
+`schedule`, or of every task for 0, when work can begin on `start`
+(`YYYY-MM-DD` in UTF-8): one `CriticalPath` record, finish and tasks (`LIST`
+of `PlannedTask`: task, calendar or `NULL`, duration in days, early start,
+early finish, late start, late finish, total float, free float, is
+critical), a predecessor before its successors.
+
+Everything is planned in whole days, from the tasks' durations, their
+calendars and the sequences; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named:
+without it, a task that has none of its own works every day.
+`InvalidValue` for a start that is no date; `InvalidModel` for a task or
+sequence that cannot be planned: a loop, no duration, or one that is not
+whole days; `MissingEntity`, `WrongEntityType`, `FeatureDisabled`.
+
+**Safety.**
+`start` valid for `start_len` reads; otherwise as for
+`openbim_ifc_v0_1_entity_attribute`.
 
 ### `openbim_ifc_v0_1_model_dangling_references`
 
@@ -1295,6 +1338,22 @@ records), usage (record or `NULL`).
 **Safety.**
 As for `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_offset_working_days`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_offset_working_days(OpenbimIfcModel model, uint64_t calendar, const uint8_t *date, size_t date_len, int64_t days, uint8_t *buffer, size_t capacity, size_t *out_required);
+```
+
+The `days`-th working day after `date`, before it when negative, `date`
+itself for 0, as a NUL-terminated `YYYY-MM-DD`.
+
+Refused as `openbim_ifc_v0_1_model_working_days` is, and with `OutOfRange`
+when 100 years go by without another working day.
+
+**Safety.**
+`date` valid for `date_len` reads; otherwise as for
+`openbim_ifc_v0_1_model_write`.
+
 ### `openbim_ifc_v0_1_model_open`
 
 ```c
@@ -1407,6 +1466,25 @@ listed by `openbim_ifc_v0_1_model_diagnostic`.
 
 **Safety.**
 As `openbim_ifc_v0_1_model_parse`.
+
+### `openbim_ifc_v0_1_model_patch_from`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_patch_from(OpenbimIfcModel model, OpenbimIfcModel base, uint32_t flags, uint8_t *buffer, size_t capacity, size_t *out_required);
+```
+
+The change from `base`, an earlier version of `model` or any other model, to
+`model`, into a caller buffer; `out_required` gets the size. Apply it to
+another copy of `base` with `openbim_ifc_v0_1_model_apply_patch`.
+
+`flags` 0: the patch recognises its base by all of it.
+`OPENBIM_IFC_PATCH_TOUCHED_ONLY`: cheaper, and a copy that differs elsewhere
+goes unnoticed. Both models are compared on every call, so a size query costs
+as much as the copy. An error is `model`'s last error. `InvalidHandle` for
+either model, `InvalidValue` for an unknown flag.
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_write`.
 
 ### `openbim_ifc_v0_1_model_product_curves`
 
@@ -1776,6 +1854,41 @@ otherwise the project default. The tape is one `ResolvedUnit`: unit
 `measure_type` valid for `measure_len` reads; otherwise as for
 `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_schedule`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_schedule(OpenbimIfcModel model, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+Every work plan and schedule, task, sequence, calendar and event as one
+`Schedule` record: controls, tasks, sequences, calendars and events, each a
+`LIST`. Dates and durations are as authored: ISO 8601 `TEXT` in IFC4 and
+IFC4X3; in IFC2X3 a `REF` to a date record, and a `REAL` in the project's
+time unit; `NULL` when unset.
+
+`WorkControl`: id, global id, type name, name, description, identification,
+purpose, predefined type, creation date, start time, finish time, duration,
+total float, tasks (`LIST` of `REF`). `ScheduledTask`: id, global id, name,
+description, identification, long description, status, work method, is
+milestone, priority, predefined type, parent, children (`LIST` of `REF`),
+times (`LIST` of `TaskTime`). `TaskTime`: id, control (IFC2X3's schedule),
+duration type, schedule duration, start and finish, early start, late
+finish, free float, total float, is critical, actual duration, start and
+finish, completion. `TaskSequence`: id, predecessor, successor, sequence
+type, lag (typed), lag type. `WorkCalendar`: id, global id, name,
+identification, predefined type, working times, exception times (`LIST`s of
+`WorkTime`). `WorkTime`: id, name, start, finish, recurrence
+(`RecurrencePattern` or `NULL`). `RecurrencePattern`: id, recurrence type,
+days, weekdays, months (`LIST`s of `INTEGER`), position, interval,
+occurrences, time periods (`LIST` of `start, end`). `ScheduledEvent`: id,
+global id, name, identification, predefined type, trigger, actual, early,
+late, scheduled.
+
+`UnsupportedSchema`, `FeatureDisabled`.
+
+**Safety.**
+As for `openbim_ifc_v0_1_entity_attribute`.
+
 ### `openbim_ifc_v0_1_model_schema`
 
 ```c
@@ -2003,6 +2116,27 @@ feature. The schemas are CC BY-ND, so none is bundled.
 `express` valid for reads of `express_len` bytes; `out_summary` valid for
 one write; otherwise as for `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_working_days`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_working_days(OpenbimIfcModel model, uint64_t calendar, const uint8_t *from, size_t from_len, const uint8_t *to, size_t to_len, size_t *out_count, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+The days from `from` to `to` (`YYYY-MM-DD` in UTF-8, both included) that the
+`IfcWorkCalendar` `calendar` works: a `LIST` of `WorkingDay` records, date,
+seconds worked, and periods (`LIST` of `REAL`s: start and end in seconds
+since midnight, one stretch after the other); `out_count` gets their number.
+
+`MissingEntity`; `WrongEntityType` for no calendar; `InvalidValue` for text
+that is no date; `OutOfRange` for more than 100 years; `Unsupported` for a
+recurrence by count, which the standard does not define; `InvalidModel` for
+a calendar that contradicts itself or states no working times;
+`FeatureDisabled`.
+
+**Safety.**
+`from` and `to` valid for their lengths; `out_count` valid for one write;
+otherwise as for `openbim_ifc_v0_1_entity_attribute`.
+
 ### `openbim_ifc_v0_1_model_write`
 
 ```c
@@ -2131,6 +2265,7 @@ Write the ABI and crate versions.
 | `OPENBIM_IFC_STATUS_INVALID_EXPRESS` | 37 | EXPRESS rule text does not parse, or names something that binds to nothing (`invalid-express`). |
 | `OPENBIM_IFC_STATUS_HISTORY_EMPTY` | 38 | An undo or redo with nothing to step through: history is off, or that stack is empty (`history-empty`). |
 | `OPENBIM_IFC_STATUS_HISTORY_STALE` | 39 | An undo or redo after the model changed outside the history (`history-stale`); nothing was changed. |
+| `OPENBIM_IFC_STATUS_PATCH_MISMATCH` | 40 | A patch was made from another version than the model it is applied to (`patch-mismatch`); nothing was changed. |
 | `OPENBIM_IFC_STATUS_PANIC` | 255 | A Rust panic was contained at the boundary. Report it as a bug. |
 
 <!-- API:C:END -->

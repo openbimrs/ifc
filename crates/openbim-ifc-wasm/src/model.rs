@@ -22,6 +22,7 @@ mod domain_types;
 mod geometry_types;
 mod history;
 mod inverse;
+mod patch;
 mod products;
 mod removal;
 mod schedule;

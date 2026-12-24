@@ -315,7 +315,11 @@ impl IfcModel {
     /// `invalid-model`, naming the task or sequence, for one that cannot be
     /// planned: a loop, no duration, or one that is not whole days.
     #[wasm_bindgen(js_name = criticalPath, unchecked_return_type = "CriticalPath")]
-    pub fn critical_path_js(&self, start: &str, schedule: Option<u64>) -> Result<JsValue, JsValue> {
+    pub fn critical_path_js(
+        &self,
+        start: &str,
+        #[wasm_bindgen(unchecked_param_type = "bigint | undefined")] schedule: Option<u64>,
+    ) -> Result<JsValue, JsValue> {
         let plan = self.0.critical_path(start, schedule).map_err(js_error)?;
         Ok(records::record_to_js(&plan.to_record()))
     }

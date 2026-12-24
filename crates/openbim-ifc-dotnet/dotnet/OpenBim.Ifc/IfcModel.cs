@@ -153,6 +153,36 @@ public sealed unsafe class IfcModel : IDisposable
         });
     }
 
+    /// <summary>The change from <paramref name="earlier"/>, an earlier version of this model or any other, to this model (#708), for <see cref="ApplyPatch"/> on another copy of it.</summary>
+    /// <param name="earlier">The version the patch will apply to.</param>
+    /// <param name="touchedOnly">Recognise that version only by the records the patch replaces or removes, the header and the number of entities: cheaper, and a copy that differs elsewhere goes unnoticed.</param>
+    public byte[] PatchFrom(IfcModel earlier, bool touchedOnly = false)
+    {
+        if (earlier is null)
+        {
+            throw new ArgumentNullException(nameof(earlier));
+        }
+        using var lease = handle.Acquire();
+        using var other = earlier.handle.Acquire();
+        var (m, b) = (lease.Model, other.Model);
+        return Bytes(m, (buffer, capacity, required) => NativeMethods.openbim_ifc_v0_1_model_patch_from(m, b, touchedOnly ? 1u : 0u, buffer, capacity, required));
+    }
+
+    /// <summary>Turn this copy of the version a patch was made from into the version it leads to: both then write the same file (#708). One undo entry while history is on.</summary>
+    /// <remarks>Throws <c>patch-mismatch</c> when this model is another version, in which case the whole file is needed, and <c>parse</c> for bytes that are no patch; the model is unchanged then.</remarks>
+    public void ApplyPatch(byte[] patch)
+    {
+        if (patch is null)
+        {
+            throw new ArgumentNullException(nameof(patch));
+        }
+        using var lease = handle.Acquire();
+        fixed (byte* bytes = patch)
+        {
+            Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_apply_patch(lease.Model, bytes, (nuint)patch.Length));
+        }
+    }
+
     /// <summary>The STEP file header; assign a changed copy (<c>with</c>) to replace it.</summary>
     public Header Header
     {

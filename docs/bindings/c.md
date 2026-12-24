@@ -791,6 +791,7 @@ forms. A model built from nothing needs a header naming its release first
 | `CREATE` | one entity by `type` and named `attributes` |
 | `EDIT` | named `attributes` of `entity`; the whole entity is checked again |
 | `REMOVE` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `REMOVE_PRODUCTS` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebase_placements`) or a type still types an object (unless `untype_occurrences`); `material_definitions` takes their materials too |
 | `REMOVE_RELATIONSHIP` | removes `relationship` and leaves what it relates |
 | `REASSIGN_CLASS` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
 | `PROJECT` | the model's one `IfcProject` |
@@ -798,6 +799,10 @@ forms. A model built from nothing needs a header naming its release first
 | `PRODUCT` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
 | `TYPE_OBJECT` | a type object (`IfcWallType`, ...) |
 | `ASSIGN_TYPE`, `CONTAIN`, `AGGREGATE` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `NEST`, `REORDER_NESTING` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `ADD_MEMBERS` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `SURVEY_POINT` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `PLACE_PRODUCT` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame` `parent` to its parent placement; what is placed relative to it follows, or with `children` `stay` keeps its place |
 | `PLACEMENT` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
 | `OWNER_HISTORY` | an `IfcOwnerHistory` with its person, organization and application |
 
@@ -1075,6 +1080,20 @@ polynomial coefficients) refuse the whole call with `UNSUPPORTED`, each
 named in the last error message. These exports make the ABI version 0.1.19.
 The [cookbook](/cookbook/c#convert-units-and-the-model-s-length-unit) has a
 recipe.
+
+## Send a change instead of the file
+
+`openbim_ifc_v0_1_model_patch_from(model, base, flags, buffer, capacity,
+&required)` writes the change from `base` to `model`, and
+`openbim_ifc_v0_1_model_apply_patch(copy, patch, len)` turns another copy of
+`base` into `model`: both then write the same file
+([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that is not the version
+the patch was made from is `PATCH_MISMATCH` (40), code `patch-mismatch`, and stays
+as it is: send the whole file, or the patches between. The patch recognises its
+base by all of it; the flag `OPENBIM_IFC_PATCH_TOUCHED_ONLY` states only what it
+replaces or removes, the header and the number of entities, which is cheaper and
+does not notice a difference elsewhere. A size query compares the models as the
+copy does, so pass a buffer that is likely to fit.
 
 ## Undo and redo
 

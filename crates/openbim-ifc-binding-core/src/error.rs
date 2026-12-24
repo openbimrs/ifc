@@ -115,6 +115,9 @@ pub enum BindingError {
     /// An undo or redo (#465) after the model changed outside the history;
     /// the held entries no longer describe it, so nothing was changed.
     HistoryStale(String),
+    /// A patch (#708) was made from another version than the model it is
+    /// applied to; the receiver needs the whole file, or the patches between.
+    PatchMismatch(String),
 }
 
 impl BindingError {
@@ -150,6 +153,7 @@ impl BindingError {
             Self::InvalidExpress(_) => "invalid-express",
             Self::HistoryEmpty(_) => "history-empty",
             Self::HistoryStale(_) => "history-stale",
+            Self::PatchMismatch(_) => "patch-mismatch",
         }
     }
 
@@ -213,6 +217,7 @@ impl fmt::Display for BindingError {
             Self::InvalidExpress(detail) => write!(f, "invalid EXPRESS: {detail}"),
             Self::HistoryEmpty(detail) => write!(f, "history empty: {detail}"),
             Self::HistoryStale(detail) => write!(f, "history stale: {detail}"),
+            Self::PatchMismatch(detail) => write!(f, "patch mismatch: {detail}"),
         }
     }
 }
@@ -257,6 +262,7 @@ mod tests {
         "invalid-express",
         "history-empty",
         "history-stale",
+        "patch-mismatch",
     ];
 
     /// One value of every variant, in declaration order.
@@ -294,6 +300,7 @@ mod tests {
             BindingError::InvalidExpress(String::new()),
             BindingError::HistoryEmpty(String::new()),
             BindingError::HistoryStale(String::new()),
+            BindingError::PatchMismatch(String::new()),
         ];
         // Exhaustive on purpose: a new variant does not compile until it is
         // listed above, so its code cannot escape the snapshot.
@@ -327,7 +334,8 @@ mod tests {
                 | BindingError::ExpressMismatch(_)
                 | BindingError::InvalidExpress(_)
                 | BindingError::HistoryEmpty(_)
-                | BindingError::HistoryStale(_) => {}
+                | BindingError::HistoryStale(_)
+                | BindingError::PatchMismatch(_) => {}
             }
         }
         all

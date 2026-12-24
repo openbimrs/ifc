@@ -68,7 +68,8 @@ export type IfcErrorCode =
   | "express-mismatch"
   | "invalid-express"
   | "history-empty"
-  | "history-stale";
+  | "history-stale"
+  | "patch-mismatch";
 
 /**
  * A value `IfcModel.getValue` reads by path (#464): a tagged value, a list

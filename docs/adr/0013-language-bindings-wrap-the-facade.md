@@ -262,6 +262,12 @@ crate directly.
   `undo` and `redo` follow the removal buffer protocol: a size query or a
   short buffer peeks and applies nothing. The C ABI becomes 0.1.23, with
   `OpenbimIfcHistoryState`; no `v0_1` symbol changes.
+- **Patches (#708, #491).** `patch_from` and `apply_patch` (`patchFrom`,
+  `PatchFrom`; C `openbim_ifc_v0_1_model_patch_from`, `_model_apply_patch`)
+  carry a change to another copy of a model, in `ifc-step`'s text form. New
+  code `patch-mismatch` (C 40), for a copy that is not the version the patch
+  was made from; bytes that are no patch are `parse`. No `v0_1` symbol
+  changes.
 
 ## Alternatives considered
 

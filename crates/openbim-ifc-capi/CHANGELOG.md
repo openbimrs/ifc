@@ -12,6 +12,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `openbim_ifc_v0_1_model_schedule`, `_model_working_days`, `_model_offset_working_days` and `_model_critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
 
+- `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
+
+- `openbim_ifc_v0_1_model_patch_from` and `openbim_ifc_v0_1_model_apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
 Semver: minor (additive).
 
 ### Added (#700)
