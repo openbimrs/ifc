@@ -279,6 +279,9 @@ view reads the model as it is at the call; edit the model and call again.
   objectives) and `controls()` (permits, project orders, action requests and
   performance histories), each with the objects it applies to. They are strict:
   a record that does not fit its release refuses the call and is named.
+- **Resources.** `resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `inventories()` with
+  what each lists. Strict as the approvals are.
 - **Schedules.** `schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `workingDays(calendar, from, to)` and
@@ -300,7 +303,8 @@ with `budget-exceeded`, a construct a view does not interpret with
 `unsupported`, and a query on an entity of the wrong kind with
 `wrong-entity-type`. Each domain is a cargo feature of
 `openbim-ifc-wasm` (`properties`, `spatial`, `classification`,
-`material`, `systems`, `cost`, `schedule`, `governance`, `georef`), on by default; a left-out
+`material`, `systems`, `cost`, `schedule`, `governance`, `resources`, `georef`), on by
+default; a left-out
 domain's methods throw `feature-disabled`. Measured after `wasm-bindgen`,
 without `wasm-opt`, over a build with every release and capability: the
 seven add 446 KB together (1.89 MB to 2.34 MB, 143 KB under `gzip -9`);
@@ -1428,6 +1432,8 @@ class, interface and type the package's `.d.ts` declares.
 | `model.approvals(): Approval[]` | yes | Every approval, in file order. |
 | `model.constraints(): Constraint[]` | yes | Every metric and objective, in id order. |
 | `model.controls(): Control[]` | yes | Every permit, project order, action request and performance history, in id order. |
+| `model.resources(): ConstructionResource[]` | yes | Every construction resource, in file order. |
+| `model.inventories(): Inventory[]` | yes | Every inventory, in file order. |
 | `model.setHistoryLimit(limit: number): void` | yes | Keep at most `limit` undo entries; `0` (the default) turns history off and drops what is held. While it is on, every method that changes the model is one entry (`author` is one entry for its whole batch). Refused with `invalid-value` for a `limit` that is not a whole number of at least 0 that fits the platform. |
 | `model.history(): HistoryState` |  | The history bound and how many entries each direction holds. |
 | `model.undo(): HistoryChange` | yes | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. Refused with `history-empty` when there is nothing to undo (also while history is off) and `history-stale` when the model changed outside the history; the model is unchanged then. |

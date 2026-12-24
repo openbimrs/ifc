@@ -2058,6 +2058,30 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_import_table(OpenbimIfcModel model,
                                                      size_t *out_strings_required);
 
 /**
+ * Every inventory, in file order. A `LIST` of `Inventory` records; `out_count`
+ * gets their number.
+ *
+ * `Inventory`: id, global id, name, description, predefined type,
+ * jurisdiction, responsible persons (`LIST`), last update date, current value,
+ * original value, items (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_inventories(OpenbimIfcModel model,
+                                                    size_t *out_count,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
+
+/**
  * Number of entities.
  *
  * # Safety
@@ -2683,6 +2707,34 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_resolve_unit(OpenbimIfcModel model,
                                                      uint8_t *strings,
                                                      size_t string_capacity,
                                                      size_t *out_strings_required);
+
+/**
+ * Every construction resource, in file order. A `LIST` of
+ * `ConstructionResource` records; `out_count` gets their number.
+ *
+ * `ConstructionResource`: id, global id, type name, name, identification, long
+ * description, predefined type, parent, children (`LIST`), usage, base costs
+ * (`LIST`), base quantity, objects (`LIST`), resource group, resource
+ * consumption, skill set, suppliers (`LIST`), usage ratio, sub contractor, job
+ * description. `ResourceTime`: id, schedule work, schedule usage, schedule
+ * start, schedule finish, leveling delay, is over allocated, actual work,
+ * actual usage, remaining work, remaining usage, completion.
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_resources(OpenbimIfcModel model,
+                                                  size_t *out_count,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
 
 /**
  * Every work plan and schedule, task, sequence, calendar and event as one

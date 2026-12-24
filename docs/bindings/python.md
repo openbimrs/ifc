@@ -427,6 +427,9 @@ model as it is at the call.
   objectives) and `controls()` (permits, project orders, action requests and
   performance histories), each with the objects it applies to. They are strict:
   a record that does not fit its release refuses the call and is named.
+- **Resources.** `resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `inventories()` with
+  what each lists. Strict as the approvals are.
 - **Schedules.** `schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `working_days(calendar, start, end)` and
@@ -1223,6 +1226,8 @@ class, record and function of the package with its docstring and types.
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.resources() -> Tuple[ConstructionResource, ...]` | Every construction resource, in file order. |
+| `model.inventories() -> Tuple[Inventory, ...]` | Every inventory, in file order. |
 | `model.approvals() -> Tuple[Approval, ...]` | Every approval, in file order. |
 | `model.constraints() -> Tuple[Constraint, ...]` | Every metric and objective, in id order. |
 | `model.controls() -> Tuple[Control, ...]` | Every permit, project order, action request and performance history, in id order. |

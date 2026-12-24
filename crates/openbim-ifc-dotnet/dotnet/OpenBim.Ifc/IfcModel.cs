@@ -1319,6 +1319,30 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Every construction resource, in file order.</summary>
+    public IReadOnlyList<ConstructionResource> Resources()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<ConstructionResource>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_resources(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every inventory, in file order.</summary>
+    public IReadOnlyList<Inventory> Inventories()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Inventory>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_inventories(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

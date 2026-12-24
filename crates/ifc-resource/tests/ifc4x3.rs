@@ -1,4 +1,5 @@
 //! IFC4X3 resource-schema parity checks.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

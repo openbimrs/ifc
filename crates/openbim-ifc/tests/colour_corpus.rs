@@ -281,6 +281,7 @@ const EXPECTED: &[(&str, u64)] = &[
         "synthetic-relations/selector_ifc4x3.ifc",
         0x09612b07b5ecb5a5,
     ),
+    ("synthetic-resources/resources_ifc4.ifc", 0x09612b07b5ecb5a5),
     ("synthetic-schedule/schedule_ifc4.ifc", 0x09612b07b5ecb5a5),
     (
         "synthetic-surfaces/advanced_brep_3d_edges_ifc4.ifc",

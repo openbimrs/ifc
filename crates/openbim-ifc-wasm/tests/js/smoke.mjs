@@ -519,6 +519,16 @@ test("approvals, constraints and controls cross as records (#491)", () => {
   assert.deepEqual(order.objects, [11n, 10n]);
 });
 
+test("resources and inventories cross as records (#491)", () => {
+  const model = openFixture("synthetic-resources/resources_ifc4.ifc");
+  const [crew, mason, mixer] = model.resources();
+  assert.deepEqual([crew.children, crew.objects], [[22n, 21n], [10n]]);
+  assert.deepEqual([mason.parent, mason.usage.scheduleWork], [20n, "PT64H"]);
+  assert.equal(mixer.usage, undefined);
+  const [furniture] = model.inventories();
+  assert.deepEqual(furniture.items, [11n]);
+});
+
 test("schedules, working days and the critical path (#491)", () => {
   const file = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

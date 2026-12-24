@@ -269,4 +269,52 @@ public class DomainTests
         Assert.Equal("P-7", controls[0].Identification);
         Assert.Equal(new ulong[] { 11, 10 }, controls[1].Objects);
     }
+
+    /// <summary>test/fixtures/synthetic-resources/resources_ifc4.ifc (#491).</summary>
+    private const string ResourcesIfc4 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic construction resources fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('resources_ifc4.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Resou0000000000000001',$,'Resources',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#7=IFCPERSON($,'Foreman',$,$,$,$,$,$);\n"
+        + "#8=IFCORGANIZATION($,'Contractor',$,$,$);\n"
+        + "#10=IFCTASK('3Resou0000000000000010',$,'Walls',$,$,'1',$,$,$,.F.,$,$,$);\n"
+        + "#11=IFCFURNITURE('3Resou0000000000000011',$,'Chair',$,$,$,$,$,$);\n"
+        + "#20=IFCCREWRESOURCE('3Resou0000000000000020',$,'Masons',$,$,'C-1',$,$,$,$,.SITE.);\n"
+        + "#21=IFCLABORRESOURCE('3Resou0000000000000021',$,'Mason',$,$,'L-1','Two of them',#30,(#31),#32,.MASONRY.);\n"
+        + "#22=IFCCONSTRUCTIONEQUIPMENTRESOURCE('3Resou0000000000000022',$,'Mixer',$,$,'E-1',$,$,$,$,$);\n"
+        + "#23=IFCRELNESTS('3Resou0000000000000023',$,$,$,#20,(#22,#21));\n"
+        + "#24=IFCRELASSIGNSTORESOURCE('3Resou0000000000000024',$,$,$,(#10),$,#20);\n"
+        + "#30=IFCRESOURCETIME($,$,$,'PT64H',2.,'2027-01-12T08:00:00','2027-01-15T17:00:00',$,$,.F.,$,'PT16H',2.,$,$,'PT48H',2.,0.25);\n"
+        + "#31=IFCAPPLIEDVALUE('Rate',$,IFCMONETARYMEASURE(45.),$,$,$,$,$,$,$);\n"
+        + "#32=IFCQUANTITYTIME('Hours',$,$,230400.,$);\n"
+        + "#40=IFCINVENTORY('3Resou0000000000000040',$,'Furniture',$,$,.FURNITUREINVENTORY.,#8,(#7),'2027-02-01',#41,$);\n"
+        + "#41=IFCCOSTVALUE('Now',$,IFCMONETARYMEASURE(80.),$,$,$,$,$,$,$);\n"
+        + "#42=IFCRELASSIGNSTOGROUP('3Resou0000000000000042',$,$,$,(#11),$,#40);\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void ResourcesAndInventories()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(ResourcesIfc4));
+        var resources = model.Resources();
+        Assert.Equal(new ulong[] { 22, 21 }, resources[0].Children);
+        Assert.Equal(new ulong[] { 10 }, resources[0].Objects);
+        Assert.Equal(20UL, resources[1].Parent);
+        Assert.Equal(("PT64H", 2.0), (resources[1].Usage!.ScheduleWork, resources[1].Usage!.ScheduleUsage));
+        Assert.Null(resources[2].Usage);
+        var furniture = Assert.Single(model.Inventories());
+        Assert.Equal(new Value.Text("2027-02-01"), furniture.LastUpdateDate);
+        Assert.Equal(new ulong[] { 11 }, furniture.Items);
+    }
 }

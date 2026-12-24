@@ -228,6 +228,30 @@ fn approvals_constraints_and_controls_cross_as_the_core_records() {
 }
 
 #[test]
+fn resources_and_inventories_cross_as_the_core_records() {
+    let bytes = fixture("synthetic-resources/resources_ifc4.ifc");
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    // SAFETY (closures): the helper's buffers; `count` outlives every call.
+    let resources = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_resources(model, count_out, n, nc, nr, s, sc, sr)
+    });
+    assert_eq!(count, 3);
+    assert_eq!(
+        resources.unwrap(),
+        list(to_records(&core.resources().unwrap()))
+    );
+    let inventories = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_inventories(model, count_out, n, nc, nr, s, sc, sr)
+    });
+    assert_eq!(count, 1);
+    let expected = core.inventories().unwrap();
+    assert_eq!(inventories.unwrap(), list(to_records(&expected)));
+}
+
+#[test]
 fn classification_and_material_cross_and_no_material_is_null() {
     let core = IfcModel::parse(CLASSIFIED).unwrap();
     let model = parse(CLASSIFIED);
