@@ -34,6 +34,11 @@ function ifcError(code, message) {
   return error;
 }
 
+/** `IfcModel.open` of the browser and bundler builds, which read no files (#491). */
+export function noFiles() {
+  throw ifcError("unsupported", "IfcModel.open reads a file on Node; here, pass the bytes to IfcModel.parse");
+}
+
 async function read(file, baseUrl) {
   let url;
   if (baseUrl === undefined || baseUrl === null) {

@@ -372,6 +372,8 @@ query runs the read.
 | `openbim_ifc_v0_1_model_systems(model, ...)` | one `Systems` |
 | `openbim_ifc_v0_1_model_cost(model, ...)` | one `Cost` |
 | `openbim_ifc_v0_1_model_schedule(model, ...)` | one `Schedule` |
+| `openbim_ifc_v0_1_model_entity_info(model, name, ...)`, `openbim_ifc_v0_1_model_type_info(model, name, ...)` | one `EntityInfo` or `TypeInfo`, as the declared release defines it |
+| `openbim_ifc_v0_1_entity_referenced_entities(model, id, max_depth, ...)` | the ids entity `id` needs, nearest first |
 | `openbim_ifc_v0_1_model_alignments(model, &count, ...)` | `LIST` of `Alignment`; fields at the [call](/api/c#openbim-ifc-v0-1-model-alignments) |
 | `openbim_ifc_v0_1_model_styles(model, ...)` | one `Styles`; fields at the [call](/api/c#openbim-ifc-v0-1-model-styles) |
 | `openbim_ifc_v0_1_model_structural_analysis(model, ...)` | one `StructuralAnalysis`; fields at the [call](/api/c#openbim-ifc-v0-1-model-structural-analysis) |

@@ -452,7 +452,7 @@ public class DomainTests
     }
 
     /// <summary>test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc (#491).</summary>
-    private const string AlignmentsIfc4x3 =
+    internal const string AlignmentsIfc4x3 =
         "ISO-10303-21;\n"
         + "HEADER;\n"
         + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic alignments fixture, AGPL-3.0-or-later'),'2;1');\n"

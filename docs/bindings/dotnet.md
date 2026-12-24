@@ -288,6 +288,10 @@ at the call.
   and surface, curve, fill and text styles as stated, colours as numbers. What
   colour a product ends up with, layers and materials included, is on
   `ProductMeshes`.
+- **The schema.** `EntityInfo(typeName)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `TypeInfo(typeName)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `ReferencedEntities(id)` follows references from one entity to all it needs.
 - **Alignments.** `Alignments()` returns the alignments of an IFC4X3 model with the
   segments of their horizontal, vertical and cant layouts and their stationing,
   in metres and radians whatever units the file uses. The design's parameters
@@ -959,6 +963,9 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `StructuralAnalysis StructuralAnalysis()` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
 | `Styles Styles()` | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
 | `IReadOnlyList<Alignment> Alignments()` | Every alignment, in file order, with its layouts and stationing. |
+| `IReadOnlyList<ulong> ReferencedEntities(ulong id, int? maxDepth = null)` | Every entity that entity `id` references, directly or through others, nearest first and each once, without the entity itself (#491). |
+| `EntityInfo EntityInfo(string typeName)` | Entity type `typeName` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `TypeInfo TypeInfo(string typeName)` | Type `typeName` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

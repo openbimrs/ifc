@@ -324,6 +324,59 @@ them all. `new_guid()` draws an RFC 9562 version-4 UUID from the operating
 system; `name_based_guid(*parts)` is version 8, the same for the same parts
 in every binding. Both are IFC's 22-character form.
 
+## Read alignments
+
+The alignments of an IFC4X3 model with their segments and stationing, read
+from `test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc`. That file is
+in millimetres and degrees; the answer is in metres and radians.
+
+<!-- SNIPPET:cookbook-py-alignments -->
+
+```python
+for alignment in model.alignments():  # frozen dataclasses, metres and radians
+    print(alignment.name)
+    for segment in alignment.horizontal:
+        print((segment.predefined_type, segment.length))
+    for station in alignment.stations:
+        print((station.distance, station.station))
+# Railway
+# ('LINE', 100.0)
+# ('CLOTHOID', 60.0)
+# ('CIRCULARARC', 0.0)     the zero-length end IFC4X3 asks for
+# (0.0, 1000.0)
+# (50.0, 2000.0)           a station equation: it jumps here
+# Track 2                  uses the horizontal layout of its parent
+```
+
+<!-- /SNIPPET -->
+
+The other domain views work the same way, one call and a record to walk:
+`schedule()`, `resources()`, `structural_analysis()`, `styles()`,
+`approvals()`, `constraints()` and `controls()`.
+
+## Ask the schema and follow references
+
+What the release a file declares says about a type, and every entity another
+one needs, read from the same file:
+
+<!-- SNIPPET:cookbook-py-schema -->
+
+```python
+info = model.entity_info("IfcAlignment")  # in the release the file declares
+print(info.supertypes[:2])  # ('IfcLinearPositioningElement', 'IfcPositioningElement')
+print([a.name for a in info.attributes if not a.optional])  # ['GlobalId']
+print(model.type_info("IfcAlignmentTypeEnum").items)  # ('USERDEFINED', 'NOTDEFINED')
+
+print(model.referenced_entities(35))  # [38], all that segment #35 needs
+```
+
+<!-- /SNIPPET -->
+
+`entity_info(name)` describes an entity, `type_info(name)` an enumeration,
+select or defined type; a name the release lacks is refused with
+`invalid-value`. `referenced_entities(id)` lists the nearest first and
+each entity once, and can stop after a number of steps.
+
 ## Select entities and read values by path
 
 A [selector](/guide/selectors) picks entities by class, attribute,

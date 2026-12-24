@@ -54,6 +54,25 @@ pub struct InverseAttributeInfo {
     pub declared_by: String,
 }
 
+impl InverseAttributeInfo {
+    /// The `INVERSE` attributes of entity type `type_name`, inherited first.
+    pub(crate) fn of(schema: &ifc::Schema, type_name: &str) -> Result<Vec<Self>, BindingError> {
+        Ok(ifc::inverse_slots(schema, type_name)
+            .map_err(refused)?
+            .into_iter()
+            .map(|slot| InverseAttributeInfo {
+                name: slot.name.to_owned(),
+                entity: slot.entity.to_owned(),
+                for_attribute: slot.for_attribute.to_owned(),
+                aggregate: slot.is_aggregate(),
+                lower: slot.lower(),
+                upper: slot.upper(),
+                declared_by: slot.declared_by.to_owned(),
+            })
+            .collect())
+    }
+}
+
 impl ToRecord for InverseAttributeInfo {
     fn to_record(&self) -> Record {
         Record::new(
@@ -105,20 +124,7 @@ impl IfcModel {
         id: u64,
     ) -> Result<Vec<InverseAttributeInfo>, BindingError> {
         let schema = self.declared_schema()?;
-        let type_name = &self.entity(id)?.type_name;
-        Ok(ifc::inverse_slots(schema, type_name)
-            .map_err(refused)?
-            .into_iter()
-            .map(|slot| InverseAttributeInfo {
-                name: slot.name.to_owned(),
-                entity: slot.entity.to_owned(),
-                for_attribute: slot.for_attribute.to_owned(),
-                aggregate: slot.is_aggregate(),
-                lower: slot.lower(),
-                upper: slot.upper(),
-                declared_by: slot.declared_by.to_owned(),
-            })
-            .collect())
+        InverseAttributeInfo::of(schema, &self.entity(id)?.type_name)
     }
 
     /// Every reference to entity `id`, in ascending `(id, index)` order:

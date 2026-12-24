@@ -1371,6 +1371,52 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Every entity that entity <paramref name="id"/> references, directly or through others, nearest first and each once, without the entity itself (#491).</summary>
+    /// <param name="id">The entity to start from.</param>
+    /// <param name="maxDepth">How many references to follow: 1 stops at the direct ones, null follows every one.</param>
+    /// <remarks>Throws <c>missing-reference</c> when one of them is not in the file.</remarks>
+    public IReadOnlyList<ulong> ReferencedEntities(ulong id, int? maxDepth = null)
+    {
+        if (maxDepth < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDepth));
+        }
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return Ids(m, (buffer, capacity, required) =>
+            NativeMethods.openbim_ifc_v0_1_entity_referenced_entities(m, id, maxDepth is { } depth ? (nuint)depth : UIntPtr.Size == 8 ? unchecked((nuint)ulong.MaxValue) : uint.MaxValue, buffer, capacity, required));
+    }
+
+    /// <summary>Entity type <paramref name="typeName"/> (any case) in the declared release: its supertypes, subtypes and attributes.</summary>
+    public EntityInfo EntityInfo(string typeName)
+    {
+        var type = Calls.Encode(typeName);
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<EntityInfo>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* name = type)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_entity_info(m, name, (nuint)type.Length, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>Type <paramref name="typeName"/> (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is.</summary>
+    public TypeInfo TypeInfo(string typeName)
+    {
+        var type = Calls.Encode(typeName);
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<TypeInfo>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* name = type)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_type_info(m, name, (nuint)type.Length, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

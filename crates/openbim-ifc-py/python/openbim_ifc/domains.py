@@ -2315,6 +2315,38 @@ class Alignment:
     positioned: Tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class EntityInfo:
+    """An entity type, as the declared release defines it."""
+
+    #: The declared name, in the schema's spelling.
+    name: str
+    #: Whether it is ``ABSTRACT``: no file has an instance of exactly this type.
+    is_abstract: bool
+    #: Its supertypes, nearest first.
+    supertypes: Tuple[str, ...]
+    #: Its direct subtypes.
+    subtypes: Tuple[str, ...]
+    #: Its explicit attributes in slot order, inherited first.
+    attributes: Tuple[AttributeInfo, ...]
+    #: Its ``INVERSE`` attributes, inherited first.
+    inverse_attributes: Tuple[InverseAttributeInfo, ...]
+
+
+@dataclass(frozen=True)
+class TypeInfo:
+    """A type that is not an entity, as the declared release defines it."""
+
+    #: The declared name, in the schema's spelling.
+    name: str
+    #: ``ENUMERATION``, ``SELECT`` or ``DEFINED``.
+    kind: str
+    #: The values of an enumeration, or the types a select names.
+    items: Tuple[str, ...]
+    #: What a defined type is, such as ``REAL`` or ``IfcLengthMeasure``.
+    definition: Optional[str]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -2348,6 +2380,8 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        EntityInfo,
+        TypeInfo,
         HorizontalSegment,
         VerticalSegment,
         CantSegment,

@@ -290,6 +290,10 @@ view reads the model as it is at the call; edit the model and call again.
   and surface, curve, fill and text styles as stated, colours as numbers. What
   colour a product ends up with, layers and materials included, is on
   `productMeshes`.
+- **The schema.** `entityInfo(typeName)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `typeInfo(typeName)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `referencedEntities(id)` follows references from one entity to all it needs.
 - **Alignments.** `alignments()` returns the alignments of an IFC4X3 model with the
   segments of their horizontal, vertical and cant layouts and their stationing,
   in metres and radians whatever units the file uses. The design's parameters
@@ -1450,6 +1454,9 @@ class, interface and type the package's `.d.ts` declares.
 | `model.structuralAnalysis(): StructuralAnalysis` | yes | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
 | `model.styles(): Styles` | yes | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
 | `model.alignments(): Alignment[]` | yes | Every alignment, in file order, with its layouts and stationing. |
+| `model.entityInfo(typeName: string): EntityInfo` | yes | Entity type `typeName` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `model.typeInfo(typeName: string): TypeInfo` | yes | Type `typeName` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
+| `model.referencedEntities(id: bigint, maxDepth: number \| undefined): bigint[]` | yes | Every entity that entity `id` references, directly or through others, nearest first and each once, without `id` itself; `maxDepth` 1 stops at the direct ones. Throws `missing-reference` when one of them is not in the file. |
 | `model.setHistoryLimit(limit: number): void` | yes | Keep at most `limit` undo entries; `0` (the default) turns history off and drops what is held. While it is on, every method that changes the model is one entry (`author` is one entry for its whole batch). Refused with `invalid-value` for a `limit` that is not a whole number of at least 0 that fits the platform. |
 | `model.history(): HistoryState` |  | The history bound and how many entries each direction holds. |
 | `model.undo(): HistoryChange` | yes | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. Refused with `history-empty` when there is nothing to undo (also while history is off) and `history-stale` when the model changed outside the history; the model is unchanged then. |
@@ -1581,6 +1588,13 @@ export declare namespace IfcModel {
    * write to a `Pset_`/`Qto_` set throws `catalog-not-loaded`.
    */
   function loadCatalog(release?: string, options?: CatalogLoadOptions): Promise<void>;
+
+  /**
+   * Read the file at `path`, on Node: `parse` of its bytes, or with `options`
+   * `parseWithOptions`. Throws `io` when the file cannot be read, and
+   * `unsupported` in the browser and bundler builds, which read no files.
+   */
+  function open(path: string | URL, options?: ParseOptions): IfcModel;
 }
 
 /** How `IfcModel.parseWithOptions` treats damaged input; omitted fields are strict. */

@@ -1025,6 +1025,23 @@ OpenbimIfcStatus openbim_ifc_v0_1_entity_openings(OpenbimIfcModel model,
                                                   size_t *out_required);
 
 /**
+ * Every entity that entity `id` references, directly or through others,
+ * nearest first and each once, without `id` itself. `max_depth` 1 stops at the
+ * direct ones; `SIZE_MAX` follows every reference. Needs no schema.
+ *
+ * `MissingEntity`; `MissingReference` when one of them is not in the file.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_ids`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_entity_referenced_entities(OpenbimIfcModel model,
+                                                             uint64_t id,
+                                                             size_t max_depth,
+                                                             uint64_t *buffer,
+                                                             size_t capacity,
+                                                             size_t *out_required);
+
+/**
  * Remove entity `id`; references to it are left dangling.
  *
  * Deprecated (#478): a file with dangling references parses and is wrong.
@@ -1919,6 +1936,29 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_duplicate_global_ids(OpenbimIfcModel mod
                                                              uint8_t *strings,
                                                              size_t string_capacity,
                                                              size_t *out_strings_required);
+
+/**
+ * Entity type `type_name` (any case) in the declared release: its supertypes,
+ * subtypes and attributes. One `EntityInfo` record.
+ *
+ * `EntityInfo`: name, is abstract, supertypes (`LIST`), subtypes (`LIST`),
+ * attributes (`LIST`), inverse attributes (`LIST`).
+ *
+ * `InvalidValue` for a name the release does not define so;
+ * `UnsupportedSchema`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute_by_name`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_entity_info(OpenbimIfcModel model,
+                                                    const uint8_t *type_name,
+                                                    size_t type_len,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
 
 /**
  * The entities selector `query` (UTF-8) selects as a table in `format`
@@ -3040,6 +3080,29 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_systems(OpenbimIfcModel model,
                                                 uint8_t *strings,
                                                 size_t string_capacity,
                                                 size_t *out_strings_required);
+
+/**
+ * Type `type_name` (any case) in the declared release: the values of an
+ * enumeration, the members of a select, or what a defined type is. One
+ * `TypeInfo` record.
+ *
+ * `TypeInfo`: name, kind, items (`LIST`), definition.
+ *
+ * `InvalidValue` for a name the release does not define so;
+ * `UnsupportedSchema`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute_by_name`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_type_info(OpenbimIfcModel model,
+                                                  const uint8_t *type_name,
+                                                  size_t type_len,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
 
 /**
  * Restore the model to the state before the last recorded change: entities

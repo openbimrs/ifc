@@ -18,6 +18,7 @@ FIXTURES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "test
 PROPERTIES = os.path.join(FIXTURES, "synthetic-properties", "synthetic_properties.ifc")
 GEOMETRY = os.path.join(FIXTURES, "synthetic-bindings", "binding_geometry.ifc")
 RELATIONS = os.path.join(FIXTURES, "synthetic-relations", "relations_ifc4.ifc")
+ALIGNMENTS = os.path.join(FIXTURES, "synthetic-alignments", "alignments_ifc4x3.ifc")
 SELECTOR = os.path.join(FIXTURES, "synthetic-relations", "selector_ifc4.ifc")
 CASCADE = os.path.join(FIXTURES, "synthetic-relations", "cascade_ifc4.ifc")
 MESH = os.environ.get("OPENBIM_IFC_MESH") == "1"
@@ -272,6 +273,47 @@ class Cookbook(unittest.TestCase):
         self.assertEqual(len(printed[4]), 22)
         self.assertEqual(printed[5], openbim_ifc.name_based_guid("my-exporter", "wall", "42"))
         self.assertIsNone(model.by_guid("3MtNd0Uaz8Ix2OPtRq_3Kk"))
+
+    def test_alignments(self) -> None:
+        model = openbim_ifc.open(ALIGNMENTS)
+        printed: List[Any] = []
+        print = printed.append  # noqa: A001
+        # docs:snippet cookbook-py-alignments
+        for alignment in model.alignments():  # frozen dataclasses, metres and radians
+            print(alignment.name)
+            for segment in alignment.horizontal:
+                print((segment.predefined_type, segment.length))
+            for station in alignment.stations:
+                print((station.distance, station.station))
+        # Railway
+        # ('LINE', 100.0)
+        # ('CLOTHOID', 60.0)
+        # ('CIRCULARARC', 0.0)     the zero-length end IFC4X3 asks for
+        # (0.0, 1000.0)
+        # (50.0, 2000.0)           a station equation: it jumps here
+        # Track 2                  uses the horizontal layout of its parent
+        # docs:end
+        self.assertEqual(printed[:3], ["Railway", ("LINE", 100.0), ("CLOTHOID", 60.0)])
+        self.assertEqual(printed[3:], [("CIRCULARARC", 0.0), (0.0, 1000.0), (50.0, 2000.0), "Track 2"])
+
+    def test_schema(self) -> None:
+        model = openbim_ifc.open(ALIGNMENTS)
+        printed: List[Any] = []
+        print = printed.append  # noqa: A001
+        # docs:snippet cookbook-py-schema
+        info = model.entity_info("IfcAlignment")  # in the release the file declares
+        print(info.supertypes[:2])  # ('IfcLinearPositioningElement', 'IfcPositioningElement')
+        print([a.name for a in info.attributes if not a.optional])  # ['GlobalId']
+        print(model.type_info("IfcAlignmentTypeEnum").items)  # ('USERDEFINED', 'NOTDEFINED')
+
+        print(model.referenced_entities(35))  # [38], all that segment #35 needs
+        # docs:end
+        self.assertEqual(printed[0], ("IfcLinearPositioningElement", "IfcPositioningElement"))
+        self.assertEqual(printed[1:], [["GlobalId"], ("USERDEFINED", "NOTDEFINED"), [38]])
+        self.assertEqual(model.referenced_entities(32, max_depth=1), [11, 35])
+        with self.assertRaises(openbim_ifc.IfcError) as refused:
+            model.entity_info("IfcRailroad")
+        self.assertEqual(refused.exception.code, "invalid-value")
 
     def test_convert_units(self) -> None:
         model = openbim_ifc.open(GEOMETRY)
