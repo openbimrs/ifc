@@ -29,6 +29,9 @@ const COMPILE_HOST: &str = "ifc-geometry";
 /// engine". Adding a crate here widens what `ifc-geometry` may opt into; it
 /// does not widen who may depend on it.
 const EXECUTION_PROVIDER: &[&str] = &[
+    // Version floors only, as `axiolid-construct` and `axiolid-predicates`.
+    "axiolid-brep",
+    "axiolid-brep-boolean",
     "axiolid-construct",
     "axiolid-contracts",
     "axiolid-curve-evaluate-contract",

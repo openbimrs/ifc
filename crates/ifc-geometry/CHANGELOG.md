@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed
+
+- The reference backend needs `axiolid-brep-boolean` 0.1.22, `axiolid-brep` 0.3.9 and `axiolid-mesh-compile` 0.3.64. Exact booleans of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error before (axiolid/kernel#137, #121).
+
+Semver: patch.
+
 ### Fixed (#763)
 
 - `measure_product` measures a closed face set that holds triangles without area. Requires `axiolid-measure` 0.3.21 and `axiolid-mesh` 0.3.8 (axiolid/kernel#545).
