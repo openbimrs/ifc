@@ -150,3 +150,17 @@ fn an_extract_keeps_the_selected_elements() {
     ]);
     assert_eq!(bad.code, 2);
 }
+
+#[test]
+fn a_migration_says_what_does_not_carry_over() {
+    let output = scratch("patch-migrate").join("out.ifc");
+    let path = output.display().to_string();
+    let file = fixture(HOUSE);
+    let out = run(&["patch", "migrate", &file, "--to", "ifc2x3", "-o", &path]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("attributes left out"), "{}", out.stdout);
+    let note = "IFCPIPESEGMENT: is an IfcFlowSegment now";
+    assert!(out.stderr.contains(note), "{}", out.stderr);
+    let valid = run(&["validate", &path]);
+    assert_eq!(valid.code, 0, "{}", valid.stdout);
+}

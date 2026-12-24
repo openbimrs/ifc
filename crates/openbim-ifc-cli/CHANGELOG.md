@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#466)
+
+- `patch migrate --to ifc2x3|ifc4|ifc4x3`: the model in another release, with what does not carry over listed.
+
+Semver: minor (additive).
+
 ### Added (#475)
 
 - `import-plan` and `export-plan`: work schedules from and to Microsoft Project XML and Primavera P6 XML.

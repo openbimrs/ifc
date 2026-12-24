@@ -13,7 +13,7 @@ mod whole;
 
 pub(crate) use whole::{
     DoctorArgs, ExportCostsArgs, ExportPlanArgs, ImportCostsArgs, ImportPlanArgs, Keep, PatchArgs,
-    PatchCommon, PlanFormat, Recipe,
+    PatchCommon, PlanFormat, Recipe, Release,
 };
 
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
