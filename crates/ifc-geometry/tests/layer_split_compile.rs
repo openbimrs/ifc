@@ -425,13 +425,13 @@ impl MeshCompiler for Stub {
 #[test]
 fn a_backend_refusing_one_layer_cut_names_that_layer() {
     let model = fixture();
-    let id = product(&model, "CavityWall");
-    // The lower cut at y = 0.03 belongs to layer 2 alone.
+    let id = product(&model, "ClippedWall");
+    // Clipped, so its layers are booleans. The lower cut at y = 0.03 belongs to layer 2 alone.
     let error = compile_product_layer_meshes_with(
         &Stub(Refuse::LowerCutAt(0.03)),
         &model,
         id,
-        &cavity_cut(&model, "CavityWall"),
+        &cavity_cut(&model, "ClippedWall"),
         LayerBody::Gross,
         Tolerance::MILLIMETRE,
     )
