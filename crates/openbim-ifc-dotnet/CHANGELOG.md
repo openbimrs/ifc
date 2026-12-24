@@ -13,6 +13,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.
 
+- `IfcModel.PatchFrom` and `ApplyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
 ### Added (#700)
 
 - `IfcModel.ProductLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges of one `LayeredProduct` mesh. Needs a native library built with `mesh`.

@@ -268,6 +268,12 @@
 #define OPENBIM_IFC_PARSE_SKIP_MALFORMED 1
 
 /**
+ * `openbim_ifc_v0_1_model_patch_from`: recognise the base only by the records
+ * the patch replaces or removes, the header and the number of entities.
+ */
+#define OPENBIM_IFC_PATCH_TOUCHED_ONLY 1
+
+/**
  * `openbim_ifc_v0_1_model_purge` flag: report only.
  */
 #define OPENBIM_IFC_PURGE_DRY_RUN 4
@@ -527,6 +533,11 @@ enum OpenbimIfcStatus
    * (`history-stale`); nothing was changed.
    */
   OPENBIM_IFC_STATUS_HISTORY_STALE = 39,
+  /**
+   * A patch was made from another version than the model it is applied to
+   * (`patch-mismatch`); nothing was changed.
+   */
+  OPENBIM_IFC_STATUS_PATCH_MISMATCH = 40,
   /**
    * A Rust panic was contained at the boundary. Report it as a bug.
    */
@@ -1477,6 +1488,22 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_append(OpenbimIfcModel target,
                                                size_t *out_strings_required);
 
 /**
+ * Turn `model`, a copy of the version a patch was made from, into the version
+ * it leads to: both then write the same file. `patch` is `len` bytes from
+ * `openbim_ifc_v0_1_model_patch_from`. One undo entry while history is on.
+ *
+ * `PatchMismatch` when the model is another version, in which case the whole
+ * file is needed; `Parse` for bytes that are no patch. The model is unchanged
+ * then.
+ *
+ * # Safety
+ * `patch` valid for `len` reads.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_apply_patch(OpenbimIfcModel model,
+                                                    const uint8_t *patch,
+                                                    size_t len);
+
+/**
  * Apply the operations on the tape as one checked transaction against the
  * release the header declares: all of them, in order, or none, and the
  * model unchanged.
@@ -2080,6 +2107,27 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_parse_with_options(const uint8_t *data,
                                                            OpenbimIfcModel *out_model,
                                                            uint8_t *error_buffer,
                                                            size_t capacity);
+
+/**
+ * The change from `base`, an earlier version of `model` or any other model, to
+ * `model`, into a caller buffer; `out_required` gets the size. Apply it to
+ * another copy of `base` with `openbim_ifc_v0_1_model_apply_patch`.
+ *
+ * `flags` 0: the patch recognises its base by all of it.
+ * `OPENBIM_IFC_PATCH_TOUCHED_ONLY`: cheaper, and a copy that differs elsewhere
+ * goes unnoticed. Both models are compared on every call, so a size query costs
+ * as much as the copy. An error is `model`'s last error. `InvalidHandle` for
+ * either model, `InvalidValue` for an unknown flag.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_write`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_patch_from(OpenbimIfcModel model,
+                                                   OpenbimIfcModel base,
+                                                   uint32_t flags,
+                                                   uint8_t *buffer,
+                                                   size_t capacity,
+                                                   size_t *out_required);
 
 /**
  * Compile the curves of each product's `representation` as polylines

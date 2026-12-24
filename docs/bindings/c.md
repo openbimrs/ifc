@@ -1075,6 +1075,20 @@ named in the last error message. These exports make the ABI version 0.1.19.
 The [cookbook](/cookbook/c#convert-units-and-the-model-s-length-unit) has a
 recipe.
 
+## Send a change instead of the file
+
+`openbim_ifc_v0_1_model_patch_from(model, base, flags, buffer, capacity,
+&required)` writes the change from `base` to `model`, and
+`openbim_ifc_v0_1_model_apply_patch(copy, patch, len)` turns another copy of
+`base` into `model`: both then write the same file
+([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that is not the version
+the patch was made from is `PATCH_MISMATCH` (40), code `patch-mismatch`, and stays
+as it is: send the whole file, or the patches between. The patch recognises its
+base by all of it; the flag `OPENBIM_IFC_PATCH_TOUCHED_ONLY` states only what it
+replaces or removes, the header and the number of entities, which is cheaper and
+does not notice a difference elsewhere. A size query compares the models as the
+copy does, so pass a buffer that is likely to fit.
+
 ## Undo and redo
 
 History is off until `openbim_ifc_v0_1_model_set_history_limit(model, limit)`

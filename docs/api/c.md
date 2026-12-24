@@ -173,6 +173,7 @@ when the C surface does, the crate version on every release.
 | `OPENBIM_IFC_PARSE_CHECK_REFERENCES` | 2 | Report duplicate instance ids and references to undefined ids as diagnostics. Nothing is dropped. |
 | `OPENBIM_IFC_PARSE_LENIENT` | 5 | The lenient preset: `SKIP_MALFORMED \| ACCEPT_REAL_WITHOUT_POINT`. |
 | `OPENBIM_IFC_PARSE_SKIP_MALFORMED` | 1 | Skip a data record that cannot be parsed and report it as a diagnostic, instead of failing the read. |
+| `OPENBIM_IFC_PATCH_TOUCHED_ONLY` | 1 | `openbim_ifc_v0_1_model_patch_from`: recognise the base only by the records the patch replaces or removes, the header and the number of entities. |
 | `OPENBIM_IFC_PURGE_DRY_RUN` | 4 | `openbim_ifc_v0_1_model_purge` flag: report only. |
 | `OPENBIM_IFC_PURGE_INCLUDE_OWNER_HISTORY` | 2 | `openbim_ifc_v0_1_model_purge` flag: also purge an unreferenced owner history with its actors. |
 | `OPENBIM_IFC_PURGE_INCLUDE_ROOTS` | 1 | `openbim_ifc_v0_1_model_purge` flag: also purge unreferenced `IfcRoot`s of the classes. |
@@ -867,6 +868,23 @@ hold; `InvalidValue` for a kept `GlobalId` the target holds;
 `ids` null (with `id_count` 0) or valid for `id_count` reads; the
 buffers as for `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_apply_patch`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_apply_patch(OpenbimIfcModel model, const uint8_t *patch, size_t len);
+```
+
+Turn `model`, a copy of the version a patch was made from, into the version
+it leads to: both then write the same file. `patch` is `len` bytes from
+`openbim_ifc_v0_1_model_patch_from`. One undo entry while history is on.
+
+`PatchMismatch` when the model is another version, in which case the whole
+file is needed; `Parse` for bytes that are no patch. The model is unchanged
+then.
+
+**Safety.**
+`patch` valid for `len` reads.
+
 ### `openbim_ifc_v0_1_model_author`
 
 ```c
@@ -1407,6 +1425,25 @@ listed by `openbim_ifc_v0_1_model_diagnostic`.
 
 **Safety.**
 As `openbim_ifc_v0_1_model_parse`.
+
+### `openbim_ifc_v0_1_model_patch_from`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_patch_from(OpenbimIfcModel model, OpenbimIfcModel base, uint32_t flags, uint8_t *buffer, size_t capacity, size_t *out_required);
+```
+
+The change from `base`, an earlier version of `model` or any other model, to
+`model`, into a caller buffer; `out_required` gets the size. Apply it to
+another copy of `base` with `openbim_ifc_v0_1_model_apply_patch`.
+
+`flags` 0: the patch recognises its base by all of it.
+`OPENBIM_IFC_PATCH_TOUCHED_ONLY`: cheaper, and a copy that differs elsewhere
+goes unnoticed. Both models are compared on every call, so a size query costs
+as much as the copy. An error is `model`'s last error. `InvalidHandle` for
+either model, `InvalidValue` for an unknown flag.
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_write`.
 
 ### `openbim_ifc_v0_1_model_product_curves`
 
@@ -2131,6 +2168,7 @@ Write the ABI and crate versions.
 | `OPENBIM_IFC_STATUS_INVALID_EXPRESS` | 37 | EXPRESS rule text does not parse, or names something that binds to nothing (`invalid-express`). |
 | `OPENBIM_IFC_STATUS_HISTORY_EMPTY` | 38 | An undo or redo with nothing to step through: history is off, or that stack is empty (`history-empty`). |
 | `OPENBIM_IFC_STATUS_HISTORY_STALE` | 39 | An undo or redo after the model changed outside the history (`history-stale`); nothing was changed. |
+| `OPENBIM_IFC_STATUS_PATCH_MISMATCH` | 40 | A patch was made from another version than the model it is applied to (`patch-mismatch`); nothing was changed. |
 | `OPENBIM_IFC_STATUS_PANIC` | 255 | A Rust panic was contained at the boundary. Report it as a bug. |
 
 <!-- API:C:END -->

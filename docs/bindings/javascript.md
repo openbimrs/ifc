@@ -1085,6 +1085,32 @@ naming each. The
 [cookbook](/cookbook/javascript#convert-units-and-a-model-s-length-unit) has
 a recipe.
 
+## Send a change instead of the file
+
+`model.patchFrom(base)` gives the change from `base` to `model` as a `Uint8Array`,
+and `applyPatch` turns another copy of `base` into `model`: both then write the
+same file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:js-patch -->
+
+```js
+const before = IfcModel.parse(bytes);
+const model = IfcModel.parse(bytes);
+model.remove(2n);
+const patch = model.patchFrom(before); // Uint8Array: send this, not the file
+
+const copy = IfcModel.parse(bytes); // the receiver's
+copy.applyPatch(patch); // copy.write() equals model.write() now
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from throws `patch-mismatch` and
+stays as it is: send the whole file, or the patches between. The patch recognises
+its base by all of it; `patchFrom(base, true)` states only what it replaces or
+removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
+
 ## Undo and redo
 
 History is off until `model.setHistoryLimit(n)` bounds the undo entries (0
@@ -1370,6 +1396,8 @@ class, interface and type the package's `.d.ts` declares.
 | `model.inverseAttributeNames(id: bigint): InverseAttributeInfo[]` | yes | Every `INVERSE` attribute of entity `id`, inherited ones first, as the declared release defines them (#462). |
 | `model.inverseReferences(id: bigint): InverseReference[]` | yes | Every reference to entity `id`: the referencing entity and the attribute index it references through, in ascending order (#462). |
 | `model.totalInverses(id: bigint): number` | yes | How many distinct entities reference entity `id` (#462). |
+| `model.patchFrom(base: IfcModel, touchedOnly: boolean \| undefined): Uint8Array` | yes | The change from `base`, an earlier version of this model or any other, to this model (#708), for `applyPatch` on another copy. The patch recognises its base by all of it, or with `touchedOnly` by the records it replaces or removes, the header and the number of entities: cheaper, and a copy that differs elsewhere goes unnoticed. `base` stays usable. |
+| `model.applyPatch(patch: Uint8Array): void` | yes | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. Throws `patch-mismatch` when this model is another version, in which case the whole file is needed, and `parse` for bytes that are no patch; the model is unchanged then. |
 | `model.productPlacements(ids: bigint[] \| BigUint64Array \| undefined): ProductPlacement[]` | yes | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, without, for every product with a shape. A product that cannot be placed is a record with a typed `refusal`; the call itself throws only `unsupported-schema` or `feature-disabled` (feature `placements`). |
 | `model.productGeometry(ids: bigint[] \| BigUint64Array \| undefined, encoding: GeometryPayloadEncoding \| undefined): ProductGeometry[]` | yes | Each product's Body as Axiolid's neutral geometry graph (#367), exact (extrusions, sweeps, B-splines, unevaluated booleans), for `ids` or, without, every product with a shape, in Axiolid's versioned wire format: `{ format: "axiolid-geometry-graph", version: "1.0", graph: { nodes, roots } }` (the lowest version the content needs, `"1.0"` to `"1.5"`), in world coordinates, metres. `encoding` picks the `payload`: `"json"` (the default) the text, `"object"` the text parsed, `"cbor"` the CBOR bytes as a `Uint8Array`. A product that cannot be lowered has a typed `refusal`; the call itself throws only `unsupported-schema`, `feature-disabled` (feature `graph`) or `invalid-value` for an unknown encoding. |
 | `model.productMeshes(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined, contexts: string[] \| undefined): ProductMesh[]` | yes | Each product's Body as triangles from the reference backend: `positions` (`Float32Array`, metres, relative to `transform`) and `indices` (`Uint32Array`), for `ids` or, without, every product with a shape. A product that cannot be meshed has a typed `refusal`. `representation` meshes another one instead (#458), such as `"Surface"`; its curves are left to `productCurves`, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Opt-in: a build without the `mesh` feature (the npm package's default entry) throws `feature-disabled`; import `@openbim/ifc/mesh` for it. |
@@ -1454,7 +1482,8 @@ export type IfcErrorCode =
   | "express-mismatch"
   | "invalid-express"
   | "history-empty"
-  | "history-stale";
+  | "history-stale"
+  | "patch-mismatch";
 
 /**
  * A value `IfcModel.getValue` reads by path (#464): a tagged value, a list

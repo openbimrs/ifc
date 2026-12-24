@@ -59,7 +59,7 @@ openbim-step = "=0.11.4"
 # Format-neutral geometry contracts. IFC bridges select representations, never
 # concrete CPU/GPU execution providers.
 axiolid-core = { version = "0.3.0" }
-axiolid-mesh = { version = "0.3.0" }
+axiolid-mesh = { version = "0.3.8" }
 # 0.3.6: station seam sides (`SeamSide`, axiolid/kernel#263; #346). 0.3.7: a
 # bounded half-space's boundary may be a `Profile` contour of lines and
 # circular arcs (axiolid/kernel#277, Axiolid ADR 0084; #398), and stations
@@ -141,7 +141,9 @@ axiolid-curve-evaluate-contract = { version = "0.3.7" }
 # half-space clip against its closed form (#398). 0.3.11 sums volumes and
 # second moments about a local point, not the world origin, so they hold at
 # georeferenced coordinates (axiolid/kernel#343; #539).
-axiolid-measure = { version = "0.3.11" }
+# 0.3.21 measures a closed mesh with triangles of no area (axiolid/kernel#545;
+# #763).
+axiolid-measure = { version = "0.3.21" }
 # The union of a projected mesh and its area (#470).
 axiolid-overlay = { version = "0.4.7" }
 axiolid-project = { version = "0.4.0" }

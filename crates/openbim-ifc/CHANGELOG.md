@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#763)
+
+- `product_measures` gives the volume of a closed face set that holds triangles without area, as exporters leave along a split edge. It reported none.
+
+Semver: patch.
+
 ### Added (#700)
 
 - `product_layer_meshes`: `material_layer_meshes` for many products, each refusal its own.

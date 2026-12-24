@@ -1519,3 +1519,26 @@ test("undo and redo restore the exact file, once a limit is set", () => {
   fresh.clearHistory();
   assert.deepEqual(fresh.history(), { limit: 4, undo: 0, redo: 0 });
 });
+
+test("a change reaches another copy as a patch (#708)", () => {
+  // docs:snippet js-patch
+  const before = IfcModel.parse(bytes);
+  const model = IfcModel.parse(bytes);
+  model.remove(2n);
+  const patch = model.patchFrom(before); // Uint8Array: send this, not the file
+
+  const copy = IfcModel.parse(bytes); // the receiver's
+  copy.applyPatch(patch); // copy.write() equals model.write() now
+  // docs:end
+  assert.ok(patch instanceof Uint8Array);
+  assert.deepEqual(copy.write(), model.write());
+  assert.equal(before.size, model.size + 1, "the base is left alone");
+
+  const other = parse();
+  other.remove(3n);
+  const written = other.write();
+  throwsCode(() => other.applyPatch(patch), "patch-mismatch");
+  throwsCode(() => other.applyPatch(model.patchFrom(before, true)), "patch-mismatch");
+  throwsCode(() => other.applyPatch(new TextEncoder().encode("noise")), "parse");
+  assert.deepEqual(other.write(), written);
+});

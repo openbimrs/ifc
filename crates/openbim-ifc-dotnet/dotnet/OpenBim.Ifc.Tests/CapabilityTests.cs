@@ -157,4 +157,31 @@ public class CapabilityTests
         using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.File));
         Assert.Empty(model.UnreachableProducts());
     }
+
+    /// <summary>A change reaches another copy as a patch (#708).</summary>
+    [Fact]
+    public void PatchesCarryAChangeToAnotherCopy()
+    {
+        var data = Fixtures.Bytes(Fixtures.CascadeIfc4);
+        using var before = IfcModel.Parse(data);
+        using var model = IfcModel.Parse(data);
+        using var copy = IfcModel.Parse(data);
+        model.RemoveWithRelationships(173);
+        var patch = model.PatchFrom(before);
+        copy.ApplyPatch(patch);
+        Assert.Equal(model.Write(), copy.Write());
+        Assert.NotEqual(model.Write(), before.Write());
+
+        // The change is in it already.
+        var written = copy.Write();
+        var mismatch = Assert.Throws<IfcException>(() => copy.ApplyPatch(patch));
+        Assert.Equal("patch-mismatch", mismatch.Code);
+        Assert.Equal(IfcStatus.PatchMismatch, mismatch.Status);
+        var touched = model.PatchFrom(before, touchedOnly: true);
+        Assert.Equal("patch-mismatch", Assert.Throws<IfcException>(() => copy.ApplyPatch(touched)).Code);
+        Assert.Equal("parse", Assert.Throws<IfcException>(() => copy.ApplyPatch(new byte[] { 1, 2 })).Code);
+        Assert.Equal(written, copy.Write());
+        copy.ApplyPatch(copy.PatchFrom(copy));
+        Assert.Equal(written, copy.Write());
+    }
 }
