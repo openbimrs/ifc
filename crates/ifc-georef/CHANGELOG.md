@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#723)
+
+- `reproject::Reprojector`: points between ETRS89 / UTM 32N and 33N (EPSG:25832, 25833) and DHDN Gauß-Krüger zones 2 to 5 (EPSG:31466 to 31469). Between the datums by an NTv2 grid the caller passes as bytes (`Ntv2Grid`) or, asked for explicitly, a seven-parameter `Helmert` shift. Each answer states its method and accuracy. No grid is shipped.
+
+Semver: minor (additive).
+
 ### Added (#722)
 
 - `ProjectToMap::project_point` carries a map point back into project metres: the inverse of `map_point`, with the rotation, `Scale`, unit factors and the IFC4X3 per-axis factors undone. Refused with `GeorefError::NonFiniteCoordinate` and `GeorefError::SingularOperation`.
