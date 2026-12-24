@@ -8,13 +8,15 @@
 //! # Exact or tessellated
 //!
 //! Volume and surface area are integrated over the exact B-rep when the exact
-//! compiler builds one of the whole Body: extrusions, revolutions, their
-//! booleans and clips. Otherwise they are the mesh's. The footprint and the
+//! compiler builds one of the whole Body: extrusions, revolutions, primitives,
+//! their booleans and clips. Otherwise they are the mesh's. The footprint and the
 //! bounds always come from the mesh, as nothing projects an exact body.
 //!
 //! [`Measured::deviation`] is how far, in metres, the measured surface may lie
 //! from the authored one. It bounds a distance and not the measure itself: as
 //! a rule of thumb a volume is off by at most about the surface area times it.
+//! A footprint has none where a boolean takes in a ball or a ring, for which
+//! certifying one takes seconds.
 //!
 //! # What a measure means
 //!
@@ -34,15 +36,17 @@ use axiolid_contracts::ExecutionOptions;
 use axiolid_core::{Aabb, PlaneFrame, Point3, Tolerance, Vec3};
 use axiolid_mesh::TriMesh;
 use axiolid_mesh_compile::ReferenceExactCompiler;
-use axiolid_mesh_compile_contract::MeshClosure;
+use axiolid_mesh_compile_contract::{MeshClosure, MeshCompiler};
+use axiolid_model::{GeometryNode, SolidOperation};
+use axiolid_primitive::Primitive;
 use ifc_model::{EntityId, Model};
 
 use super::{attribute_net_refusal, bounds, default_backend, refused};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
 use crate::lower::{
-    lower_product_net_with, lower_product_representation, LayerBody, LoweringSession,
-    RepresentationPurpose,
+    lower_product_net_with, lower_product_representation, LayerBody, LoweredGeometry,
+    LoweringSession, RepresentationPurpose,
 };
 use crate::units;
 
@@ -167,12 +171,19 @@ fn measure(
     let lowered = session.finish(root)?;
     let options = ExecutionOptions::new(tolerance);
     let backend = default_backend();
-    let (outcome, report) = backend
-        .compile_mesh_with_deviation(&lowered.graph, lowered.root, &options)
-        .map_err(|error| match &net {
-            Some(net) => attribute_net_refusal(&backend, &lowered, net, &options, product, error),
-            None => refused(product, error, &lowered.provenance),
-        })?;
+    let compiled = if is_costly_to_bound(&lowered) {
+        backend
+            .compile_mesh_reported(&lowered.graph, lowered.root, &options)
+            .map(|outcome| (outcome, None))
+    } else {
+        backend
+            .compile_mesh_with_deviation(&lowered.graph, lowered.root, &options)
+            .map(|(outcome, report)| (outcome, report.bound))
+    };
+    let (outcome, bound) = compiled.map_err(|error| match &net {
+        Some(net) => attribute_net_refusal(&backend, &lowered, net, &options, product, error),
+        None => refused(product, error, &lowered.provenance),
+    })?;
 
     let degenerate = |detail: String| GeometryError::Degenerate {
         entity: product,
@@ -189,7 +200,7 @@ fn measure(
     let tessellated = |value| Measured {
         value,
         source: MeasureSource::Tessellated,
-        deviation: report.bound,
+        deviation: bound,
     };
     let footprint_area = footprint(mesh, tolerance)
         .map(tessellated)
@@ -215,9 +226,16 @@ fn measure(
     // stray from the boundary, the exact one is not to be trusted: a wrong
     // boolean once doubled a volume without an error (axiolid/kernel#137).
     let exact = exact.filter(|(measured, _)| {
-        enclosed
-            .as_ref()
-            .is_none_or(|mesh| agree(measured.signed_volume.abs(), mesh, area(&outcome.mesh)))
+        enclosed.as_ref().is_none_or(|mesh| {
+            // Without a certified distance, the one asked for.
+            let within = mesh.deviation.unwrap_or(tolerance.linear());
+            agree(
+                measured.signed_volume.abs(),
+                mesh.value,
+                within,
+                area(&outcome.mesh),
+            )
+        })
     });
     let (volume, surface_area) = match exact {
         Some((measured, deviation)) => {
@@ -253,11 +271,34 @@ fn measure(
 /// deviation of the boundary, so the volumes differ by a layer of that
 /// thickness over the surface at most. Twice that leaves room for the surface
 /// being curved, and a millionth for rounding.
-fn agree(exact: f64, mesh: &Measured, area: f64) -> bool {
-    let Some(deviation) = mesh.deviation else {
-        return true;
+fn agree(exact: f64, mesh: f64, deviation: f64, area: f64) -> bool {
+    (exact - mesh).abs() <= 2.0 * deviation * area + 1e-6 * mesh
+}
+
+/// Whether bounding the mesh's distance takes seconds: a boolean with a ball
+/// or a ring in it is bounded face by doubly curved face, some two hundred
+/// times as long as the mesh takes. The volume of such a body is exact without
+/// it; its footprint then has no certified distance.
+fn is_costly_to_bound(lowered: &LoweredGeometry) -> bool {
+    let nodes = || {
+        lowered
+            .graph
+            .reachable(&[lowered.root])
+            .map(|(_, node)| node)
     };
-    (exact - mesh.value).abs() <= 2.0 * deviation * area + 1e-6 * mesh.value
+    let is_boolean = |node| {
+        matches!(
+            node,
+            &GeometryNode::SolidOperation(SolidOperation::Boolean { .. })
+        )
+    };
+    let is_round = |node| {
+        matches!(
+            node,
+            &GeometryNode::Primitive(Primitive::Sphere { .. } | Primitive::Torus { .. })
+        )
+    };
+    nodes().any(is_boolean) && nodes().any(is_round)
 }
 
 /// `mesh` with every vertex of the same coordinates once. Exporters repeat a
@@ -322,14 +363,8 @@ mod tests {
 
     #[test]
     fn an_exact_volume_the_triangles_rule_out_is_not_used() {
-        let mesh = |deviation| Measured {
-            value: 6.0307,
-            source: MeasureSource::Tessellated,
-            deviation,
-        };
         // The half ring of axiolid/kernel#137, a surface of about 60.
-        assert!(agree(6.0319, &mesh(Some(1e-4)), 60.0));
-        assert!(!agree(12.8177, &mesh(Some(1e-4)), 60.0));
-        assert!(agree(12.8177, &mesh(None), 60.0), "nothing to compare with");
+        assert!(agree(6.0319, 6.0307, 1e-4, 60.0));
+        assert!(!agree(12.8177, 6.0307, 1e-4, 60.0));
     }
 }

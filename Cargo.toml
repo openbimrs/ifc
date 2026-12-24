@@ -222,8 +222,8 @@ axiolid-contracts = { version = "0.3.1" }
 # #500). 0.3.65 needs `axiolid-brep-boolean` 0.1.22, before which an exact
 # boolean of a solid with a cavity of reversed faces, or of two equal cylinders
 # crossing at an angle, could be wrong without an error (axiolid/kernel#137,
-# #121).
-axiolid-mesh-compile = { version = "0.3.65" }
+# #121). 0.3.66 compiles primitives exactly (axiolid/kernel#559).
+axiolid-mesh-compile = { version = "0.3.66" }
 axiolid-mesh-compile-contract = { version = "0.3.4" }
 # 0.3.5: batch booleans keep their memory budget (axiolid/kernel#259).
 # 0.3.6: a boolean whose result outgrows its operands keeps its memory
