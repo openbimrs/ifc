@@ -149,7 +149,7 @@ impl<'m> SiInput<'m> {
                     self.attributes(view, &entity_type, Some(*entity), attributes)?;
                 }
             }
-            AuthorOp::Placement { location, .. } => {
+            AuthorOp::Placement { location, .. } | AuthorOp::SurveyPoint { location, .. } => {
                 for coordinate in location.iter_mut() {
                     *coordinate = self.length(*coordinate)?;
                 }

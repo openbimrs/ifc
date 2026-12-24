@@ -104,7 +104,8 @@ pub use pset::{
     add_property_single_value, add_property_table_value, add_reinforcement_bar_properties,
     add_reinforcement_definition_properties,
     add_reinforcement_definition_properties_with_owner_history, add_section_properties,
-    add_section_reinforcement_properties, add_window_lining_properties,
+    add_section_reinforcement_properties, add_simple_property_template,
+    add_simple_property_template_with_owner_history, add_window_lining_properties,
     add_window_lining_properties_with_owner_history, add_window_panel_properties,
     add_window_panel_properties_with_owner_history, attach_property_set,
     attach_property_set_with_owner_history, attach_template, attach_template_with_owner_history,
@@ -113,7 +114,8 @@ pub use pset::{
     enumerated_slot, list_slot, property, property_checked, property_set, property_set_checked,
     property_sets_by_object, pset_slot, pset_template_slot, reference_slot, single_value_slot,
     table_slot, AttachedSets, Attachment, DoorLiningDraft, Property, PropertySet, PropertyValue,
-    ReinforcementBarDraft, SectionReinforcementDraft, TableValueDraft, WindowLiningDraft,
+    ReinforcementBarDraft, SectionReinforcementDraft, SimpleTemplateDraft, TableValueDraft,
+    WindowLiningDraft,
 };
 pub use quantity::{
     add_quantity_to_set, compare, create_quantity, create_quantity_with, set_description, set_name,

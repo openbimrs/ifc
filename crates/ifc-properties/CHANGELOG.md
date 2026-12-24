@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#486)
+
+- `add_simple_property_template` and `add_simple_property_template_with_owner_history` with `SimpleTemplateDraft`: an `IfcSimplePropertyTemplate`, refusing `Enumerators` and `Expression` on the template types the standard does not allow them for.
+
+Semver: minor (additive).
+
 ### Added (#594)
 
 - `ConversionUnit::symbol`: the symbol to show with a value (`mm`, `m²`, `kPa`, `°C`, `W/(m²·K)`, `ft`), for an `IfcSIUnit`, a named conversion-based unit and an `IfcDerivedUnit` by its elements. `None` where there is no agreed one (gallon, ton) and where a unit's name contradicts its dimensions or its factor (`minute` as a plane angle).

@@ -12,6 +12,14 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#486)
+
+- `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.
+- `AuthorOp::AddMembers`: more units, layered items or objects in an existing `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns`, checked by the rules of each.
+- `AuthorOp::SurveyPoint`: a survey point as a placed `IfcAnnotation`, `SURVEY` in IFC4X3.
+
+Semver: minor (additive).
+
 ### Added (#754)
 
 - `SelectorIndex::plan_text_edits_with` and `TextEditOptions`, and `SheetOptions::si`: numbers of a path edit or an imported sheet read as SI values and converted into the unit that applies to each attribute, property or quantity, in one transaction. `SelectorError::UnitConversion` names a number no unit applies to.

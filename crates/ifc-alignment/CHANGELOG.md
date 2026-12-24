@@ -12,6 +12,10 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Documentation
+
+- `authoring::layout` names the facade's `AuthorOp::Nest` for nesting layouts and segments (#486).
+
 ## [0.11.0] - 2026-10-28
 
 ### Changed (#585)
