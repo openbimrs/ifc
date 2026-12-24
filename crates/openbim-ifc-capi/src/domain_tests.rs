@@ -201,6 +201,33 @@ fn schedules_and_working_days_cross_as_the_core_records() {
 }
 
 #[test]
+fn approvals_constraints_and_controls_cross_as_the_core_records() {
+    let bytes = fixture("synthetic-governance/governance_ifc4.ifc");
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let expected = [
+        list(to_records(&core.approvals().unwrap())),
+        list(to_records(&core.constraints().unwrap())),
+        list(to_records(&core.controls().unwrap())),
+    ];
+    for (index, expected) in expected.into_iter().enumerate() {
+        let mut count = 0;
+        let count_out: *mut usize = &mut count;
+        // SAFETY (closure): the helper's buffers; `count` outlives every call.
+        let got = tape(|n, nc, nr, s, sc, sr| unsafe {
+            let read = [
+                openbim_ifc_v0_1_model_approvals,
+                openbim_ifc_v0_1_model_constraints,
+                openbim_ifc_v0_1_model_controls,
+            ][index];
+            read(model, count_out, n, nc, nr, s, sc, sr)
+        });
+        assert_eq!(got.unwrap(), expected);
+        assert_eq!(count, [2, 3, 2][index]);
+    }
+}
+
+#[test]
 fn classification_and_material_cross_and_no_material_is_null() {
     let core = IfcModel::parse(CLASSIFIED).unwrap();
     let model = parse(CLASSIFIED);

@@ -10,6 +10,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- Feature `governance`, on by default: `IfcModel::approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - Feature `schedule`, on by default: `IfcModel::schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
 
 - Operations `remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product` in `author`, and `FieldKind::Matrix`: sixteen numbers, column-major.

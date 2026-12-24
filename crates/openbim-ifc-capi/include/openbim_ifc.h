@@ -1504,6 +1504,30 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_apply_patch(OpenbimIfcModel model,
                                                     size_t len);
 
 /**
+ * Every approval, in file order. A `LIST` of `Approval` records; `out_count`
+ * gets their number.
+ *
+ * `Approval`: id, identifier, name, description, time of approval, status,
+ * level, qualifier, requesting approval, giving approval, objects (`LIST`),
+ * resources (`LIST`), related approvals (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_approvals(OpenbimIfcModel model,
+                                                  size_t *out_count,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
+
+/**
  * Apply the operations on the tape as one checked transaction against the
  * release the header declares: all of them, in order, or none, and the
  * model unchanged.
@@ -1591,6 +1615,55 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_classifications(OpenbimIfcModel model,
  * Drop every undo and redo entry, keeping the limit.
  */
 OpenbimIfcStatus openbim_ifc_v0_1_model_clear_history(OpenbimIfcModel model);
+
+/**
+ * Every metric and objective, in id order. A `LIST` of `Constraint` records;
+ * `out_count` gets their number.
+ *
+ * `Constraint`: id, type name, name, description, grade, user defined grade,
+ * source, creating actor, creation time, benchmark, value source, data value,
+ * reference path, qualifier, user defined qualifier, logical aggregator,
+ * benchmark values (`LIST`), objects (`LIST`), resources (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_constraints(OpenbimIfcModel model,
+                                                    size_t *out_count,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
+
+/**
+ * Every permit, project order, action request and performance history, in id
+ * order. A `LIST` of `Control` records; `out_count` gets their number.
+ *
+ * `Control`: id, global id, type name, name, description, object type,
+ * identification, predefined type, status, long description, life cycle phase,
+ * objects (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_controls(OpenbimIfcModel model,
+                                                 size_t *out_count,
+                                                 OpenbimIfcValueNode *nodes,
+                                                 size_t node_capacity,
+                                                 size_t *out_nodes_required,
+                                                 uint8_t *strings,
+                                                 size_t string_capacity,
+                                                 size_t *out_strings_required);
 
 /**
  * Convert the model's length unit to the unit named `target`

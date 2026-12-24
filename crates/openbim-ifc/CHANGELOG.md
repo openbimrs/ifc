@@ -14,6 +14,12 @@ everything released before per-crate changelogs began.
 
 ### Changed (#491)
 
+- `approval`, `constraint` and `control` link the release tables the build names, as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with one of them and no release feature).
+
+### Changed (#491)
+
 - `schedule` links the release tables the build names (`ifc4`, or `schema` for all), as the other domains do, not always all five.
 
 Semver: minor (breaking for a build with `schedule` and no release feature).

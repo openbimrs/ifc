@@ -505,6 +505,20 @@ test("the spatial tree, systems, cost and georeferencing cross as records", () =
   assert.deepEqual(map.translation, [1, 2, 0.01]);
 });
 
+test("approvals, constraints and controls cross as records (#491)", () => {
+  const model = openFixture("synthetic-governance/governance_ifc4.ifc");
+  const [concept, facade] = model.approvals();
+  assert.deepEqual(concept.objects, [10n, 11n]);
+  assert.deepEqual(concept.timeOfApproval, { kind: "text", value: "2027-02-01T09:00:00" });
+  assert.equal(facade.level, undefined);
+  const [width, , quality] = model.constraints();
+  assert.equal(width.dataValue.type, "IFCPOSITIVELENGTHMEASURE");
+  assert.deepEqual(quality.benchmarkValues, [31n, 30n]);
+  const [permit, order] = model.controls();
+  assert.equal(permit.identification, "P-7");
+  assert.deepEqual(order.objects, [11n, 10n]);
+});
+
 test("schedules, working days and the critical path (#491)", () => {
   const file = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

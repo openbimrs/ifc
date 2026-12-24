@@ -182,6 +182,10 @@ const EXPECTED: &[(&str, u64)] = &[
         "synthetic-georef/map_conversion_ifc4.ifc",
         0x09612b07b5ecb5a5,
     ),
+    (
+        "synthetic-governance/governance_ifc4.ifc",
+        0x09612b07b5ecb5a5,
+    ),
     ("synthetic-layers/material_layers.ifc", 0x45acf7edb0cb6b77),
     (
         "synthetic-layers/material_layers_ifc2x3.ifc",

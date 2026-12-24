@@ -158,7 +158,9 @@ pub(crate) fn bind(model: &Model) -> ControlResult<Release<'static>> {
             })
         }
     };
-    let schema = for_version(version).expect("every SchemaVersion has a bundled table");
+    let schema = for_version(version).map_err(|_| ControlError::UnsupportedSchema {
+        schema: version.release_id().to_owned(),
+    })?;
     Ok(Release::of_schema(schema))
 }
 

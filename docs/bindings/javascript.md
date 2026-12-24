@@ -275,6 +275,10 @@ view reads the model as it is at the call; edit the model and call again.
 - **Systems.** `systems()` lists every `IfcSystem` subtype the release has,
   with members and served structures, and reports memberships it could
   not honour.
+- **Approvals, constraints and controls.** `approvals()`, `constraints()` (metrics and
+  objectives) and `controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
 - **Schedules.** `schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `workingDays(calendar, from, to)` and
@@ -296,7 +300,7 @@ with `budget-exceeded`, a construct a view does not interpret with
 `unsupported`, and a query on an entity of the wrong kind with
 `wrong-entity-type`. Each domain is a cargo feature of
 `openbim-ifc-wasm` (`properties`, `spatial`, `classification`,
-`material`, `systems`, `cost`, `schedule`, `georef`), on by default; a left-out
+`material`, `systems`, `cost`, `schedule`, `governance`, `georef`), on by default; a left-out
 domain's methods throw `feature-disabled`. Measured after `wasm-bindgen`,
 without `wasm-opt`, over a build with every release and capability: the
 seven add 446 KB together (1.89 MB to 2.34 MB, 143 KB under `gzip -9`);
@@ -1421,6 +1425,9 @@ class, interface and type the package's `.d.ts` declares.
 | `model.danglingReferences(): [bigint, bigint][]` |  | Every `[from, to]` pair (`bigint`s) where `to` does not exist. |
 | `model.copyProduct(id: bigint, options: CopyProductOptions \| undefined): CopyReport` | yes | Copy product (or type object) `id` with everything it solely owns, as one checked transaction: what `removeProduct` would remove with it is copied (its placement, representation, own property sets, material usage, ports and, unless `openings` or `fillings` is `false`, its openings and the doors and windows filling them), what it would keep is shared, the copy joining the relationship (its type, shared property sets, classification and, unless `container` or `aggregate` is `false`, its container and whole). `offset` moves the copy in its parent placement's frame; `placement` places it by that `IfcObjectPlacement` instead. The report maps every original to its copy; with `dryRun` nothing changes. Refused with `wrong-entity-type` for neither a product nor a type object, `invalid-value` for both `offset` and `placement`, `unsupported` for an offset onto a placement that is not a local placement with a Cartesian location, or a moved copy whose openings are not placed relative to it. |
 | `model.append(source: IfcModel, ids: bigint[] \| BigUint64Array, options: AppendOptions \| undefined): CopyReport` | yes | Copy entities `ids` of `source` into this model with what belongs to them, as one checked transaction: what they reference, their property sets, type, material and classification, their openings, fillings and ports, and what attaches to their geometry. Units, contexts, the owner history, materials and styles equal to this model's are reused (`reuse` names the kinds; all by default). Relationships to objects not copied (a spatial container) are skipped and reported. `globalIds`: `keep` (the default; one this model holds is refused), `merge` (an `IfcRoot` this model holds by `GlobalId` and type is reused, its relationships joined), `regenerate` or `regenerate-colliding`. Refused with `unsupported` when the models' length or plane angle units differ, `unsupported-schema` for an entity this model's release cannot hold, `invalid-value` for a kept `GlobalId` this model holds. |
+| `model.approvals(): Approval[]` | yes | Every approval, in file order. |
+| `model.constraints(): Constraint[]` | yes | Every metric and objective, in id order. |
+| `model.controls(): Control[]` | yes | Every permit, project order, action request and performance history, in id order. |
 | `model.setHistoryLimit(limit: number): void` | yes | Keep at most `limit` undo entries; `0` (the default) turns history off and drops what is held. While it is on, every method that changes the model is one entry (`author` is one entry for its whole batch). Refused with `invalid-value` for a `limit` that is not a whole number of at least 0 that fits the platform. |
 | `model.history(): HistoryState` |  | The history bound and how many entries each direction holds. |
 | `model.undo(): HistoryChange` | yes | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. Refused with `history-empty` when there is nothing to undo (also while history is off) and `history-stale` when the model changed outside the history; the model is unchanged then. |

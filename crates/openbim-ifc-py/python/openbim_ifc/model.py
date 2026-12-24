@@ -20,6 +20,9 @@ from .domains import (
     RemovalReport,
     Classification,
     Cost,
+    Approval,
+    Constraint,
+    Control,
     CriticalPath,
     Schedule,
     WorkingDay,
@@ -438,6 +441,19 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def approvals(self) -> Tuple[Approval, ...]:
+        """Every approval, in file order."""
+        return domains._from_wire(_native.approvals(self._native))
+
+    def constraints(self) -> Tuple[Constraint, ...]:
+        """Every metric and objective, in id order."""
+        return domains._from_wire(_native.constraints(self._native))
+
+    def controls(self) -> Tuple[Control, ...]:
+        """Every permit, project order, action request and performance history,
+        in id order."""
+        return domains._from_wire(_native.controls(self._native))
 
     def schedule(self) -> Schedule:
         """Every work plan and schedule, task, sequence, calendar and event.

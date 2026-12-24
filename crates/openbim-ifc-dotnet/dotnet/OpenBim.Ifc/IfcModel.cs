@@ -1283,6 +1283,42 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Every approval, in file order.</summary>
+    public IReadOnlyList<Approval> Approvals()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Approval>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_approvals(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every metric and objective, in id order.</summary>
+    public IReadOnlyList<Constraint> Constraints()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Constraint>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_constraints(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every permit, project order, action request and performance history, in id order.</summary>
+    public IReadOnlyList<Control> Controls()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Control>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_controls(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

@@ -15,7 +15,9 @@ macro_rules! string_enum {
                 $(if value.eq_ignore_ascii_case($token) { return Some(Self::$variant); })+
                 None
             }
-            pub(crate) const fn token(self) -> &'static str {
+            /// The token IFC writes for it.
+            #[must_use]
+            pub const fn token(self) -> &'static str {
                 match self { $(Self::$variant => $token),+ }
             }
         }
