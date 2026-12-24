@@ -31,9 +31,9 @@
 ))]
 
 use ifc::{
-    apply_authoring, stage_authoring, AuthorOp, AuthoringFailure, Codec, EntityId, KeepReason,
-    Model, PurgeOptions, RemovalReport, RemoveProductOptions, Schema, SchemaVersion, StepCodec,
-    Value,
+    apply_authoring, stage_authoring, AuthorOp, AuthoringFailure, Codec, Entity, EntityId,
+    KeepReason, Model, PurgeOptions, RemovalReport, RemoveProductOptions, Schema, SchemaVersion,
+    StepCodec, Value,
 };
 
 const FIXTURES: [(&str, SchemaVersion); 3] = [
@@ -620,6 +620,98 @@ fn a_type_goes_with_all_its_occurrences() {
         );
         apply(&mut model, schema, &[op(&[20, 40, 66])]);
         assert!(model.get(EntityId(66)).is_none(), "{name}");
+        assert_valid(name, &model, schema);
+    });
+}
+
+/// The last member of a group takes the group with it in IFC2X3, which has no
+/// group without members, and leaves it elsewhere (#535).
+#[test]
+fn an_emptied_group_goes_where_the_release_allows_none() {
+    for (name, version) in [
+        ("selector_ifc2x3.ifc", SchemaVersion::Ifc2x3),
+        ("selector_ifc4.ifc", SchemaVersion::Ifc4),
+        ("selector_ifc4x3.ifc", SchemaVersion::Ifc4x3),
+    ] {
+        let mut model = read(name);
+        let schema = ifc::schema::for_version(version).expect("bundled");
+        assert_valid(name, &model, schema);
+        // The door #28 is all of the group #65, by #66.
+        let report = apply(&mut model, schema, &[remove_product(28, rebase())]).remove(0);
+        assert!(removed(&report).contains(&66), "{name}");
+        let strict = version == SchemaVersion::Ifc2x3;
+        assert_eq!(removed(&report).contains(&65), strict, "{name}");
+        assert_eq!(model.get(EntityId(65)).is_none(), strict, "{name}");
+        if !strict {
+            assert_eq!(kept(&report, 65).0, KeepReason::RelatedObject);
+        }
+        assert_valid(name, &model, schema);
+
+        // A copy of the door does not copy the group.
+        let mut model = read(name);
+        let copy = AuthorOp::CopyProduct {
+            product: EntityId(28),
+            options: ifc::CopyProductOptions::new(),
+        };
+        apply_authoring(&mut model, schema, &[copy], 535).expect("copies");
+        assert_eq!(model.ids_of_type("IFCGROUP").len(), 1, "{name}");
+        assert_valid(name, &model, schema);
+    }
+}
+
+/// Projections and, in IFC4X3, surface features are of exactly one element, so
+/// they go with it (#535).
+#[test]
+fn features_on_an_element_go_with_it() {
+    each_release(|name, mut model, schema| {
+        let strict = name.contains("ifc4x3");
+        let owner = if name.contains("ifc2x3") {
+            model.ids_of_type("IFCOWNERHISTORY").first().copied()
+        } else {
+            None
+        };
+        let mut add = |type_name: &str, gid: &str, ends: &[(&str, Value)]| {
+            let mut values = vec![Value::Null; schema.attribute_count(type_name)];
+            let names = schema.attribute_names(type_name);
+            let slot = |name: &str| names.iter().position(|n| *n == name).expect("declared");
+            values[0] = Value::Text(gid.into());
+            values[1] = owner.map_or(Value::Null, Value::Ref);
+            for (name, value) in ends {
+                values[slot(name)] = value.clone();
+            }
+            model.push(Entity::new(type_name.to_ascii_uppercase(), values))
+        };
+        let host = ("RelatingElement", Value::Ref(EntityId(20)));
+        let projection = add("IfcProjectionElement", "1PvctVUKr0kugbFTf53O01", &[]);
+        let mut features = vec![projection];
+        features.push(add(
+            "IfcRelProjectsElement",
+            "1PvctVUKr0kugbFTf53O02",
+            &[
+                host.clone(),
+                ("RelatedFeatureElement", Value::Ref(projection)),
+            ],
+        ));
+        if strict {
+            let mark = add("IfcSurfaceFeature", "1PvctVUKr0kugbFTf53O03", &[]);
+            features.push(mark);
+            features.push(add(
+                "IfcRelAdheresToElement",
+                "1PvctVUKr0kugbFTf53O04",
+                &[
+                    host,
+                    (
+                        "RelatedSurfaceFeatures",
+                        Value::List(vec![Value::Ref(mark)]),
+                    ),
+                ],
+            ));
+        }
+        assert_valid(name, &model, schema);
+        let report = apply(&mut model, schema, &[remove_product(20, rebase())]).remove(0);
+        for feature in features {
+            assert!(removed(&report).contains(&feature.0), "{name}: {feature}");
+        }
         assert_valid(name, &model, schema);
     });
 }

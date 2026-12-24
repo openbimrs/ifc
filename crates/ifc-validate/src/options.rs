@@ -22,7 +22,7 @@ use crate::where_rule::Budget;
 /// let report = validate_with_options(model, ifc_schema::ifc4(), &options);
 /// # }
 /// ```
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 #[non_exhaustive]
 pub struct ValidateOptions<'a> {
     /// How many findings to record.
@@ -36,11 +36,23 @@ pub struct ValidateOptions<'a> {
     /// against.
     pub catalog: Option<&'a dyn PropertySetCatalog>,
     /// Check every INVERSE clause's cardinality
-    /// (`structure.inverse.cardinality`). Off unless asked for, or unless
-    /// EXPRESS rules are supplied: it is part of full EXPRESS conformance,
-    /// and IFC2X3's `PlacesObject : SET [1:1]` alone turns many files that
-    /// share a placement between products non-conformant.
+    /// (`structure.inverse.cardinality`). On by default (#535): a model that
+    /// breaks one does not conform to its schema. IFC2X3 is strict here: its
+    /// `PlacesObject : SET [1:1]` refuses a placement two products share, and
+    /// one that places none.
     pub inverse_cardinality: bool,
+}
+
+impl Default for ValidateOptions<'_> {
+    fn default() -> Self {
+        Self {
+            budget: Budget::default(),
+            #[cfg(feature = "express")]
+            express: None,
+            catalog: None,
+            inverse_cardinality: true,
+        }
+    }
 }
 
 impl std::fmt::Debug for ValidateOptions<'_> {
@@ -54,7 +66,8 @@ impl std::fmt::Debug for ValidateOptions<'_> {
 }
 
 impl<'a> ValidateOptions<'a> {
-    /// The default budget, no EXPRESS rules, no catalog: what
+    /// The default budget, INVERSE cardinality checked, no EXPRESS rules, no
+    /// catalog: what
     /// [`validate`](crate::validate) runs.
     #[must_use]
     pub fn new() -> Self {
@@ -68,13 +81,11 @@ impl<'a> ValidateOptions<'a> {
         self
     }
 
-    /// These options evaluating `rules`, and checking INVERSE cardinality
-    /// with them.
+    /// These options evaluating `rules`.
     #[cfg(feature = "express")]
     #[must_use]
     pub fn express(mut self, rules: &'a ExpressRules) -> Self {
         self.express = Some(rules);
-        self.inverse_cardinality = true;
         self
     }
 
@@ -96,7 +107,7 @@ impl<'a> ValidateOptions<'a> {
 /// Validate a model with everything `options` supplies.
 ///
 /// Runs what [`validate_with`](crate::validate_with) runs, then what the
-/// options ask for: INVERSE cardinality, every EXPRESS rule of the release
+/// options ask for: INVERSE cardinality unless turned off, every EXPRESS rule of the release
 /// (replacing the hand-written rules with the same id), and the reserved
 /// set-name check against a catalog.
 #[must_use]

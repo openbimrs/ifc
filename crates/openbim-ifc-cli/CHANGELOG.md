@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
 ### Added (#754)
 
 - `edit --si` and `import-table --si` read numbers as SI values. The report says so in `input_units` and shows changes in the model's units.

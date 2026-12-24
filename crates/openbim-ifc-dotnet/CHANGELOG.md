@@ -15,6 +15,12 @@ a release here does not imply a release of any other crate in the family.
 
 Semver: minor (additive).
 
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
 ### Added (#457)
 
 - `ProductMeshes(ids, representation, contexts)`: meshes from named representation contexts.

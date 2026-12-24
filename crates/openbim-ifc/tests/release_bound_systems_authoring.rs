@@ -137,6 +137,8 @@ fn author(model: &mut Model, version: SchemaVersion) -> Vec<EntityId> {
         connect_ports_with_owner_history(&mut tx, m, &g(11), p1, p2, Some(bend), OWNER).unwrap(),
         assign_to_group_with_owner_history(&mut tx, m, &g(12), system, &[s1, s2], OWNER).unwrap(),
         assign_to_group_with_owner_history(&mut tx, m, &g(13), zone, &[SPACE], OWNER).unwrap(),
+        // IFC2X3 has no group without members.
+        assign_to_group_with_owner_history(&mut tx, m, &g(20), group, &[bend], OWNER).unwrap(),
         contain_with_owner_history(&mut tx, m, &g(14), STOREY, &[s1, s2, bend], OWNER).unwrap(),
         reference_in_spatial_structure_with_owner_history(&mut tx, m, &g(15), SPACE, &[s1], OWNER)
             .unwrap(),

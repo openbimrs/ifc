@@ -176,7 +176,7 @@ openbim-ifc validate --express IFC2X3_TC1.exp --express IFC4.exp models/*.ifc
 ```
 
 `--express FILE.exp` also evaluates every WHERE rule, type rule and global
-rule of the release, and checks INVERSE cardinality, from the EXPRESS schema
+rule of the release, from the EXPRESS schema
 text you supply: the schemas are CC BY-ND, so none is bundled (the
 [schema fetch script](https://github.com/openbimrs/ifc/blob/main/scripts/fetch-ifc-schemas.sh)
 downloads all five). Repeat the option to cover several releases, one file

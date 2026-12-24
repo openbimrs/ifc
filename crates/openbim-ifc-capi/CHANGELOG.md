@@ -14,6 +14,12 @@ a release here does not imply a release of any other crate in the family.
 
 Semver: minor (additive; no `v0_1` symbol changed).
 
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
 ### Added (#457)
 
 - `openbim_ifc_v0_1_model_product_meshes_in`: meshes from named representation contexts. No `v0_1` symbol changed.

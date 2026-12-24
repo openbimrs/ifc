@@ -289,6 +289,25 @@ fn authored_root_records_validate_in_their_release() {
     for (schema, version) in RELEASES {
         let mut model = base(schema, version);
         let written = author(&mut model, version);
+        // Each of these features is of exactly one element.
+        for id in &written {
+            let type_name = model.get(*id).expect("written").type_name.clone();
+            let is_a = |ancestor| for_version(version).unwrap().is_a(&type_name, ancestor);
+            let (relationship, feature) = if is_a("IfcFeatureElementSubtraction") {
+                ("IFCRELVOIDSELEMENT", Value::Ref(*id))
+            } else if is_a("IfcProjectionElement") {
+                ("IFCRELPROJECTSELEMENT", Value::Ref(*id))
+            } else if version == SchemaVersion::Ifc4x3 && is_a("IfcSurfaceFeature") {
+                ("IFCRELADHERESTOELEMENT", Value::List(vec![Value::Ref(*id)]))
+            } else {
+                continue;
+            };
+            let ends = [Value::Ref(WALL), feature];
+            let gid = Value::Text(guid(10_000 + id.0 as usize).into());
+            let mut values = vec![gid, Value::Ref(OWNER), Value::Null, Value::Null];
+            values.extend(ends);
+            model.push(Entity::new(relationship, values));
+        }
         // Minimum counts: a sweep that silently wrote nothing would pass.
         let floor = if version == SchemaVersion::Ifc2x3 {
             100

@@ -65,8 +65,9 @@ pub enum AuthorOp {
     /// Removed with it: its `ObjectPlacement`, its representation down to
     /// the items no one else uses, the property and quantity sets only it
     /// is defined by with their properties, its material usage (not the
-    /// material definitions), its openings (each with the same cascade)
-    /// and its ports, and every relationship left without an end. Kept,
+    /// material definitions), its openings, projections and surface features
+    /// (each with the same cascade) and its ports, every relationship left without an end, and in IFC2X3,
+    /// which has no group without members, a group it was the last of. Kept,
     /// and reported with the reason: anything another entity that stays
     /// still uses (a shared property set, a type's representation maps,
     /// a style used elsewhere), related objects (its type, its container,
