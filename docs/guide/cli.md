@@ -368,6 +368,17 @@ one of them, and the run writes nothing and exits 3. A selector or path
 that does not parse is refused as `invalid-selector` with its span (exit
 2).
 
+Numbers are in the model's units. With `--si` they are SI values (metres, square
+metres, radians, kilograms) converted into the unit that applies: a property's
+own `Unit`, else the project's unit of the measure. Texts and plain ratios are
+written as given. A number whose unit the model does not declare is refused as
+`unit-conversion`. The report shows values in the model's units either way, and
+`input_units` says how yours were read.
+
+```bash
+openbim-ifc edit model.ifc IfcDoor --set OverallHeight 2.5 --si --output out.ifc
+```
+
 ### export-table, import-table
 
 ```bash

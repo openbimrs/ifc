@@ -135,6 +135,42 @@ impl<'m> SiInput<'m> {
     }
 }
 
+/// The numbers of single `Set` edits, read in SI against one model: the value
+/// each would write, in the unit that applies to its member (#754).
+#[cfg(all(feature = "selector", feature = "authoring"))]
+pub(crate) struct SiProperties<'m> {
+    planner: super::plan::Planner<'m>,
+    edits: usize,
+}
+
+#[cfg(all(feature = "selector", feature = "authoring"))]
+impl<'m> SiProperties<'m> {
+    pub(crate) fn new(model: &'m Model) -> Result<Self, super::PropertyEditError> {
+        let planner = super::plan::Planner::new(model, crate::InputUnits::Si)?;
+        Ok(Self { planner, edits: 0 })
+    }
+
+    /// `value` as writing it to `set.property` of `object` would store it.
+    pub(crate) fn convert(
+        &mut self,
+        object: EntityId,
+        set: &str,
+        property: &str,
+        value: &Value,
+    ) -> Result<Value, super::PropertyEditError> {
+        let edit = super::PropertyEdit::set(object, set, property, value.clone());
+        self.planner.read = None;
+        self.edits += 1;
+        self.planner
+            .apply(self.edits - 1, &edit)
+            .map_err(|failure| super::PropertyEditError {
+                edit: None,
+                failure,
+            })?;
+        Ok(self.planner.read.take().unwrap_or_else(|| value.clone()))
+    }
+}
+
 fn refused(measure: &str, error: UnitConversionError) -> PropertyEditFailure {
     PropertyEditFailure::UnitConversion {
         measure: measure.to_owned(),

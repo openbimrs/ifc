@@ -175,6 +175,9 @@ pub use report::{
     RemovalReport, RemovedEntity, RemovedRelationship,
 };
 
+#[cfg(all(feature = "properties", feature = "selector"))]
+pub(crate) use si::SiAttributes;
+
 #[cfg(feature = "properties")]
 use crate::input_units::{AuthoringOptions, InputUnits};
 use overlay::Overlay;

@@ -208,6 +208,16 @@ pub enum SelectorError {
     PropertyEdit(crate::PropertyEditError),
     /// The planned transaction failed its preflight.
     Conflict(Vec<Conflict>),
+    /// A number read in SI cannot be converted into the unit that applies to
+    /// its target, such as an area in a model that declares no area unit.
+    UnitConversion {
+        /// The entity written.
+        entity: EntityId,
+        /// The attribute.
+        target: String,
+        /// Why.
+        detail: String,
+    },
     /// A write from text: the text does not read as a value of the
     /// target's type (#472, #474).
     InvalidText {
@@ -247,6 +257,11 @@ impl fmt::Display for SelectorError {
                 span.start, span.end
             ),
             Self::MissingEntity(EntityId(id)) => write!(f, "no entity #{id}"),
+            Self::UnitConversion {
+                entity,
+                target,
+                detail,
+            } => write!(f, "#{}'s {target} from SI: {detail}", entity.0),
             Self::DuplicateGlobalId(duplicate) => write!(f, "{duplicate}"),
             Self::Malformed { entity, attribute } => write!(
                 f,

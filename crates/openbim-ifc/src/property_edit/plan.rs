@@ -115,6 +115,8 @@ pub(super) struct Planner<'m> {
     pub(super) results: Vec<Option<(usize, String)>>,
     /// The SI converter; `None` when numbers are read as given.
     si: Option<SiInput<'m>>,
+    /// The last edit's value as the batch reads it, after conversion.
+    pub(super) read: Option<Value>,
 }
 
 impl<'m> Planner<'m> {
@@ -145,6 +147,7 @@ impl<'m> Planner<'m> {
             templates: BTreeMap::new(),
             results: Vec::new(),
             si: (input_units == InputUnits::Si).then(|| SiInput::new(model, version)),
+            read: None,
         })
     }
 
@@ -567,7 +570,9 @@ impl<'m> Planner<'m> {
         match &mut self.si {
             Some(si) => {
                 let difference = is_temperature_difference_property(set, name);
-                si.convert(form, value, unit, difference)
+                let read = si.convert(form, value, unit, difference)?;
+                self.read = Some(read.clone());
+                Ok(read)
             }
             None => Ok(value.clone()),
         }

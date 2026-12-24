@@ -136,9 +136,21 @@ pub struct SheetOptions {
     pub key: Option<KeyColumn>,
     /// The text of `NULL` (`$`), empty by default.
     pub null: String,
+    /// Import reads every number as an SI value (#754), as
+    /// [`TextEditOptions::si`](crate::selector::TextEditOptions::si) does. An
+    /// exported sheet holds the model's units, so do not import one unchanged
+    /// with it.
+    pub si: bool,
 }
 
 impl SheetOptions {
+    /// These options with `si` set.
+    #[must_use]
+    pub const fn with_si(mut self, si: bool) -> Self {
+        self.si = si;
+        self
+    }
+
     /// These options keyed by `key`.
     #[must_use]
     pub fn with_key(mut self, key: KeyColumn) -> Self {

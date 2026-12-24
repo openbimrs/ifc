@@ -141,6 +141,11 @@ pub(crate) fn selector_kind(error: &SelectorError) -> &'static str {
         SelectorError::UntypedValue { .. } => "untyped-value",
         SelectorError::InvalidText { .. } => "invalid-text",
         SelectorError::ConflictingWrite { .. } => "conflicting-write",
+        SelectorError::PropertyEdit(ifc::PropertyEditError {
+            failure: ifc::PropertyEditFailure::UnitConversion { .. },
+            ..
+        })
+        | SelectorError::UnitConversion { .. } => "unit-conversion",
         SelectorError::PropertyEdit(_) => "property-edit",
         SelectorError::Property { error, .. } => crate::psets::property_error(error.clone()).kind(),
         SelectorError::Conflict(_) => "conflict",
@@ -156,6 +161,8 @@ pub(crate) struct Report {
     pub(crate) selected: Option<usize>,
     pub(crate) dry_run: bool,
     pub(crate) written: Option<String>,
+    /// Whether the numbers given were read in SI.
+    pub(crate) si: bool,
     pub(crate) changes: Vec<Change>,
     pub(crate) refusals: Vec<Refusal>,
 }
@@ -200,6 +207,9 @@ impl Report {
                 change.before,
                 change.after
             ));
+        }
+        if self.si && !self.changes.is_empty() {
+            text.push_str("(values read in SI, shown in the model's units)\n");
         }
         let count = |n: usize, what: &str| {
             if n == 1 {
@@ -282,6 +292,10 @@ impl Report {
             ("selected", Json::opt_uint(self.selected.map(|n| n as u64))),
             ("dry_run", Json::Bool(self.dry_run)),
             ("written", Json::opt_str(self.written.clone())),
+            (
+                "input_units",
+                Json::str(if self.si { "si" } else { "model" }),
+            ),
             ("changes", Json::Array(changes)),
             ("refusals", Json::Array(refusals)),
         ])

@@ -9,7 +9,8 @@ use ifc_schema::Schema;
 use super::grid::column_name;
 use super::{KeyColumn, Sheet, SheetOptions};
 use crate::selector::{
-    EditRefusal, ParseError, PlannedChange, SelectorError, SelectorIndex, TextEdit, ValuePath,
+    EditRefusal, ParseError, PlannedChange, SelectorError, SelectorIndex, TextEdit,
+    TextEditOptions, ValuePath,
 };
 use crate::DuplicateGlobalId;
 
@@ -310,7 +311,10 @@ pub fn plan_import(
         }
     }
 
-    let planned = index.plan_text_edits(&edits, &options.null, seed);
+    let reading = TextEditOptions::default()
+        .with_null(options.null.as_str())
+        .with_si(options.si);
+    let planned = index.plan_text_edits_with(&edits, &reading, seed);
     if let Err(refused) = &planned {
         refusals.extend(refused.iter().map(|EditRefusal { edit, error }| {
             let origin = edit.and_then(|edit| origins.get(edit));

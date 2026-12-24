@@ -11,6 +11,10 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#754)
+
+- `edit --si` and `import-table --si` read numbers as SI values. The report says so in `input_units` and shows changes in the model's units.
+
 ### Added (#473)
 
 - `convert` and `export` take `--include` and `--exclude` selectors, repeatable, and `--log-format json`. `convert` removes the other elements with what only they use.
