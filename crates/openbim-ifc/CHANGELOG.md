@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (breaking) (#567)
+
+- Property edits create a `Pset_` or `Qto_` set only when the release's catalog holds one of that name (exactly spelled) and it applies to the object: its entity or a supertype, a type object standing for its occurrences, narrowed to the `PredefinedType` the object or its type states. Otherwise the edit is `PropertyEditFailure::Template`, naming what the set applies to. Sets the object or its type already states stay editable, and a set the catalog lists without any entity is not checked. A set of your own needs a name without the reserved prefix.
+
+Semver: minor (0.x breaking).
+
 ### Added (#452)
 
 - Bodies whose profile is bounded by a circle, an ellipse, a B-spline or a trimmed curve, or by a composite with ellipse or B-spline pieces, mesh instead of being refused.

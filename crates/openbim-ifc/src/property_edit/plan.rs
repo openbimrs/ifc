@@ -14,6 +14,7 @@ use ifc_properties::{
     UnitConversionError,
 };
 
+use super::applicable::check_applicable;
 use super::checks::{
     agree, check_set_template, check_template, default_form, describe_payload, same_value,
     template_form,
@@ -21,7 +22,7 @@ use super::checks::{
 use super::edit::{PropertyEdit, PropertyEditError, PropertyEditFailure, SetType};
 use super::holder::{holding, sole_member, Holder, Link, Release};
 use super::si::SiInput;
-use super::template::{template, SetTemplate};
+use super::template::{reserved, template, SetTemplate};
 use super::value::{check_ifc_value, describe, quantity_number, wrapper};
 use crate::input_units::InputUnits;
 use crate::unit_rules::governing::is_temperature_difference_property;
@@ -217,6 +218,23 @@ impl<'m> Planner<'m> {
         // where the set's template could not be read.
         let is_type = self.holder(object)?.is_type;
         let template = self.template(set)?;
+        // What the object or its type already states is the file's.
+        let holder = &self.holders[&object];
+        let stated = holder.own.contains_key(set)
+            || holder.inherited_sets.contains_key(set)
+            || self.index.contains_key(&(object, set.to_owned()));
+        if !stated && reserved(set) {
+            match &template {
+                Some(template) => check_applicable(self.model, self.release, object, template)?,
+                None => {
+                    return Err(PropertyEditFailure::Template(format!(
+                        "{set} has the prefix of a buildingSMART set, and the {:?} catalog holds \
+                         none of that name",
+                        self.release.version
+                    )))
+                }
+            }
+        }
         let draft = self
             .draft(index, object, set, hint, template.as_ref(), true)?
             .expect("a draft is created when asked to");
