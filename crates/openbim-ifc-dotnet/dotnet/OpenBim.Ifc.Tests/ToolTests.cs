@@ -67,7 +67,7 @@ public class ToolTests
 
         Assert.Equal((byte)'P', workbook[0]);
         Assert.True(migrated.Report.Applied);
-        Assert.Equal("IFC4X3", model.Schema);
+        Assert.Equal("IFC4X3_ADD2", model.Schema);
     }
 
     [Theory]

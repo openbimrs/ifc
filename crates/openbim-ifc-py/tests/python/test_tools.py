@@ -67,7 +67,7 @@ class Tools(unittest.TestCase):
         # docs:end
         self.assertEqual(workbook[:2], b"PK")
         self.assertTrue(report.applied)
-        self.assertEqual(model.schema, "IFC4X3")
+        self.assertEqual(model.schema, "IFC4X3_ADD2")
 
     def test_refusals_have_their_code(self) -> None:
         model = house()

@@ -87,7 +87,7 @@ test("the documented calls", { skip: !enabled }, () => {
   // docs:end
   assert.equal(new TextDecoder().decode(workbook.slice(0, 2)), "PK");
   assert.equal(report.applied, true);
-  assert.equal(model.schema, "IFC4X3");
+  assert.equal(model.schema, "IFC4X3_ADD2");
 });
 
 test("refusals have their code", { skip: !enabled }, () => {
