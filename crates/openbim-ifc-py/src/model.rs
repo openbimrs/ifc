@@ -257,10 +257,23 @@ impl NativeModel {
         net: bool,
     ) -> PyResult<Bound<'py, PyList>> {
         let inner = &self.inner;
-        let measures = py
-            .detach(|| inner.product_measures(ids.as_deref(), net))
-            .map_err(py_err)?;
-        records::records_to_py(py, &to_records(&measures))
+        let measures = py.detach(|| inner.product_measures(ids.as_deref(), net));
+        records::records_to_py(py, &to_records(&measures.map_err(py_err)?))
+    }
+
+    /// Meshes per material layer (#700), one position and one index array per
+    /// product, releasing the GIL while they compile.
+    #[pyo3(signature = (ids = None, net = false, reference_only_applied = false))]
+    fn product_layer_meshes<'py>(
+        &self,
+        py: Python<'py>,
+        ids: Option<Vec<u64>>,
+        net: bool,
+        reference_only_applied: bool,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let (inner, ids) = (&self.inner, ids.as_deref());
+        let found = py.detach(|| inner.product_layer_meshes(ids, net, reference_only_applied));
+        geometry::layers_to_py(py, &found.map_err(py_err)?)
     }
 
     /// Polylines per product (#458) of the curve `representation` (`Plan`

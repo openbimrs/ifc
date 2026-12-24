@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
+
+Semver: minor (additive).
+
 ### Added (#457)
 
 - `product_meshes` takes `contexts`, the representation contexts to mesh from.

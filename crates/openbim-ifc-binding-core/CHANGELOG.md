@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `IfcModel::product_layer_meshes`: the Body of each layered wall, slab or plate as one mesh per material layer, gross or net, one position and one index array per product and a range per layer (`ProductLayers`, `LayerMesh`). Feature `mesh` with `material`.
+
+Semver: minor (additive).
+
 ### Added (#457)
 
 - `IfcModel::product_meshes_in`: meshes from named representation contexts.

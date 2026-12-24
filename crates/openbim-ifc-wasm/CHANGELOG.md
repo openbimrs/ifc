@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
+
+Semver: minor (additive).
+
 ### Added (#457)
 
 - `productMeshes` takes `contexts`, the representation contexts to mesh from.

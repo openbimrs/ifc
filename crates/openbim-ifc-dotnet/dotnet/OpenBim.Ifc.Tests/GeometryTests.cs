@@ -213,6 +213,61 @@ public class GeometryTests
         }
     }
 
+    /// <summary>The wall as a slab of 1 m of #18 below 2 m of air, voided by a
+    /// 1 m x 0.1 m shaft (#700).</summary>
+    private static readonly string LayeredSlab = Wall.Replace("IFCWALL(", "IFCSLAB(").Replace(".STANDARD.", ".FLOOR.").Replace(
+        "ENDSEC;\nEND-ISO-10303-21;\n",
+        "#18=IFCMATERIAL('Concrete',$,$);\n"
+        + "#19=IFCMATERIALLAYER(#18,1000.,$,$,$,$,$);\n"
+        + "#20=IFCMATERIALLAYER($,2000.,.T.,$,$,$,$);\n"
+        + "#21=IFCMATERIALLAYERSET((#19,#20),'S',$);\n"
+        + "#22=IFCMATERIALLAYERSETUSAGE(#21,.AXIS3.,.POSITIVE.,0.,$);\n"
+        + "#23=IFCRELASSOCIATESMATERIAL('2YvctVUKr0kugbFTf53O9L',$,$,$,(#17),#22);\n"
+        + "#24=IFCOPENINGELEMENT('3YvctVUKr0kugbFTf53O9L',$,$,$,$,#25,#26,$,.OPENING.);\n"
+        + "#25=IFCLOCALPLACEMENT(#9,#4);\n"
+        + "#26=IFCPRODUCTDEFINITIONSHAPE($,$,(#27));\n"
+        + "#27=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#28));\n"
+        + "#28=IFCEXTRUDEDAREASOLID(#29,#4,#13,3000.);\n"
+        + "#29=IFCRECTANGLEPROFILEDEF(.AREA.,$,#10,1000.,100.);\n"
+        + "#30=IFCRELVOIDSELEMENT('1YvctVUKr0kugbFTf53O9L',$,$,$,#17,#24);\n"
+        + "ENDSEC;\nEND-ISO-10303-21;\n");
+
+    [Fact]
+    public void LayersAreRangesOfOneMeshPerProduct()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(LayeredSlab));
+        try
+        {
+            foreach (var (net, area) in new[] { (false, 0.8), (true, 0.7) })
+            {
+                var slab = Assert.Single(model.ProductLayerMeshes(null, net));
+                Assert.Null(slab.Product.Refusal);
+                Assert.Null(slab.Product.RefusedLayer);
+                Assert.Equal(net ? new ulong[] { 24 } : new ulong[0], slab.Product.Openings);
+                Assert.Equal(new ulong?[] { 18, null }, slab.Product.Layers.Select(layer => layer.Material));
+                foreach (var layer in slab.Product.Layers)
+                {
+                    var volume = 0.0;
+                    for (var k = layer.FirstIndex; k < layer.FirstIndex + layer.IndexCount; k += 3)
+                    {
+                        double At(long corner, int axis) => slab.Positions[(3 * slab.Indices[k + corner]) + axis];
+                        volume += At(0, 0) * ((At(1, 1) * At(2, 2)) - (At(1, 2) * At(2, 1)));
+                        volume -= At(0, 1) * ((At(1, 0) * At(2, 2)) - (At(1, 2) * At(2, 0)));
+                        volume += At(0, 2) * ((At(1, 0) * At(2, 1)) - (At(1, 1) * At(2, 0)));
+                    }
+                    Assert.Equal(area * layer.Thickness, volume / 6.0, 4);
+                }
+            }
+        }
+        catch (IfcException error) when (error.Code == "feature-disabled")
+        {
+            // The packaged library leaves meshes out.
+            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+        }
+        var alone = Assert.Throws<IfcException>(() => model.ProductLayerMeshes(null, false, true));
+        Assert.Equal("invalid-value", alone.Code);
+    }
+
     [Fact]
     public void GraphsAreOptInAndOtherwiseAxiolidsWireFormat()
     {

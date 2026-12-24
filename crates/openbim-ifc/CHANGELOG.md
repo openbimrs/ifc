@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `product_layer_meshes`: `material_layer_meshes` for many products, each refusal its own.
+
+Semver: minor (additive).
+
 ### Added (#486)
 
 - `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.

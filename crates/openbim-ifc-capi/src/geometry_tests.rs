@@ -204,6 +204,90 @@ fn measures_are_the_core_records() {
     assert_eq!(read(2), Err(OpenbimIfcStatus::InvalidValue));
 }
 
+/// An unknown flag, and the applied one alone, are refused in every build; with
+/// the feature the set hands out the core's records and arrays (#700).
+#[test]
+fn a_layer_set_hands_out_the_core_layers() {
+    let bytes = std::fs::read(format!(
+        "{}/../../test/fixtures/synthetic-layers/material_layers.ifc",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("fixture");
+    let model = parse(&bytes);
+    let mut layers = 0;
+    // SAFETY: null ids select every product; the out-pointer is valid.
+    let mut compile = |flags| unsafe {
+        openbim_ifc_v0_1_model_product_layer_meshes(model, null(), 0, flags, &mut layers)
+    };
+    assert_eq!(compile(4), OpenbimIfcStatus::InvalidValue);
+    assert_eq!(
+        compile(OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED),
+        OpenbimIfcStatus::InvalidValue
+    );
+    let status = compile(OPENBIM_IFC_LAYERS_NET);
+    let core = IfcModel::parse(&bytes).unwrap();
+    let Ok(core) = core.product_layer_meshes(None, true, false) else {
+        assert_eq!(status, OpenbimIfcStatus::FeatureDisabled);
+        assert_eq!(layers, 0);
+        return;
+    };
+    assert_eq!(status, OpenbimIfcStatus::Ok);
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    // SAFETY (closure): the helper's buffers; `count` outlives every call.
+    let records = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_layers_records(layers, count_out, n, nc, nr, s, sc, sr)
+    });
+    assert_eq!(count, core.len());
+    assert_eq!(records.unwrap(), list(to_records(&core)));
+    let wall = core.iter().position(|product| product.id == 36).unwrap();
+    assert_eq!(core[wall].layers.len(), 4);
+    let mut positions = vec![0f32; core[wall].positions.len()];
+    let mut indices = vec![0u32; core[wall].indices.len()];
+    let mut need = 0;
+    // SAFETY: the buffers have the capacities passed.
+    unsafe {
+        assert_eq!(
+            openbim_ifc_v0_1_layers_positions(
+                layers,
+                wall,
+                positions.as_mut_ptr(),
+                positions.len(),
+                &mut need
+            ),
+            OpenbimIfcStatus::Ok
+        );
+        assert_eq!(need, positions.len());
+        assert_eq!(
+            openbim_ifc_v0_1_layers_indices(
+                layers,
+                wall,
+                indices.as_mut_ptr(),
+                indices.len(),
+                &mut need
+            ),
+            OpenbimIfcStatus::Ok
+        );
+        assert_eq!(need, indices.len());
+        assert_eq!(
+            openbim_ifc_v0_1_layers_indices(layers, count, std::ptr::null_mut(), 0, &mut need),
+            OpenbimIfcStatus::OutOfRange
+        );
+    }
+    assert_eq!(
+        (&positions, &indices),
+        (&core[wall].positions, &core[wall].indices)
+    );
+    assert_eq!(
+        openbim_ifc_v0_1_layers_destroy(layers),
+        OpenbimIfcStatus::Ok
+    );
+    assert_eq!(
+        openbim_ifc_v0_1_layers_destroy(layers),
+        OpenbimIfcStatus::InvalidHandle
+    );
+}
+
 #[cfg(feature = "mesh")]
 #[test]
 fn a_curve_set_hands_out_the_core_polylines() {
