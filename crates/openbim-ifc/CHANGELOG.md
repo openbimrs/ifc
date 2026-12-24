@@ -12,6 +12,16 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshes where the file puts it, no longer half its base away.
+
+### Added (#641)
+
+- `CsgOperand` and `CsgPrimitive`, the CSG tree of `BodyItem::csg` in `body_description`.
+
+Semver: minor (additive).
+
 ### Added (#569)
 
 - `RemoveProductOptions::material_definitions`: a removed product takes the material definitions only it uses with it, down to the materials, with their profiles, representations and properties. One that anything else names, a library reference included, is kept as `KeepReason::Shared`. Off by default.

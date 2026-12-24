@@ -23,7 +23,9 @@
 //! own frame; without it every compiled block sits half its size away from
 //! where the file put it. The other primitives already agree: sphere
 //! centred, cylinder, cone and rectangular pyramid with the base centred on
-//! the origin and height along +z, in both definitions.
+//! the origin and height along +z, in both definitions. An IFC2X3 pyramid is
+//! the exception: that release puts a corner of its base at the origin
+//! ([`pyramid_base_centre`]).
 //!
 //! # Swept disks sweep a DISK, not a profile
 //!
@@ -33,7 +35,7 @@
 
 use axiolid_model::{GeometryNode, Instance, NodeId, SolidOperation};
 use axiolid_primitive::Primitive;
-use ifc_model::EntityId;
+use ifc_model::{EntityId, Model};
 
 use crate::error::GeometryResult;
 use crate::lower::curve::lower_sweep_directrix;
@@ -43,7 +45,7 @@ use crate::lower::surface::lower_surface_node;
 use crate::lower::swept::directrix_parameter_trims;
 use crate::resource::placement::axis_placement_transform;
 use crate::slots::Slots;
-use crate::solid::csg::{CsgPrimitive3D, CsgSolid};
+use crate::solid::csg::{pyramid_base_centre, CsgPrimitive3D, CsgSolid};
 use crate::solid::swept::directrix::{
     SurfaceCurveSweptAreaSolid, SweptDiskSolid, SweptDiskSolidPolygonal,
 };
@@ -140,7 +142,9 @@ fn build_primitive(
     // The primitive is local; the placement rides on an Instance so a
     // non-identity rotation is preserved rather than folded into extents.
     let source = session.node(GeometryNode::Primitive(primitive))?;
-    let placed = frame.compose(&local).compose(&anchor(&primitive));
+    let placed = frame
+        .compose(&local)
+        .compose(&anchor(session.model(), &primitive));
     session.node_for(
         id,
         GeometryNode::Instance(Instance {
@@ -152,12 +156,13 @@ fn build_primitive(
 
 /// Where the IFC primitive's origin lies in the neutral primitive's frame.
 ///
-/// Only the block differs: `IfcBlock` has a corner at its origin, the
-/// neutral block is centred, so the block is shifted by half its extents
-/// along its own axes. See the module docs.
-fn anchor(primitive: &Primitive) -> Transform {
+/// `IfcBlock` has a corner at its origin, the neutral block is centred, so the
+/// block is shifted by half its extents along its own axes, and an IFC2X3
+/// pyramid by half its base. See the module docs.
+fn anchor(model: &Model, primitive: &Primitive) -> Transform {
     match *primitive {
         Primitive::Block { x, y, z } => Transform::translation([x / 2.0, y / 2.0, z / 2.0]),
+        Primitive::Pyramid { x, y, .. } => Transform::translation(pyramid_base_centre(model, x, y)),
         _ => Transform::identity(),
     }
 }

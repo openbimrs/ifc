@@ -15,14 +15,19 @@
 //!
 //! # Origin conventions differ per primitive
 //!
-//! This is the trap. The placement origin is the **corner** of a block and of a
-//! pyramid's base, but the **centre** of the base circle for a cylinder and a
-//! cone, and the **centre** of a sphere. Applying one convention uniformly
-//! offsets half the primitives by half their size.
+//! This is the trap. The placement origin is the **corner** of a block, but the
+//! **centre** of the base for a cylinder and a cone, and the **centre** of a
+//! sphere. Applying one convention uniformly offsets half the primitives by
+//! half their size.
+//!
+//! A rectangular pyramid changed between releases ([`pyramid_base_centre`]):
+//! IFC2X3 puts one corner of its base at the origin, IFC4 and IFC4X3 the
+//! centre of its base.
 
 use crate::error::GeometryResult;
 use crate::slots::Slots;
-use ifc_model::{Entity, EntityId};
+use ifc_model::{Entity, EntityId, Model};
+use ifc_schema::SchemaVersion;
 
 /// `IfcCsgSolid` slots.
 ///
@@ -175,8 +180,10 @@ csg_primitive! {
 csg_primitive! {
     /// `IfcRectangularPyramid`: a pyramid on a rectangular base.
     ///
-    /// The base rectangle's **corner** is at the placement origin, extending
-    /// along +X and +Y; the apex sits above the base centre at `Height`.
+    /// The base rectangle is centred on the placement origin in IFC4 and
+    /// IFC4X3; in IFC2X3 one **corner** of it is there, extending along +X and
+    /// +Y ([`pyramid_base_centre`]). The apex sits above the base centre at
+    /// `Height`.
     RectangularPyramid {
         /// `XLength`, base extent along the placement's X axis.
         x_length => primitive_slot::DIM_0, "XLength";
@@ -224,6 +231,25 @@ csg_primitive! {
     Sphere {
         /// `Radius`.
         radius => primitive_slot::DIM_0, "Radius";
+    }
+}
+
+/// Where the centre of an `IfcRectangularPyramid`'s base lies in its
+/// `Position`, for base lengths `x` and `y`.
+///
+/// IFC2X3 TC1: "The pyramid has one corner of its base at the location and the
+/// edges of the base are aligned with the first two placement axes in the
+/// positive sense". IFC4 ADD2 TC1 and IFC4X3: "The origin is the center of the
+/// bottom rectangle". A model that declares no release is read as IFC4.
+pub(crate) fn pyramid_base_centre(model: &Model, x: f64, y: f64) -> [f64; 3] {
+    let release = model
+        .header()
+        .schema_token()
+        .and_then(SchemaVersion::from_header_token);
+    if release == Some(SchemaVersion::Ifc2x3) {
+        [x / 2.0, y / 2.0, 0.0]
+    } else {
+        [0.0; 3]
     }
 }
 

@@ -12,6 +12,20 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshed half its base away from where the file puts it: IFC2X3 TC1 has one corner of the base at `Position`, IFC4 and IFC4X3 the centre of the base, and every release was read as the latter.
+
+### Added (#641)
+
+- `BodyItem::csg`: the tree of an `IfcCsgSolid` or boolean result, or one CSG primitive, as `CsgOperand` (operator, operands, `CsgPrimitive` dimensions in metres, `Position`, swept solids, half spaces), in the item's own frame. Kernel-free and as authored; nothing is evaluated.
+
+### Changed
+
+- `body_description` now reads the operands of a boolean, so a body whose tree is cyclic, dangling, deeper than 64 booleans or has a primitive without a positive dimension is refused, as lowering refuses it.
+
+Semver: minor.
+
 ### Added (#456)
 
 - `NetOptions::parent_openings` (`with_parent_openings`): a net body also loses the openings of the elements it is a part of through `IfcRelAggregates`, at every level, so a wall's window is cut from its `IfcBuildingElementPart`s. A convention of implementers, not a rule of IFC, and off by default.

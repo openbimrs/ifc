@@ -42,6 +42,7 @@
 //! same geometry authored in place.
 
 mod bounds;
+mod csg;
 mod disk;
 mod kind;
 mod local;
@@ -59,6 +60,7 @@ use crate::resource::mapped::MappingWalker;
 use crate::resource::operator::operator_transform;
 use crate::resource::placement::axis_placement_transform;
 use crate::slots::Slots;
+use crate::solid::boolean::IfcBooleanOperator;
 use crate::transform::Transform;
 use crate::units::UnitScale;
 
@@ -125,6 +127,11 @@ pub struct BodyItem {
     /// `None` for every other kind. The authored parameters in the item's own
     /// frame, whatever the mappings do; [`Self::item_world`] places them.
     pub swept_disk: Option<SweptDisk>,
+    /// The tree of booleans and what they combine, for [`BodyKind::Csg`], or
+    /// the one primitive of a [`BodyKind::CsgPrimitive`]; `None` for every
+    /// other kind (#641). In the item's own frame, whatever the mappings do;
+    /// [`Self::item_world`] places it.
+    pub csg: Option<CsgOperand>,
     /// The frame the item's own coordinates are placed in, in metres: the
     /// representation context's `WorldCoordinateSystem` and the product
     /// placement, composed with every `MappingTarget o MappingOrigin` in
@@ -144,6 +151,147 @@ pub struct BodyItem {
     /// `max`. `Some` for
     /// [`BodyKind::Tessellated`], `None` for every other kind.
     pub bounds: Option<BodyItemBounds>,
+}
+
+/// One operand of a CSG tree, with everything below it (#641).
+///
+/// `item` is always the entity that shapes the operand: an `IfcCsgSolid` is
+/// reported as its `TreeRootExpression`. Every placement and parameter is in
+/// the frame [`BodyItem::item_world`] places. The tree is as authored: nothing
+/// is evaluated or simplified, and an operand two booleans share appears in
+/// both.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum CsgOperand {
+    /// `IfcBooleanResult` or `IfcBooleanClippingResult`.
+    #[non_exhaustive]
+    Boolean {
+        /// The boolean.
+        item: EntityId,
+        /// `Operator`; a difference is `first` less `second`.
+        operator: IfcBooleanOperator,
+        /// Whether it is an `IfcBooleanClippingResult`.
+        clipping: bool,
+        /// `FirstOperand`.
+        first: Box<CsgOperand>,
+        /// `SecondOperand`.
+        second: Box<CsgOperand>,
+    },
+    /// An `IfcCsgPrimitive3D`.
+    #[non_exhaustive]
+    Primitive {
+        /// The primitive.
+        item: EntityId,
+        /// Its shape and dimensions.
+        primitive: CsgPrimitive,
+        /// The frame [`CsgPrimitive`] states the shape in: `Position`, moved
+        /// to the centre of the base for an IFC2X3 `IfcRectangularPyramid`.
+        position: Transform,
+    },
+    /// A swept-area solid.
+    #[non_exhaustive]
+    Swept {
+        /// The solid.
+        item: EntityId,
+        /// Its profile, `Position` and path.
+        sweep: Box<LocalSweptSolid>,
+    },
+    /// An `IfcSweptDiskSolid`.
+    #[non_exhaustive]
+    SweptDisk {
+        /// The solid.
+        item: EntityId,
+        /// Its radii and directrix.
+        disk: SweptDisk,
+    },
+    /// An `IfcHalfSpaceSolid`, bounded or not.
+    #[non_exhaustive]
+    HalfSpace {
+        /// The half space.
+        item: EntityId,
+        /// Its concrete IFC type in upper case.
+        type_name: String,
+        /// `BaseSurface`.
+        base_surface: EntityId,
+        /// `AgreementFlag`: the material lies on the side the surface's normal
+        /// points away from when `true`.
+        agreement: bool,
+    },
+    /// An operand with no parameters to report, such as a B-rep or a
+    /// tessellation.
+    #[non_exhaustive]
+    Other {
+        /// The operand.
+        item: EntityId,
+        /// Its concrete IFC type in upper case.
+        type_name: String,
+        /// How it models its shape.
+        kind: BodyKind,
+    },
+}
+
+impl CsgOperand {
+    /// The entity that shapes the operand.
+    pub fn item(&self) -> EntityId {
+        match self {
+            Self::Boolean { item, .. }
+            | Self::Primitive { item, .. }
+            | Self::Swept { item, .. }
+            | Self::SweptDisk { item, .. }
+            | Self::HalfSpace { item, .. }
+            | Self::Other { item, .. } => *item,
+        }
+    }
+}
+
+/// The shape of an `IfcCsgPrimitive3D` in its own frame, in metres (#641).
+/// Every height runs along +Z.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub enum CsgPrimitive {
+    /// `IfcBlock`: a corner at the origin, extending along +X, +Y and +Z.
+    #[non_exhaustive]
+    Block {
+        /// `XLength`.
+        x: f64,
+        /// `YLength`.
+        y: f64,
+        /// `ZLength`.
+        z: f64,
+    },
+    /// `IfcRectangularPyramid`: its base centred on the origin, in every
+    /// release.
+    #[non_exhaustive]
+    RectangularPyramid {
+        /// `XLength` of the base.
+        x: f64,
+        /// `YLength` of the base.
+        y: f64,
+        /// `Height` of the apex.
+        height: f64,
+    },
+    /// `IfcRightCircularCone`: its base centred on the origin.
+    #[non_exhaustive]
+    RightCircularCone {
+        /// `Height` of the apex.
+        height: f64,
+        /// `BottomRadius`.
+        bottom_radius: f64,
+    },
+    /// `IfcRightCircularCylinder`: its base centred on the origin.
+    #[non_exhaustive]
+    RightCircularCylinder {
+        /// `Height`.
+        height: f64,
+        /// `Radius`.
+        radius: f64,
+    },
+    /// `IfcSphere`: centred on the origin.
+    #[non_exhaustive]
+    Sphere {
+        /// `Radius`.
+        radius: f64,
+    },
 }
 
 /// A swept disk (`IfcSweptDiskSolid`, `IfcSweptDiskSolidPolygonal`): a pipe,
@@ -454,6 +602,11 @@ impl Walk<'_> {
         } else {
             None
         };
+        let csg = if matches!(kind, BodyKind::Csg | BodyKind::CsgPrimitive) {
+            Some(csg::describe(self.model, self.units, item)?)
+        } else {
+            None
+        };
         let bounds = if kind == BodyKind::Tessellated {
             Some(bounds::tessellated(
                 self.model, self.units, item, entity, &type_name, local,
@@ -469,6 +622,7 @@ impl Walk<'_> {
             swept,
             local_sweep,
             swept_disk,
+            csg,
             item_world: frame,
             bounds,
         });

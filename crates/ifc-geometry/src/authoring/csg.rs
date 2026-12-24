@@ -120,7 +120,9 @@ pub fn cone(
     )
 }
 
-/// Stage an `IfcRectangularPyramid`.
+/// Stage an `IfcRectangularPyramid`. `position` is at the centre of the base in
+/// IFC4 and IFC4X3 and at a corner of it in IFC2X3, which the caller accounts
+/// for.
 ///
 /// # Errors
 ///
