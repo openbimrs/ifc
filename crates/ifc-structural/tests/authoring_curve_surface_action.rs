@@ -4,6 +4,7 @@
 //! `PredefinedType`. The writer refuses USERDEFINED without an
 //! ObjectType: the token means "look at ObjectType for the real name",
 //! and there is nothing there.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Model, Transaction, Value};
 use ifc_schema::ifc4x3;

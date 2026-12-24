@@ -252,6 +252,19 @@ fn resources_and_inventories_cross_as_the_core_records() {
 }
 
 #[test]
+fn structural_analysis_crosses_as_the_core_record() {
+    let bytes = fixture("synthetic-structural/structural_ifc4.ifc");
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    // SAFETY (closure): the helper's buffers.
+    let found = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_structural_analysis(model, n, nc, nr, s, sc, sr)
+    });
+    let expected = core.structural_analysis().unwrap().to_record().to_tagged();
+    assert_eq!(found.unwrap(), expected);
+}
+
+#[test]
 fn classification_and_material_cross_and_no_material_is_null() {
     let core = IfcModel::parse(CLASSIFIED).unwrap();
     let model = parse(CLASSIFIED);

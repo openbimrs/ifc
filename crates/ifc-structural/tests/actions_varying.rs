@@ -5,6 +5,7 @@
 //! `VaryingAppliedLoadLocation : IfcShapeAspect`. IFC4 and IFC4X3 declare
 //! neither entity, so the accessors return `None` there and the writer
 //! refuses with `EntityNotInSchema`.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

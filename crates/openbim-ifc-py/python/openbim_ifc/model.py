@@ -20,6 +20,7 @@ from .domains import (
     RemovalReport,
     Classification,
     Cost,
+    StructuralAnalysis,
     ConstructionResource,
     Inventory,
     Approval,
@@ -443,6 +444,11 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def structural_analysis(self) -> StructuralAnalysis:
+        """Every structural analysis model with its groups, members, supports,
+        actions, reactions and loads, as the file states them."""
+        return domains._from_wire(_native.structural_analysis(self._native))
 
     def resources(self) -> Tuple[ConstructionResource, ...]:
         """Every construction resource, in file order."""

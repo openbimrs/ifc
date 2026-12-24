@@ -133,6 +133,9 @@ manifest is checked and the prose is not.
   approvals, constraints and controls with what they apply to, for the bindings.
 - `synthetic-resources/` -- 1 file, hand-written (#491): `resources_ifc4.ifc`,
   a crew with its members, usage and task, and an inventory, for the bindings.
+- `synthetic-structural/` -- 1 file, hand-written (#491):
+  `structural_ifc4.ifc`, a beam and a slab with supports, loads, groups and a
+  reaction, for the bindings.
 - `synthetic-schedule/` -- 1 file, hand-written (#491): `schedule_ifc4.ifc`, an
   `IfcWorkSchedule` over nested tasks with sequences, a lag, an event, and an
   `IfcWorkCalendar` of five-day weeks with a day off, for the bindings' schedule

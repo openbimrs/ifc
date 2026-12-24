@@ -11,6 +11,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.StructuralAnalysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.Resources` and `Inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
 
 Semver: minor (additive).

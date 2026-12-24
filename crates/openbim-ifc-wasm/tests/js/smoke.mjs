@@ -529,6 +529,22 @@ test("resources and inventories cross as records (#491)", () => {
   assert.deepEqual(furniture.items, [11n]);
 });
 
+test("structural analysis crosses as one record (#491)", () => {
+  const found = openFixture("synthetic-structural/structural_ifc4.ifc").structuralAnalysis();
+  const [model] = found.models;
+  assert.deepEqual(model.items, [20n, 21n, 22n, 23n]);
+  assert.ok("orientationOf2dPlane" in model, Object.keys(model).join());
+  const [pin, spring] = found.connections.map((c) => c.appliedCondition);
+  assert.deepEqual(pin.translationalZ, { kind: "bool", value: true });
+  assert.equal(pin.rotationalY, undefined);
+  assert.deepEqual(spring.translationalZ, { kind: "real", value: 5000000 });
+  const [snow, crane, reaction] = found.activities;
+  assert.deepEqual([snow.target, reaction.isReaction], [20n, true]);
+  const load = (id) => found.loads.find((l) => l.id === id);
+  assert.deepEqual(load(snow.load).components, [{ name: "LinearForceZ", value: -1500 }]);
+  assert.deepEqual(load(crane.load).locations.map((at) => at.coordinates), [[1], [3.5]]);
+});
+
 test("schedules, working days and the critical path (#491)", () => {
   const file = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

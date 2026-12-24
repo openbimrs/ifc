@@ -7,6 +7,7 @@
 //! passes the suite.
 //!
 //! One test per writer, walking every variant.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Entity, Model, Transaction, Value};
 use ifc_schema::{ifc2x3, ifc4, ifc4x3};

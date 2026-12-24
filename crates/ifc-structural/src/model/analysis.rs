@@ -33,7 +33,9 @@ impl AnalysisModelType {
         }
     }
 
-    pub(crate) fn token(self) -> &'static str {
+    /// The token IFC writes for it.
+    #[must_use]
+    pub fn token(self) -> &'static str {
         match self {
             Self::InPlaneLoading2d => "IN_PLANE_LOADING_2D",
             Self::OutPlaneLoading2d => "OUT_PLANE_LOADING_2D",

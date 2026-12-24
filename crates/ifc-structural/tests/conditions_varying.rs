@@ -1,5 +1,6 @@
 //! Boundary/connection condition and varying-member coverage across
 //! IFC2X3, IFC4 and IFC4X3.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

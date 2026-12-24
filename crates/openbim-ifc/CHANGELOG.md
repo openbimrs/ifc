@@ -14,6 +14,12 @@ everything released before per-crate changelogs began.
 
 ### Changed (#491)
 
+- `structural` links the release tables the build names, as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with it and no release feature).
+
+### Changed (#491)
+
 - `resource` links the release tables the build names, as the other domains do, not always all five.
 
 Semver: minor (breaking for a build with it and no release feature).

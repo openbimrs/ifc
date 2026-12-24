@@ -132,6 +132,21 @@ class Domains(unittest.TestCase):
         self.assertEqual(furniture.last_update_date, Text("2027-02-01"))
         self.assertEqual(furniture.items, (11,))
 
+    def test_structural_analysis(self):
+        found = fixture("synthetic-structural/structural_ifc4.ifc").structural_analysis()
+        self.assertEqual(found.models[0].items, (20, 21, 22, 23))
+        self.assertIsNone(found.models[0].orientation_of_2d_plane)
+        pin, spring = (c.applied_condition for c in found.connections)
+        self.assertEqual((pin.translational_z, pin.rotational_y), (Bool(True), None))
+        self.assertEqual(spring.translational_z, Real(5000000.0))
+        snow, crane, reaction = found.activities
+        self.assertEqual((snow.target, reaction.is_reaction), (20, True))
+        loads = {load.id: load for load in found.loads}
+        self.assertEqual(
+            [(c.name, c.value) for c in loads[snow.load].components], [("LinearForceZ", -1500.0)]
+        )
+        self.assertEqual([at.coordinates for at in loads[crane.load].locations], [(1.0,), (3.5,)])
+
     def test_schedules_working_days_and_the_critical_path(self):
         printed = []
         print = printed.append  # noqa: A001

@@ -113,6 +113,7 @@ pub mod resources;
 pub mod schedule;
 pub mod selector;
 pub mod spatial;
+pub mod structural;
 pub mod systems;
 pub mod table;
 pub mod units;

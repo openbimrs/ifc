@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use ifc_model::{Entity, EntityId, Model, Value};
-use ifc_schema::{ifc2x3, ifc4, ifc4x3, Schema, SchemaVersion, TypeKind};
+use ifc_schema::{for_version, Schema, SchemaVersion, TypeKind};
 
 use crate::error::{StructuralError, StructuralResult};
 use crate::{
@@ -174,18 +174,17 @@ impl<'m> StructuralView<'m, 'static> {
                 token: token.clone(),
             }
         })?;
-        let schema = match version {
-            SchemaVersion::Ifc2x3 => ifc2x3(),
-            SchemaVersion::Ifc4 => ifc4(),
-            SchemaVersion::Ifc4x3 => ifc4x3(),
-            // IFC4X1 and IFC4X2 are bundled by ifc-schema but not verified
-            // here. Refused, never aliased.
-            _ => {
-                return Err(StructuralError::UnsupportedSchema {
-                    token: token.clone(),
-                })
-            }
-        };
+        // IFC4X1 and IFC4X2 are bundled by ifc-schema but not verified here, and
+        // a build may leave a release out: refused, never aliased.
+        let schema = matches!(
+            version,
+            SchemaVersion::Ifc2x3 | SchemaVersion::Ifc4 | SchemaVersion::Ifc4x3
+        )
+        .then(|| for_version(version).ok())
+        .flatten()
+        .ok_or_else(|| StructuralError::UnsupportedSchema {
+            token: token.clone(),
+        })?;
         Ok(Self::new(model, schema))
     }
 }

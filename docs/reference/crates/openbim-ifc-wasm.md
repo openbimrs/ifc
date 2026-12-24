@@ -61,6 +61,7 @@ suites here cover only the JS conversion itself.
 | `schedule` | yes | `openbim-ifc-binding-core/schedule` |
 | `sheet-xlsx` |  | `openbim-ifc-binding-core/sheet-xlsx` |
 | `spatial` | yes | `openbim-ifc-binding-core/spatial` |
+| `structural` | yes | `openbim-ifc-binding-core/structural` |
 | `systems` | yes | `openbim-ifc-binding-core/systems` |
 | `unreachable` | yes | `openbim-ifc-binding-core/unreachable` |
 | `validate` | yes | `openbim-ifc-binding-core/validate` |

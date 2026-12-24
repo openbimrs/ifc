@@ -29,6 +29,7 @@ mod removal;
 mod resources;
 mod schedule;
 mod selector;
+mod structural;
 mod table;
 mod types;
 mod units;

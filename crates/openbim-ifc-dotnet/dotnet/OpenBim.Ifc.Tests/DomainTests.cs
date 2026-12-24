@@ -317,4 +317,80 @@ public class DomainTests
         Assert.Equal(new Value.Text("2027-02-01"), furniture.LastUpdateDate);
         Assert.Equal(new ulong[] { 11 }, furniture.Items);
     }
+
+    /// <summary>test/fixtures/synthetic-structural/structural_ifc4.ifc (#491).</summary>
+    private const string StructuralIfc4 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic structural analysis fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('structural_ifc4.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Struc0000000000000001',$,'Structure',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4,#7));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#7=IFCSIUNIT(*,.FORCEUNIT.,$,.NEWTON.);\n"
+        + "#8=IFCDIRECTION((0.,0.,1.));\n"
+        + "#9=IFCLOCALPLACEMENT($,#5);\n"
+        + "#10=IFCSTRUCTURALANALYSISMODEL('3Struc0000000000000010',$,'Beam',$,$,.LOADING_3D.,$,(#40),(#50),#9);\n"
+        + "#11=IFCRELASSIGNSTOGROUP('3Struc0000000000000011',$,$,$,(#20,#21,#22,#23),$,#10);\n"
+        + "#20=IFCSTRUCTURALCURVEMEMBER('3Struc0000000000000020',$,'B1',$,$,$,#70,.RIGID_JOINED_MEMBER.,#8);\n"
+        + "#21=IFCSTRUCTURALPOINTCONNECTION('3Struc0000000000000021',$,'Pinned',$,$,$,#74,#24,$);\n"
+        + "#22=IFCSTRUCTURALPOINTCONNECTION('3Struc0000000000000022',$,'Spring',$,$,$,#74,#25,$);\n"
+        + "#23=IFCSTRUCTURALSURFACEMEMBER('3Struc0000000000000023',$,'S1',$,$,$,#75,.SHELL.,0.2);\n"
+        + "#24=IFCBOUNDARYNODECONDITION('Pin',IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.T.),IFCBOOLEAN(.F.),$,$);\n"
+        + "#25=IFCBOUNDARYNODECONDITION($,$,$,IFCLINEARSTIFFNESSMEASURE(5000000.),$,$,$);\n"
+        + "#26=IFCRELCONNECTSSTRUCTURALMEMBER('3Struc0000000000000026',$,$,$,#20,#21,$,$,$,$);\n"
+        + "#27=IFCRELCONNECTSSTRUCTURALMEMBER('3Struc0000000000000027',$,$,$,#20,#22,#24,$,0.3,$);\n"
+        + "#30=IFCSTRUCTURALLOADLINEARFORCE('Snow',$,$,-1500.,$,$,$);\n"
+        + "#31=IFCSTRUCTURALLOADSINGLEFORCE('Crane',$,$,-10000.,$,250.,$);\n"
+        + "#32=IFCSTRUCTURALLOADCONFIGURATION('Two wheels',(#31,#31),((1.),(3.5)));\n"
+        + "#33=IFCSTRUCTURALLOADSINGLEFORCE($,$,$,4500.,$,$,$);\n"
+        + "#40=IFCSTRUCTURALLOADCASE('3Struc0000000000000040',$,'Snow',$,$,.LOAD_CASE.,.VARIABLE_Q.,.SNOW_S.,1.5,'Design',$);\n"
+        + "#41=IFCRELASSIGNSTOGROUP('3Struc0000000000000041',$,$,$,(#43,#44),$,#40);\n"
+        + "#43=IFCSTRUCTURALLINEARACTION('3Struc0000000000000043',$,'Snow on B1',$,$,#9,$,#30,.GLOBAL_COORDS.,.F.,.TRUE_LENGTH.,.CONST.);\n"
+        + "#44=IFCSTRUCTURALCURVEACTION('3Struc0000000000000044',$,'Crane on B1',$,$,#9,$,#32,.LOCAL_COORDS.,$,$,.DISCRETE.);\n"
+        + "#45=IFCRELCONNECTSSTRUCTURALACTIVITY('3Struc0000000000000045',$,$,$,#20,#43);\n"
+        + "#46=IFCRELCONNECTSSTRUCTURALACTIVITY('3Struc0000000000000046',$,$,$,#20,#44);\n"
+        + "#50=IFCSTRUCTURALRESULTGROUP('3Struc0000000000000050',$,'Results',$,$,.FIRST_ORDER_THEORY.,#40,.T.);\n"
+        + "#51=IFCSTRUCTURALPOINTREACTION('3Struc0000000000000051',$,'A',$,$,#9,$,#33,.GLOBAL_COORDS.);\n"
+        + "#52=IFCRELASSIGNSTOGROUP('3Struc0000000000000052',$,$,$,(#51),$,#50);\n"
+        + "#53=IFCRELCONNECTSSTRUCTURALACTIVITY('3Struc0000000000000053',$,$,$,#21,#51);\n"
+        + "#70=IFCPRODUCTDEFINITIONSHAPE($,$,(#71));\n"
+        + "#71=IFCTOPOLOGYREPRESENTATION(#3,'Reference','Edge',(#72));\n"
+        + "#72=IFCEDGE(#73,#76);\n"
+        + "#73=IFCVERTEXPOINT(#6);\n"
+        + "#74=IFCPRODUCTDEFINITIONSHAPE($,$,(#77));\n"
+        + "#75=IFCPRODUCTDEFINITIONSHAPE($,$,(#78));\n"
+        + "#76=IFCVERTEXPOINT(#79);\n"
+        + "#77=IFCTOPOLOGYREPRESENTATION(#3,'Reference','Vertex',(#73));\n"
+        + "#78=IFCTOPOLOGYREPRESENTATION(#3,'Reference','Face',(#80));\n"
+        + "#79=IFCCARTESIANPOINT((5.,0.,0.));\n"
+        + "#80=IFCFACE((#81));\n"
+        + "#81=IFCFACEOUTERBOUND(#82,.T.);\n"
+        + "#82=IFCPOLYLOOP((#6,#79,#83));\n"
+        + "#83=IFCCARTESIANPOINT((5.,3.,0.));\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void StructuralAnalysisIsOneRecord()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(StructuralIfc4));
+        var found = model.StructuralAnalysis();
+        Assert.Equal(new ulong[] { 20, 21, 22, 23 }, Assert.Single(found.Models).Items);
+        var pin = found.Connections[0].AppliedCondition!;
+        Assert.Equal(new Value.Bool(true), pin.TranslationalZ);
+        Assert.IsType<Value.Null>(pin.RotationalY);
+        var snow = found.Activities[0];
+        Assert.Equal((20UL, false), (snow.Target!.Value, snow.IsReaction));
+        var component = Assert.Single(found.Loads.Single(load => load.Id == snow.Load).Components);
+        Assert.Equal(("LinearForceZ", -1500.0), (component.Name, component.Value));
+        var wheels = found.Loads.Single(load => load.Id == 32);
+        Assert.Equal(new[] { 1.0, 3.5 }, wheels.Locations.Select(at => at.Coordinates[0]));
+    }
 }

@@ -2121,6 +2121,42 @@ target]`), anomalies (`LIST` of `kind, relation, subject, kept`).
 **Safety.**
 As for `openbim_ifc_v0_1_entity_attribute`.
 
+### `openbim_ifc_v0_1_model_structural_analysis`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_structural_analysis(OpenbimIfcModel model, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+Every structural analysis model with its groups, members, supports, actions,
+reactions and loads, as the file states them. One `StructuralAnalysis`
+record.
+
+`StructuralAnalysis`: models (`LIST`), load groups (`LIST`), result groups
+(`LIST`), members (`LIST`), connections (`LIST`), member connections
+(`LIST`), activities (`LIST`), loads (`LIST`). `StructuralLoad`: id, type
+name, name, components (`LIST`), values (`LIST`), locations (`LIST`).
+`LoadLocation`: coordinates (`LIST`). `LoadComponent`: name, value.
+`StructuralActivity`: id, global id, type name, name, is reaction, target,
+load, coordinate system, predefined type, destabilizing load, projected or
+true, caused by. `MemberConnection`: id, member, connection, applied
+condition, additional conditions, supported length, coordinate system.
+`StructuralConnection`: id, global id, type name, name, applied condition.
+`BoundaryCondition`: id, type name, name, translational x, translational y,
+translational z, rotational x, rotational y, rotational z, warping.
+`StructuralMember`: id, global id, type name, name, predefined type, axis,
+thickness. `ResultGroup`: id, global id, name, theory type, result for load
+group, is linear, items (`LIST`). `LoadGroup`: id, global id, type name,
+name, predefined type, action type, action source, coefficient, purpose,
+items (`LIST`). `AnalysisModel`: id, global id, name, object type,
+predefined type, orientation of 2d plane, loaded by (`LIST`), result groups
+(`LIST`), shared placement, items (`LIST`).
+
+`UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+`FeatureDisabled`.
+
+**Safety.**
+As for `openbim_ifc_v0_1_entity_attribute`.
+
 ### `openbim_ifc_v0_1_model_systems`
 
 ```c

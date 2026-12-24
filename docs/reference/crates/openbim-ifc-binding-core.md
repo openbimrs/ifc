@@ -57,6 +57,7 @@ view of `openbim-ifc`; if a binding needs more, the facade grows first.
 | `schedule` | yes | `openbim-ifc/schedule` |
 | `sheet-xlsx` | yes | `openbim-ifc/sheet-xlsx` |
 | `spatial` | yes | `openbim-ifc/spatial` |
+| `structural` | yes | `openbim-ifc/structural` |
 | `systems` | yes | `openbim-ifc/systems` |
 | `unreachable` | yes | `openbim-ifc/spatial`, `openbim-ifc/geometry-select` |
 | `validate` | yes | `openbim-ifc/validate` |

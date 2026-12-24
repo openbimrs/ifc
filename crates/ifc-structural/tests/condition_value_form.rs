@@ -7,6 +7,7 @@
 //! to STEP, read back with `ifc-step`, and read through `StructuralView`; the
 //! STEP text is asserted directly, because a typed wrapper in a non-SELECT
 //! slot and a bare value in a SELECT both survive a round trip unnoticed.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Codec, EntityId, Model, Transaction};
 use ifc_schema::{ifc2x3, ifc4, ifc4x3, Schema, SchemaVersion, TypeKind};
