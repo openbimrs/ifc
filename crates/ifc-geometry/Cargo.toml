@@ -81,8 +81,6 @@ compile-reference-backend = [
     "dep:axiolid-mesh-boolean-boolmesh",
     "dep:axiolid-construct",
     "dep:axiolid-predicates",
-    "dep:axiolid-brep",
-    "dep:axiolid-brep-boolean",
 ]
 
 # Volume, areas and bounds of a compiled body (#470): the reference backend
@@ -132,10 +130,6 @@ axiolid-construct = { workspace = true, optional = true }
 # Version floor only (>= 0.3.5, set in the workspace): the reference compiler
 # depends on it. Nothing here imports it.
 axiolid-predicates = { workspace = true, optional = true }
-# Version floors only (>= 0.3.9 and >= 0.1.22, set in the workspace): the
-# reference compiler depends on both. Nothing here imports them.
-axiolid-brep = { workspace = true, optional = true }
-axiolid-brep-boolean = { workspace = true, optional = true }
 # Measurement (#470), behind `measure`.
 axiolid-measure = { workspace = true, features = ["exact"], optional = true }
 axiolid-overlay = { workspace = true, optional = true }

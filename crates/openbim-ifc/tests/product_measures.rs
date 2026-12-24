@@ -257,7 +257,7 @@ ENDSEC;\nEND-ISO-10303-21;\n"
 
 /// A tube bent into a full ring and cut in half, and two equal round bars that
 /// cross at 60 degrees: the shapes of two exact-boolean defects of the kernel
-/// (axiolid/kernel#137, #121), which did not show in these volumes.
+/// (axiolid/kernel#137, #121).
 #[test]
 fn cut_rings_and_crossing_bars_have_their_volume() {
     let text = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
@@ -294,6 +294,16 @@ FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
 #47=IFCEXTRUDEDAREASOLID(#45,#48,#9,10.);
 #48=IFCAXIS2PLACEMENT3D(#51,#49,#29);
 #49=IFCDIRECTION((0.8660254037844386,0.,0.5));
+#60=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O60',$,'Half ring',$,$,#12,#61,$,$);
+#61=IFCPRODUCTDEFINITIONSHAPE($,$,(#62));
+#62=IFCSHAPEREPRESENTATION(#3,'Body','CSG',(#63));
+#63=IFCBOOLEANRESULT(.INTERSECTION.,#64,#68);
+#68=IFCEXTRUDEDAREASOLID(#69,#8,#9,10.);
+#69=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,10.,10.);
+#64=IFCREVOLVEDAREASOLID(#65,#8,#28,6.283185307179586);
+#65=IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,$,#66,1.,1.,0.2,$,$);
+#66=IFCAXIS2PLACEMENT2D(#67,$);
+#67=IFCCARTESIANPOINT((3.,0.));
 #50=IFCCARTESIANPOINT((0.,0.,-5.));
 #51=IFCCARTESIANPOINT((-4.330127018922193,0.,-2.5));
 ENDSEC;\nEND-ISO-10303-21;\n";
@@ -302,6 +312,12 @@ ENDSEC;\nEND-ISO-10303-21;\n";
     let ring = measure(&model, 20, LayerBody::Gross);
     let ring = ring.volume.expect("a volume");
     close(ring.value, 0.07 * 2.0 * PI, 1e-3);
+    // Cut by an extrusion, which the exact compiler takes and a block is not.
+    let half = measure(&model, 60, LayerBody::Gross)
+        .volume
+        .expect("a volume");
+    assert_eq!(half.source, MeasureSource::Exact);
+    close(half.value, 0.64 * 3.0 * PI, 1e-6);
     // Two cylinders of radius r crossing at an angle share 16 r^3 / (3 sin).
     let bars = measure(&model, 40, LayerBody::Gross);
     let bars = bars.volume.expect("a volume");
