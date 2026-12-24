@@ -142,7 +142,7 @@ and `.github/workflows/nix.yml` builds the flake.
 | `materials FILE [QUERY]` | The material definition of each selected entity, with its layers, profiles or constituents | `human`, `json` |
 | `cost FILE` | Every cost schedule as a tree of cost items, with values and totals | `human`, `json` |
 | `schedule FILE` | Every work schedule and work plan as a tree of tasks, with scheduled times | `human`, `json` |
-| `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, or measured from another origin | STEP, ifcXML, ifcZIP; report `human`, `json` |
+| `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, measured from another origin, extracted from, split or merged | STEP, ifcXML, ifcZIP; report `human`, `json` |
 | `convert-units IN OUT --unit UNIT` | The model in another length unit, every length, area and volume rescaled | STEP; report `human`, `json` |
 
 `openbim-ifc <command> --help` lists every option. Each command reads STEP or
@@ -472,6 +472,9 @@ openbim-ifc patch global-ids model.ifc -o fixed.ifc
 openbim-ifc patch move model.ifc --by 10,0,0 --turn 90 -o moved.ifc
 openbim-ifc patch origin model.ifc --at 512000,5648000,0 -o local.ifc
 openbim-ifc patch context-origin model.ifc --keep numbers -o reset.ifc
+openbim-ifc patch extract model.ifc --include "IfcWall + IfcSlab" -o walls.ifc
+openbim-ifc patch split model.ifc -o storeys/
+openbim-ifc patch merge architecture.ifc --with structure.ifc --with pipes.ifc -o all.ifc
 ```
 
 Changes the whole model by one recipe, into a new file or with `--in-place`
@@ -485,12 +488,23 @@ It reports the entities it changed, and with `--dry-run` only reports.
 | `move` | Moves the building by metres, after turning it by degrees about the vertical through the origin. It ends up elsewhere on the map |
 | `origin` | Measures the model from another point. The building stays where it is on the map: the map conversion changes to match |
 | `context-origin` | Sets the `WorldCoordinateSystem` of the contexts to 0, 0, 0. `--keep numbers` leaves the placements alone, for an origin stated by mistake; `--keep positions` carries it into them |
+| `extract` | Keeps the elements `--include` selects, less those of `--exclude`, with the spatial structure and what they need. Ids stay |
+| `split` | Writes one model for each storey into a directory. Elements on no storey are left out and counted |
+| `merge` | Joins the models of `--with` into the first one, under its project |
 
 After a move every product is resolved again, and a product that did not
 follow refuses the run. A move leaves the latitude, longitude and elevation of
 `IfcSite` and the elevations of storeys as they are. `origin` refuses a map
 conversion held in IFC2X3 property sets. Every recipe is a function of
 `ifc::recipe` in the library.
+
+`merge` takes two objects with one GlobalId and one type for the same object:
+the first model's version stays. So the parts of a split model merge back into
+one, apart from the joints between storeys. `--separate` keeps all objects
+apart instead. Storeys of different models have different GlobalIds as a rule
+and stay separate storeys. Lengths are converted to the first model's unit;
+any other differing unit refuses the run, and so do models that state
+different places on the map: give them one origin with `origin` first.
 
 ## Exit codes
 

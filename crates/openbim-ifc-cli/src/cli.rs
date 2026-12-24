@@ -55,7 +55,8 @@ pub(crate) enum Command {
     /// volume, and write it as STEP.
     ConvertUnits(ConvertUnitsArgs),
     /// Change the whole model by a recipe: purge it, give it new GlobalIds,
-    /// move it or its origin, or reset the origin of its contexts.
+    /// move it or its origin, reset the origin of its contexts, extract
+    /// elements, join other models or split it by storey.
     Patch(PatchArgs),
     /// Set values by path on the entities a selector selects, as one
     /// checked transaction, into a new file (exit 3 on a refusal).
@@ -484,6 +485,49 @@ pub(crate) enum Recipe {
         /// What stays the same.
         #[arg(long, value_enum)]
         keep: Keep,
+    },
+    /// Keep only the elements a selector selects, with the spatial structure
+    /// and what they need.
+    Extract {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// The elements to keep; repeatable.
+        #[arg(long, value_name = "SELECTOR", required = true)]
+        include: Vec<String>,
+        /// Of those, the ones to leave out; repeatable.
+        #[arg(long, value_name = "SELECTOR")]
+        exclude: Vec<String>,
+    },
+    /// Join other models into this one, under its project.
+    Merge {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// A model to join; repeatable.
+        #[arg(long, value_name = "FILE", required = true)]
+        with: Vec<PathBuf>,
+        /// Keep objects with the same GlobalId apart, the later one with a
+        /// new GlobalId, instead of taking them for one object.
+        #[arg(long)]
+        separate: bool,
+    },
+    /// Write one model for each storey into a directory.
+    Split {
+        /// The file to read.
+        file: PathBuf,
+        /// The directory to write to; it is created if needed.
+        #[arg(short, long, value_name = "DIRECTORY")]
+        output: PathBuf,
+        /// Report the files and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Replace files that exist.
+        #[arg(long)]
+        force: bool,
+        /// Report format.
+        #[arg(long, value_enum, default_value_t = TextFormat::Human)]
+        format: TextFormat,
+        #[command(flatten)]
+        input: InputArgs,
     },
 }
 

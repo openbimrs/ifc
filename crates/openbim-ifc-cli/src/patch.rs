@@ -4,15 +4,18 @@
 //! report lists what changed; `--dry-run` reports and writes nothing.
 
 use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use ifc::recipe::{
-    move_model, regenerate_global_ids, reset_context_origin, GlobalIdScope, KeepOnReset, ModelMove,
-    MoveReport, RecipeError,
+    merge, move_model, regenerate_global_ids, reset_context_origin, split_by_storey, GlobalIdScope,
+    KeepOnReset, Leftovers, ModelMove, MoveReport, RecipeError,
 };
-use ifc::{AuthorOp, EntityId, Model, PurgeOptions};
+use ifc::{AuthorOp, EntityId, GlobalIdMode, Model, PurgeOptions};
 
 use crate::cli::{Keep, PatchArgs, PatchCommon, Recipe, TextFormat};
 use crate::error::{CliError, CliResult, Outcome};
+use crate::filter::{self, Filter};
+use crate::input::Loaded;
 use crate::json::Json;
 use crate::{input, output};
 
@@ -61,7 +64,174 @@ pub(crate) fn run(args: &PatchArgs, out: &mut impl Write) -> CliResult<Outcome> 
                 ("products with an unreadable placement", report.unresolved),
             ])
         }),
+        Recipe::Extract {
+            common,
+            include,
+            exclude,
+        } => {
+            let filter = Filter::of(include, exclude)?;
+            apply("extract", common, out, |model| {
+                let schema = input::declared_schema(model)?;
+                let report = filter::reduce(Leftovers::Remove, model, schema, &filter)?;
+                Ok(vec![
+                    ("elements removed", report.elements),
+                    ("types removed", report.types),
+                ])
+            })
+        }
+        Recipe::Merge {
+            common,
+            with,
+            separate,
+        } => apply("merge", common, out, |model| {
+            joined(model, common, with, *separate)
+        }),
+        Recipe::Split {
+            file,
+            output,
+            dry_run,
+            force,
+            format,
+            input,
+        } => {
+            let loaded = input::read(file, input.input_layout)?;
+            split(&loaded, output, (*dry_run, *force), *format, out)
+        }
     }
+}
+
+/// Join every model of `with`, in order.
+fn joined(
+    model: &mut Model,
+    common: &PatchCommon,
+    with: &[PathBuf],
+    separate: bool,
+) -> CliResult<Changes> {
+    let mode = if separate {
+        GlobalIdMode::RegenerateColliding
+    } else {
+        GlobalIdMode::Merge
+    };
+    let mut changes: Changes = vec![
+        ("entities added", Vec::new()),
+        ("contexts added", Vec::new()),
+        ("units added", Vec::new()),
+        ("GlobalIds replaced", Vec::new()),
+    ];
+    for path in with {
+        let source = input::read(path, common.input.input_layout)?;
+        let seed = ifc::fresh_seed().map_err(|error| CliError::Unsupported(error.to_string()))?;
+        let report = merge(model, &source.model, mode, seed).map_err(|error| {
+            let named = format!("{}: {error}", path.display());
+            match error {
+                RecipeError::Schema { .. } => CliError::UnsupportedSchema(named),
+                RecipeError::Unit { .. } | RecipeError::Georeferencing(_) => {
+                    CliError::InvalidModel(named)
+                }
+                _ => CliError::Unsupported(named),
+            }
+        })?;
+        changes[0].1.extend(report.copied.iter().map(|c| c.copy));
+        changes[1].1.extend(report.contexts);
+        changes[2].1.extend(report.units);
+        changes[3].1.extend(report.regenerated);
+    }
+    Ok(changes)
+}
+
+/// Write one file for each storey: the input's name, the storey's position
+/// and its name.
+fn split(
+    loaded: &Loaded,
+    directory: &Path,
+    (dry_run, force): (bool, bool),
+    format: TextFormat,
+    out: &mut impl Write,
+) -> CliResult<Outcome> {
+    let split = split_by_storey(&loaded.model).map_err(refusal)?;
+    let stem = Path::new(&loaded.path).file_stem().map_or_else(
+        || "model".into(),
+        |stem| stem.to_string_lossy().into_owned(),
+    );
+    let files: Vec<PathBuf> = split
+        .storeys
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let name = part.name.as_deref().map(file_name).unwrap_or_default();
+            directory.join(format!("{stem}-{:02}{name}.ifc", index + 1))
+        })
+        .collect();
+    if !dry_run {
+        if let Some(file) = files.iter().find(|file| !force && file.exists()) {
+            return Err(CliError::Usage(format!(
+                "{} exists; pass --force to replace it",
+                file.display()
+            )));
+        }
+        std::fs::create_dir_all(directory).map_err(|error| CliError::Io {
+            path: directory.display().to_string(),
+            detail: error.to_string(),
+        })?;
+        for (part, file) in split.storeys.iter().zip(&files) {
+            output::write_edited(&part.model, loaded, file, false)?;
+        }
+    }
+    let text = match format {
+        TextFormat::Human => {
+            let mut text = String::new();
+            for (part, file) in split.storeys.iter().zip(&files) {
+                let name = part.name.as_deref().unwrap_or("(no name)");
+                text += &format!("#{} {name}: {}\n", part.storey.0, file.display());
+            }
+            if !split.elsewhere.is_empty() {
+                text += &format!(
+                    "{} element(s) on no storey left out\n",
+                    split.elsewhere.len()
+                );
+            }
+            if dry_run {
+                text += "dry run: nothing written\n";
+            }
+            text
+        }
+        TextFormat::Json => {
+            let storeys = split.storeys.iter().zip(&files).map(|(part, file)| {
+                Json::object([
+                    ("storey", Json::uint(part.storey.0)),
+                    ("name", Json::opt_str(part.name.as_deref())),
+                    ("file", Json::str(file.display().to_string())),
+                ])
+            });
+            Json::object([
+                ("recipe", Json::str("split")),
+                ("file", Json::str(&loaded.path)),
+                ("written", Json::Bool(!dry_run)),
+                ("storeys", Json::Array(storeys.collect())),
+                ("elsewhere", entities(&split.elsewhere)),
+            ])
+            .pretty()
+        }
+    };
+    out.write_all(text.as_bytes())
+        .map_err(|error| CliError::stdout(&error))?;
+    Ok(Outcome::Clean)
+}
+
+/// `-name` with everything but letters, digits, `.`, `_` and `-` as `_`.
+fn file_name(name: &str) -> String {
+    let safe = |c: char| {
+        if c.is_alphanumeric() || "._-".contains(c) {
+            c
+        } else {
+            '_'
+        }
+    };
+    format!("-{}", name.trim().chars().map(safe).collect::<String>())
+}
+
+fn entities(ids: &[EntityId]) -> Json {
+    Json::Array(ids.iter().map(|id| Json::uint(id.0)).collect())
 }
 
 fn purge(model: &mut Model, owner_history: bool) -> CliResult<Changes> {
@@ -118,11 +288,9 @@ fn apply(
     let text = match common.format {
         TextFormat::Human => human(recipe, &changes, written.as_deref()),
         TextFormat::Json => {
-            let of =
-                |ids: &[EntityId]| Json::Array(ids.iter().map(|id| Json::uint(id.0)).collect());
             let changes = changes
                 .iter()
-                .map(|(what, ids)| (what.replace(' ', "_").to_ascii_lowercase(), of(ids)));
+                .map(|(what, ids)| (what.replace(' ', "_").to_ascii_lowercase(), entities(ids)));
             Json::object([
                 ("recipe", Json::str(recipe)),
                 ("file", Json::str(&loaded.path)),

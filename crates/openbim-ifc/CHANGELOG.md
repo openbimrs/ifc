@@ -12,6 +12,18 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#471)
+
+- `apply_append` shares a material layer, profile or constituent with the target only together with its set. An equal layer in a set that was not equal became part of two sets, which IFC forbids.
+
+Semver: patch.
+
+### Added (#471)
+
+- `recipe::extract` keeps chosen elements with what they need, `recipe::split_by_storey` gives a model for each storey, and `recipe::merge` joins a model under the project of another. A merge takes objects of one `GlobalId` for one object, or keeps all apart; it converts lengths and refuses other differing units and different places on the map. Feature `recipe` now implies `authoring`.
+
+Semver: minor (additive).
+
 ### Added (#471)
 
 - Feature `recipe`, module `recipe`: changes to a whole model as one checked step each. `regenerate_global_ids` replaces the unusable `GlobalId`s or all of them. `move_model` moves the building, or the origin it is measured from with its map conversion and true north kept in step. `reset_context_origin` clears the contexts' `WorldCoordinateSystem`.

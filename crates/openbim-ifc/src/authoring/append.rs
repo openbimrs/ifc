@@ -50,6 +50,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ifc_model::{Entity, EntityId, Model, Value};
 use ifc_schema::Schema;
 
+use super::append_whole::{needs_any, set_of, twin_part};
 use super::check::{recheck, relations};
 use super::equivalence::Candidates;
 use super::kinds::{Kind, Kinds};
@@ -78,7 +79,7 @@ impl<'a> Source<'a> {
         self.view.get(id)
     }
 
-    fn is_a(&self, id: EntityId, ancestor: &str) -> bool {
+    pub(super) fn is_a(&self, id: EntityId, ancestor: &str) -> bool {
         self.get(id)
             .is_some_and(|entity| self.schema.is_a(&entity.type_name, ancestor))
     }
@@ -86,9 +87,9 @@ impl<'a> Source<'a> {
 
 /// The closure of an append: what is copied, what is reused.
 #[derive(Default)]
-struct Closure {
+pub(super) struct Closure {
     take: BTreeSet<EntityId>,
-    reused: BTreeMap<EntityId, EntityId>,
+    pub(super) reused: BTreeMap<EntityId, EntityId>,
     queue: Vec<EntityId>,
     /// Relationships (and layers) taken whose list ends keep only what is
     /// copied, and are not followed.
@@ -97,26 +98,51 @@ struct Closure {
     /// the copies join them.
     joined: BTreeMap<EntityId, EntityId>,
     skipped: BTreeSet<EntityId>,
+    /// When models are merged: materials that equal none of the target's once
+    /// their properties and styles count too.
+    distinct: BTreeSet<EntityId>,
+    /// Whether whole models are merged.
+    merging: bool,
     /// The target's entities to reuse, indexed as they are asked for.
     candidates: Candidates,
 }
 
 impl Planner<'_, '_> {
     /// Copy `roots` of `source` into the model, by the rules of the module
-    /// docs.
+    /// docs. An entity in `same` is not copied: the target's stands for it.
+    /// With any, the models are being merged, and a relationship among the
+    /// roots keeps the ends that are there.
     pub(super) fn append(
         &mut self,
         source: &Source<'_>,
         roots: &[EntityId],
+        same: &BTreeMap<EntityId, EntityId>,
         options: &AppendOptions,
     ) -> Result<CopyReport, F> {
         self.check_units(source)?;
-        let mut closure = Closure::default();
+        let mut closure = Closure {
+            reused: same.clone(),
+            merging: !same.is_empty(),
+            ..Closure::default()
+        };
+        self.share_parts(source, same, &mut closure);
+        if closure.merging {
+            closure.distinct = self.distinct_materials(source);
+        }
         for root in roots {
-            if source.get(*root).is_none() {
-                return Err(F::MissingEntity(*root));
+            let entity = source.get(*root).ok_or(F::MissingEntity(*root))?;
+            if closure.merging && source.kinds.of(&entity.type_name) == Kind::Relationship {
+                self.take_relationship(source, options, &mut closure, *root);
+                // Every object is a root, but not the material or the
+                // classification reference at the other end.
+                if closure.take.contains(root) {
+                    for end in entity.references() {
+                        self.reach(source, options, &mut closure, end);
+                    }
+                }
+            } else {
+                self.reach(source, options, &mut closure, *root);
             }
-            self.reach(source, options, &mut closure, *root);
         }
         loop {
             self.drain_closure(source, options, &mut closure);
@@ -194,6 +220,21 @@ impl Planner<'_, '_> {
             closure.reused.insert(id, holder);
             return;
         }
+        // A layer is of exactly one layer set, so it is shared with its set or
+        // not at all.
+        if let Some(whole) = set_of(source, id) {
+            self.reach(source, options, closure, whole);
+            let twin = closure
+                .reused
+                .get(&whole)
+                .and_then(|own| twin_part(source.get(whole)?, self.view.get(*own)?, id));
+            if let Some(twin) = twin {
+                closure.reused.insert(id, twin);
+            } else if closure.take.insert(id) {
+                closure.queue.push(id);
+            }
+            return;
+        }
         // A copy would break the clause: the holder of the key is it.
         if source.kinds.unique(&entity.type_name) {
             if let Some(holder) =
@@ -203,7 +244,9 @@ impl Planner<'_, '_> {
                 return;
             }
         }
-        if self.reusable(source, options, &entity.type_name) {
+        if self.reusable(source, options, &entity.type_name)
+            && !needs_any(source, id, &closure.distinct)
+        {
             if let Some(equal) =
                 self.find_equal(source, &closure.reused, &mut closure.candidates, id)
             {
@@ -281,6 +324,14 @@ impl Planner<'_, '_> {
                         }
                     }
                 } else if source.schema.is_a(t, "IfcPresentationLayerAssignment") {
+                    if let Some(own) = closure
+                        .merging
+                        .then(|| self.same_layer(source, referrer))
+                        .flatten()
+                    {
+                        closure.joined.insert(referrer, own);
+                        continue;
+                    }
                     closure.take.insert(referrer);
                     closure.filtered.insert(referrer);
                     let items = source.kinds.slot(t, "AssignedItems");
