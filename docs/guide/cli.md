@@ -485,6 +485,7 @@ single file is examined on its own. The run exits 1 on findings.
 | Problem | Meaning | Fix |
 | --- | --- | --- |
 | `context-origin` | The contexts state another origin than the reference's, and only one way to read that puts the models together | Clear it, keeping the numbers or the positions |
+| `absolute-coordinates` | Takes far-off coordinates out of the shapes and puts them into the placements |
 | `local-origins` | The models are measured from different origins, and their map conversions agree | Measure from the reference's origin |
 | `objects-apart` | The stated frames agree and the objects lie elsewhere | Move by the distance of the middles |
 | `turned` | The model lies on the reference once turned by a quarter, or by the difference of the true norths | Turn |
@@ -511,6 +512,7 @@ openbim-ifc patch global-ids model.ifc -o fixed.ifc
 openbim-ifc patch move model.ifc --by 10,0,0 --turn 90 -o moved.ifc
 openbim-ifc patch origin model.ifc --at 512000,5648000,0 -o local.ifc
 openbim-ifc patch context-origin model.ifc --keep numbers -o reset.ifc
+openbim-ifc patch absolute-coordinates model.ifc -o near.ifc
 openbim-ifc patch extract model.ifc --include "IfcWall + IfcSlab" -o walls.ifc
 openbim-ifc patch split model.ifc -o storeys/
 openbim-ifc patch migrate model.ifc --to ifc2x3 -o old.ifc
@@ -538,6 +540,11 @@ follow refuses the run. A move leaves the latitude, longitude and elevation of
 `IfcSite` and the elevations of storeys as they are. `origin` refuses a map
 conversion held in IFC2X3 property sets. Every recipe is a function of
 `ifc::recipe` in the library.
+
+`absolute-coordinates` is for models whose shapes hold map coordinates, which
+viewers show torn. Nothing changes its place. The model is then still far from
+its origin, which `origin` changes. A shape it cannot take apart, such as one
+with far-off numbers in a profile, is left as it is and named.
 
 `migrate` keeps ids and GlobalIds. A type the target lacks becomes the nearest
 one it has, down to a proxy for an element; renamed attributes keep their

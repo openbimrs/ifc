@@ -68,7 +68,7 @@ impl Positions {
     }
 }
 
-fn same(a: &Transform, b: &Transform) -> bool {
+pub(super) fn same(a: &Transform, b: &Transform) -> bool {
     let near = |a: &[f64; 3], b: &[f64; 3], tolerance: f64| {
         a.iter().zip(b).all(|(a, b)| (a - b).abs() <= tolerance)
     };

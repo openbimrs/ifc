@@ -5,6 +5,7 @@
 //! | [`regenerate_global_ids`] | every `GlobalId`, or only the unusable ones |
 //! | [`move_model`] | where every product is, or only the numbers that say so |
 //! | [`reset_context_origin`] | the `WorldCoordinateSystem` of the contexts |
+//! | [`reset_absolute_coordinates`] | shapes with far-off coordinates: those go into the placements |
 //! | [`extract`] | the elements: only those asked for stay |
 //! | [`split_by_storey`] | nothing; it returns a model for each storey |
 //! | [`migrate`] | the release, with everything that needs another form there |
@@ -19,6 +20,7 @@
 
 #![cfg(feature = "recipe")]
 
+mod absolute;
 pub(crate) mod context_origin;
 mod extract;
 mod frames;
@@ -37,6 +39,7 @@ use ifc_schema::{for_version, Schema, SchemaVersion};
 use crate::{AuthoringError, GeoreferencingError, LengthUnitError};
 use ifc_properties::UnitConversionError;
 
+pub use absolute::{reset_absolute_coordinates, AbsoluteReason, AbsoluteReport};
 pub use context_origin::{reset_context_origin, ContextOriginReport, KeepOnReset};
 pub use extract::{
     elements, extract, split_by_storey, ExtractReport, Leftovers, StoreyModel, StoreySplit,
