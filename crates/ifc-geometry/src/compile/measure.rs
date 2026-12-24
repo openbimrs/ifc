@@ -15,8 +15,8 @@
 //! [`Measured::deviation`] is how far, in metres, the measured surface may lie
 //! from the authored one. It bounds a distance and not the measure itself: as
 //! a rule of thumb a volume is off by at most about the surface area times it.
-//! A footprint has none where a boolean takes in a ball or a ring, for which
-//! certifying one takes seconds.
+//! A footprint has none where a boolean takes in a ball, a ring or several
+//! round parts, for which certifying one takes seconds.
 //!
 //! # What a measure means
 //!
@@ -34,11 +34,13 @@ use std::collections::HashMap;
 
 use axiolid_contracts::ExecutionOptions;
 use axiolid_core::{Aabb, PlaneFrame, Point3, Tolerance, Vec3};
+use axiolid_curve::Curve2;
 use axiolid_mesh::TriMesh;
 use axiolid_mesh_compile::ReferenceExactCompiler;
 use axiolid_mesh_compile_contract::{MeshClosure, MeshCompiler};
 use axiolid_model::{GeometryNode, SolidOperation};
 use axiolid_primitive::Primitive;
+use axiolid_profile::Profile;
 use ifc_model::{EntityId, Model};
 
 use super::{attribute_net_refusal, bounds, default_backend, refused};
@@ -275,30 +277,58 @@ fn agree(exact: f64, mesh: f64, deviation: f64, area: f64) -> bool {
     (exact - mesh).abs() <= 2.0 * deviation * area + 1e-6 * mesh
 }
 
-/// Whether bounding the mesh's distance takes seconds: a boolean with a ball
-/// or a ring in it is bounded face by doubly curved face, some two hundred
-/// times as long as the mesh takes. The volume of such a body is exact without
-/// it; its footprint then has no certified distance.
+/// Whether bounding the mesh's distance takes seconds: in a boolean it is
+/// bounded face by curved face, hundreds of times as long as the mesh takes
+/// (axiolid/kernel#563). One round hole takes a fraction of a second. The
+/// volume of such a body is exact without the bound; its footprint then has
+/// no certified distance.
 fn is_costly_to_bound(lowered: &LoweredGeometry) -> bool {
-    let nodes = || {
-        lowered
-            .graph
-            .reachable(&[lowered.root])
-            .map(|(_, node)| node)
+    use GeometryNode::{Primitive as Shape, SolidOperation as Operation};
+    let graph = &lowered.graph;
+    let round = |profile| match graph.get(profile) {
+        Some(GeometryNode::Profile(profile)) => is_round(profile),
+        _ => false,
     };
-    let is_boolean = |node| {
-        matches!(
-            node,
-            &GeometryNode::SolidOperation(SolidOperation::Boolean { .. })
-        )
-    };
-    let is_round = |node| {
-        matches!(
-            node,
-            &GeometryNode::Primitive(Primitive::Sphere { .. } | Primitive::Torus { .. })
-        )
-    };
-    nodes().any(is_boolean) && nodes().any(is_round)
+    let (mut boolean, mut curved) = (false, 0);
+    for (_, node) in graph.reachable(&[lowered.root]) {
+        curved += match node {
+            Operation(SolidOperation::Boolean { .. }) => {
+                boolean = true;
+                0
+            }
+            Shape(Primitive::Sphere { .. } | Primitive::Torus { .. })
+            | Operation(
+                SolidOperation::Revolution { .. }
+                | SolidOperation::TaperedRevolution { .. }
+                | SolidOperation::SweptDisk { .. }
+                | SolidOperation::FixedReferenceSweep { .. }
+                | SolidOperation::SurfaceCurveSweep { .. },
+            ) => 2,
+            Shape(Primitive::Cylinder { .. } | Primitive::Cone { .. }) => 1,
+            Operation(
+                SolidOperation::Extrusion { profile, .. }
+                | SolidOperation::TaperedExtrusion {
+                    start_profile: profile,
+                    ..
+                },
+            ) if round(*profile) => 1,
+            _ => 0,
+        };
+    }
+    boolean && curved > 1
+}
+
+fn is_round(profile: &Profile) -> bool {
+    match profile {
+        Profile::Circle(_) | Profile::Ellipse(_) => true,
+        Profile::Contour(contour) => std::iter::once(&contour.outer)
+            .chain(&contour.holes)
+            .flat_map(|contour| &contour.segments)
+            .any(|segment| !matches!(segment.curve, Curve2::Line(_) | Curve2::Polyline(_))),
+        Profile::Derived { basis, .. } => is_round(basis),
+        Profile::Composite(profiles) => profiles.iter().any(is_round),
+        _ => false,
+    }
 }
 
 /// `mesh` with every vertex of the same coordinates once. Exporters repeat a
@@ -353,7 +383,16 @@ fn footprint(
     }
     let plan = PlaneFrame::new(Point3::ZERO, Vec3::X, Vec3::Y, Tolerance::MILLIMETRE)
         .expect("the world axes are orthonormal");
-    let found = axiolid_project::project_mesh(&local, plan, tolerance)?;
+    let found = axiolid_project::project_mesh(&local, plan, tolerance).or_else(|error| {
+        // A triangle seen nearly edge-on has corners nearer than the
+        // tolerance, and the whole mesh is refused for it, as a horizontal
+        // pipe is (axiolid/kernel#564). Judged a thousand times finer such
+        // corners are apart; the area is the same.
+        let fine = Tolerance::new(tolerance.linear() * 1e-3, tolerance.angular());
+        fine.map_or(Err(error), |fine| {
+            axiolid_project::project_mesh(&local, plan, fine)
+        })
+    })?;
     Ok(axiolid_overlay::total_area(&found.polygons))
 }
 
