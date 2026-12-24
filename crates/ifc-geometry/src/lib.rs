@@ -141,7 +141,7 @@ pub use input::product::geometric_products;
 
 // Which openings void a host (`IfcRelVoidsElement`). Kernel-free for the same
 // reason; `lower::lower_product_net` turns the answer into subtractions.
-pub use input::openings::{openings_of, voiding_conflicts, VoidingConflict};
+pub use input::openings::{openings_by_host, openings_of, voiding_conflicts, VoidingConflict};
 
 // How a body is modelled -- kind, swept-solid profile parameters, direction
 // and depth -- in SI and world coordinates. Kernel-free: a rule check asking

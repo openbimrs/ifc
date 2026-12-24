@@ -319,9 +319,12 @@ fn an_unlowered_parent_family_is_refused_by_name() {
         .lines()
         .find(|line| line.starts_with("#122=IFCCIRCLE("))
         .expect("the fixture authors its arc basis as #122");
-    let profile = circle.replace(line, "#122=IFCELLIPSE(#123,1.,0.5);");
+    let profile = circle.replace(line, "#122=IFCOFFSETCURVE2D(#123,1.,.F.);");
     assert_ne!(profile, circle, "the basis substitution must take effect");
     let text = refusal(&file(1.0, &profile));
     assert!(text.contains("Unsupported"), "must be Unsupported: {text}");
-    assert!(text.contains("IFCELLIPSE"), "must name the basis: {text}");
+    assert!(
+        text.contains("IFCOFFSETCURVE2D"),
+        "must name the basis: {text}"
+    );
 }

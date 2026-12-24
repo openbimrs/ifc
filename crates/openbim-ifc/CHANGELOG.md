@@ -12,6 +12,18 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#452)
+
+- Bodies whose profile is bounded by a circle, an ellipse, a B-spline or a trimmed curve, or by a composite with ellipse or B-spline pieces, mesh instead of being refused.
+
+Semver: minor (additive).
+
+### Added (#643)
+
+- `product_instances`: product Bodies as instances of shared meshes, for a viewer that draws a type placed many times once. `sources` are the shared meshes (`f32` positions in the representation's coordinates), `products` their occurrences with an `f64` transform, the colour, the items a product has of its own and its openings.
+
+Semver: minor (additive).
+
 ### Performance (#707)
 
 - `material_layer_meshes` of a wall or slab that is one extrusion takes 0.07 ms instead of 0.9 ms; volumes and closure are the same, the triangulation may differ.

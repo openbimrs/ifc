@@ -12,6 +12,20 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#452)
+
+- Profile boundaries: a whole `IfcCircle` or `IfcEllipse`, a closed `IfcBSplineCurveWithKnots` (rational or not) and an `IfcTrimmedCurve` that closes are the outer or inner curve of an arbitrary profile, and ellipse and B-spline pieces, whole or trimmed, are segments of a composite one. They stay exact curves. A B-spline trimmed by a point alone is refused: its parameter is not stated.
+- `lower_open_profile_node` lowers an `IfcArbitraryOpenProfileDef` along arcs, B-splines and composites, not only an `IfcPolyline`.
+
+Semver: minor (additive).
+
+### Added (#643)
+
+- With `compile`: `compile_instanced_bodies(_with)` meshes each mapped representation once, in its own coordinates, and gives every product its `BodyInstance`s (`IfcMappedItem`, `IfcRepresentationMap`, transform to world), the items that are not mapped and the openings that void it. `InstancedBody::is_shared` says whether the instances alone are the Body.
+- `openings_by_host`: the openings of every voided element in one scan.
+
+Semver: minor (additive).
+
 ### Performance (#707)
 
 - `lower_product_layers`, and with it `compile_product_layer_meshes`: a layer of a single `IfcExtrudedAreaSolid` is stated as an extrusion instead of a boolean when the planes run parallel to the profile (a slab, any profile) or along the sweep of a convex straight-edged profile (a wall, mitred ends included). Same parts, volumes and closure, 13 times faster for a four-layer wall (`benchmarks/baseline.md`); the triangulation of a part may differ. Every other Body, and a layer that would be empty or thinner than a micrometre, is cut by booleans as before.

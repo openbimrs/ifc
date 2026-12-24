@@ -49,6 +49,7 @@
 
 mod bounds;
 mod directrix;
+mod instances;
 mod items;
 mod layers;
 mod outline;
@@ -58,6 +59,11 @@ mod window;
 #[cfg(feature = "compile-reference-backend")]
 pub use directrix::compile_sweep_directrix;
 pub use directrix::compile_sweep_directrix_with;
+#[cfg(feature = "compile-reference-backend")]
+pub use instances::compile_instanced_bodies;
+pub use instances::{
+    compile_instanced_bodies_with, BodyInstance, InstanceSource, InstancedBodies, InstancedBody,
+};
 #[cfg(feature = "compile-reference-backend")]
 pub use items::{compile_product_item_meshes, compile_product_item_meshes_net};
 pub use items::{

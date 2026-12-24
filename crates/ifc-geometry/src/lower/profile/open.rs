@@ -3,11 +3,14 @@
 use axiolid_core::{Interval, Vec2};
 use axiolid_curve::linear::Polyline2;
 use axiolid_curve::Curve2;
-use axiolid_model::{GeometryNode, NodeId, OpenProfile};
+use axiolid_model::{
+    CurveRelation, CurveSegment, GeometryNode, NodeId, OpenProfile, Transition, TrimSelector,
+    TrimmingPreference,
+};
 use axiolid_profile::{Contour, ProfileSegment};
 use ifc_model::{EntityId, Model};
 
-use super::{slot, OPEN_PROFILE};
+use super::{composite, slot, OPEN_PROFILE};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::profile::{describe_profile, open_cross_vertices, ProfileParameters};
 use crate::lower::session::LoweringSession;
@@ -37,8 +40,7 @@ pub fn lower_open_profile_node(
     let path = match type_name.as_str() {
         "IFCARBITRARYOPENPROFILEDEF" => {
             let path_ref = session.slots(id)?.req_ref(slot::OUTER_CURVE, "Curve")?;
-            let path_curve = open_curve2(session.model(), path_ref, session.units())?;
-            session.node_for(path_ref, GeometryNode::Curve2(path_curve))?
+            open_path_node(session, path_ref)?
         }
         // The chain has no curve entity of its own: the profile states it as
         // widths and slopes, so the path node is attributed to the profile.
@@ -106,18 +108,65 @@ fn open_cross_curve2(model: &Model, id: EntityId, units: &UnitScale) -> Geometry
     }))
 }
 
-/// Extract the exact `Curve2` used by an authored open profile.
-fn open_curve2(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<Curve2> {
-    let mut path = open_polyline_path(model, id, units)?;
-    let segment = path
-        .segments
-        .pop()
-        .expect("open_polyline_path always emits one segment");
-    debug_assert!(path.segments.is_empty());
-    Ok(segment.curve)
+/// The authored path as one node: a polyline or a B-spline as it is, a
+/// trimmed curve as the trim of its basis, and a composite as the chain of
+/// its pieces (#452).
+fn open_path_node(session: &mut LoweringSession<'_>, id: EntityId) -> GeometryResult<NodeId> {
+    let segments = open_path(session.model(), id, session.units())?.segments;
+    if let [only] = segments.as_slice() {
+        if matches!(only.curve, Curve2::Polyline(_) | Curve2::BSpline(_)) && only.same_sense {
+            return session.node_for(id, GeometryNode::Curve2(only.curve.clone()));
+        }
+    }
+    let mut pieces = Vec::with_capacity(segments.len());
+    for segment in segments {
+        let basis = session.node_for(id, GeometryNode::Curve2(segment.curve))?;
+        let (from, to) = if segment.same_sense {
+            (segment.domain.start, segment.domain.end)
+        } else {
+            (segment.domain.end, segment.domain.start)
+        };
+        pieces.push(session.node_for(
+            id,
+            GeometryNode::CurveRelation(CurveRelation::Trimmed {
+                basis,
+                start: vec![TrimSelector::Parameter(from)],
+                end: vec![TrimSelector::Parameter(to)],
+                sense_agreement: segment.same_sense,
+                preference: TrimmingPreference::Parameter,
+            }),
+        )?);
+    }
+    if let [only] = pieces.as_slice() {
+        return Ok(*only);
+    }
+    let segments = pieces
+        .into_iter()
+        .map(|curve| CurveSegment {
+            curve,
+            same_sense: true,
+            transition: Transition::Continuous,
+        })
+        .collect();
+    session.node_for(
+        id,
+        GeometryNode::CurveRelation(CurveRelation::Composite { segments }),
+    )
 }
 
-/// Read an open polyline path.
+/// An open path's pieces, in order: one for a whole `IfcPolyline`.
+fn open_path(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<Contour> {
+    let polyline = model
+        .get(id)
+        .is_none_or(|entity| entity.is_type("IFCPOLYLINE"));
+    if polyline {
+        open_polyline_path(model, id, units)
+    } else {
+        composite::open_segments(model, id, units).map(Contour::new)
+    }
+}
+
+/// Read an open polyline path, of an open profile or a centre line.
 ///
 /// Deliberately not `curve_to_contour`: that reader closes the ring by wrapping
 /// the last point back to the first and demands three distinct points. A centre
@@ -132,12 +181,11 @@ pub(super) fn open_polyline_path(
         referrer: id,
         missing: id,
     })?;
-    let type_name = entity.type_name.to_ascii_uppercase();
-    if type_name != "IFCPOLYLINE" {
+    if !entity.is_type("IFCPOLYLINE") {
         return Err(GeometryError::Unsupported {
             entity: id,
-            type_name,
-            detail: "only polyline open paths are lowered so far",
+            type_name: entity.type_name.to_ascii_uppercase(),
+            detail: "a centre line is lowered along an IfcPolyline only",
         });
     }
 
