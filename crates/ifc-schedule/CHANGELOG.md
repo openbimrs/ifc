@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#488)
+
+- `critical_path`: a forward and a backward pass over the four sequence types with their lags, on each task's work calendar, in whole days: early and late dates, total and free float, and the critical tasks. What cannot be planned is a `PlanError` naming the task or sequence.
+- `create_baseline`: copies an `IfcWorkSchedule` as `BASELINE` with its tasks, times, sequences and nesting, and returns which copy belongs to which task. IFC4 and IFC4X3.
+
+Semver: minor (additive).
+
 ### Added (#468)
 
 - `time`: `Date`, `TimeOfDay`, `DateTime` and `Duration`, parsed from and written as the `IfcDate`, `IfcTime`, `IfcDateTime` and `IfcDuration` text forms, and `IfcTimeStamp` to and from `DateTime`. Any other text is a `TimeError`.
