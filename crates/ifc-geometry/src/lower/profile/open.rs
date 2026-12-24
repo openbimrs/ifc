@@ -154,8 +154,9 @@ fn open_path_node(session: &mut LoweringSession<'_>, id: EntityId) -> GeometryRe
     )
 }
 
-/// An open path's pieces, in order: one for a whole `IfcPolyline`.
-fn open_path(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<Contour> {
+/// The pieces of an open path, of an open profile or a centre line, in order:
+/// one for a whole `IfcPolyline`.
+pub(super) fn open_path(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<Contour> {
     let polyline = model
         .get(id)
         .is_none_or(|entity| entity.is_type("IFCPOLYLINE"));
@@ -172,11 +173,7 @@ fn open_path(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<C
 /// the last point back to the first and demands three distinct points. A centre
 /// line is open, so closing it would add a segment the source never stated and
 /// turn a two-point straight bar into a degenerate zero-area triangle.
-pub(super) fn open_polyline_path(
-    model: &Model,
-    id: EntityId,
-    units: &UnitScale,
-) -> GeometryResult<Contour> {
+fn open_polyline_path(model: &Model, id: EntityId, units: &UnitScale) -> GeometryResult<Contour> {
     let entity = model.get(id).ok_or(GeometryError::MissingEntity {
         referrer: id,
         missing: id,
@@ -185,7 +182,7 @@ pub(super) fn open_polyline_path(
         return Err(GeometryError::Unsupported {
             entity: id,
             type_name: entity.type_name.to_ascii_uppercase(),
-            detail: "a centre line is lowered along an IfcPolyline only",
+            detail: "expected an IfcPolyline",
         });
     }
 

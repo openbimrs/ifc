@@ -245,8 +245,9 @@ axiolid-mesh-boolean-boolmesh = { version = "0.3.6" }
 # corner radius over its limit by at most 4 ulps of the half-extent snaps to
 # the limit (axiolid/kernel#339), the release `axiolid-mesh-compile` 0.3.31
 # is built with. 0.4: a region whose rings cross into each other is refused
-# (axiolid/kernel#448), the line 0.3.45 and later are built with.
-axiolid-construct = { version = "0.4.3" }
+# (axiolid/kernel#448), the line 0.3.45 and later are built with. 0.4.5: the
+# outline of a centre line closes, along curves too (axiolid/kernel#543; #749).
+axiolid-construct = { version = "0.4.5" }
 # Not used directly: `axiolid-mesh-compile` reaches it. Pinned here only to
 # raise the floor to 0.3.5, whose orient2d, incircle and insphere signs are
 # correct at extreme scales, the release `axiolid-mesh-compile` 0.3.44 is

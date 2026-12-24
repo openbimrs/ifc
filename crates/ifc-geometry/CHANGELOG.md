@@ -12,6 +12,16 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#749)
+
+- A body with an `IfcCenterLineProfileDef` is a closed solid. Its sides faced inwards, and one along a straight line of two points was refused. Needs `axiolid-construct` 0.4.5.
+
+### Added (#749)
+
+- A centre line along an arc, a B-spline or a composite of those, not only along an `IfcPolyline`.
+
+Semver: minor (additive).
+
 ### Changed
 
 - The reference backend needs `axiolid-mesh-compile` 0.3.65, which brings `axiolid-brep-boolean` 0.1.22. Before, the exact boolean of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error (axiolid/kernel#137, #121). Of ours only `measure` uses exact booleans; meshes were not affected.
