@@ -28,7 +28,7 @@ fn an_unsupported_profile_is_refused() {
     let model = metres(
         &format!(
             "{SOLID}
-             #100=IFCCRANERAILASHAPEPROFILEDEF(.AREA.,$,$,1.,1.,$,1.,1.,1.,1.,1.,1.,1.,1.,$);
+             #100=IFCCRANERAILFSHAPEPROFILEDEF(.AREA.,$,$,1.,1.,$,1.,1.,1.,1.,1.,$);
              #104=IFCEXTRUDEDAREASOLID(#100,#102,#103,1.);"
         ),
         "#104",

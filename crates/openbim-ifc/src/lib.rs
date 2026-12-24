@@ -334,8 +334,8 @@ pub use product_geometry::*;
 #[cfg(feature = "geometry-select")]
 pub use ifc_geometry::{
     body_description, body_description_for, describe_profile, profile_outline, BodyDescription,
-    BodyItem, BodyItemBounds, BodyKind, LocalSweepPath, LocalSweptSolid, ProfileDescription,
-    ProfileOutline, ProfileParameters, SweepPath, SweptDisk, SweptSolid,
+    BodyItem, BodyItemBounds, BodyKind, CsgOperand, CsgPrimitive, LocalSweepPath, LocalSweptSolid,
+    ProfileDescription, ProfileOutline, ProfileParameters, SweepPath, SweptDisk, SweptSolid,
 };
 
 /// Map conversion and coordinate reference systems.

@@ -266,6 +266,28 @@ pub(super) fn z_shape(slots: &Slots<'_>, units: &UnitScale) -> GeometryResult<Pr
     })
 }
 
+/// `IfcCraneRailAShapeProfileDef` (IFC2X3). `CentreOfGravityInY` is a
+/// property of the section, not of its outline, and is not read.
+pub(super) fn crane_rail_a(
+    slots: &Slots<'_>,
+    units: &UnitScale,
+) -> GeometryResult<ProfileParameters> {
+    let get = |index, name| len(slots, index, name, units);
+    Ok(ProfileParameters::CraneRailA {
+        overall_height: get(section_slot::CRA_HEIGHT, "OverallHeight")?,
+        base_width: get(section_slot::CRA_BASE_WIDTH_2, "BaseWidth2")?,
+        radius: opt_len(slots, section_slot::CRA_RADIUS, units),
+        head_width: get(section_slot::CRA_HEAD_WIDTH, "HeadWidth")?,
+        head_depth_web: get(section_slot::CRA_HEAD_DEPTH_2, "HeadDepth2")?,
+        head_depth_side: get(section_slot::CRA_HEAD_DEPTH_3, "HeadDepth3")?,
+        web_thickness: get(section_slot::CRA_WEB, "WebThickness")?,
+        base_width_break: get(section_slot::CRA_BASE_WIDTH_4, "BaseWidth4")?,
+        base_depth_side: get(section_slot::CRA_BASE_DEPTH_1, "BaseDepth1")?,
+        base_depth_web: get(section_slot::CRA_BASE_DEPTH_2, "BaseDepth2")?,
+        base_depth_break: get(section_slot::CRA_BASE_DEPTH_3, "BaseDepth3")?,
+    })
+}
+
 /// `IfcTrapeziumProfileDef`.
 pub(super) fn trapezium(slots: &Slots<'_>, units: &UnitScale) -> GeometryResult<ProfileParameters> {
     Ok(ProfileParameters::Trapezium {

@@ -106,7 +106,7 @@ use axiolid_model::{GeometryNode, Instance, NodeId, SolidOperation};
 use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::openings::{voidings_of, Voiding};
+use crate::input::openings::{voidings_of, wholes_of, Voiding};
 use crate::input::product::Product;
 use crate::input::representation::{ProductShape, Representation};
 use crate::lower::session::NodeShape;
@@ -180,6 +180,15 @@ pub enum ReferenceOnlyOpenings {
 pub struct NetOptions {
     /// What to do with a `Reference`-only opening.
     pub reference_only_openings: ReferenceOnlyOpenings,
+    /// Also subtract the openings of the elements the product is a part of,
+    /// through `IfcRelAggregates`, at every level: a window of an `IfcWall`
+    /// from each of its `IfcBuildingElementPart`s (#456). Off by default.
+    ///
+    /// This is a convention of implementers (IfcOpenShell cuts parts so), not
+    /// a rule of IFC: `IfcRelVoidsElement` voids the element it names, and an
+    /// exporter may have cut the parts already. An opening that does not reach
+    /// a part leaves it as it is.
+    pub parent_openings: bool,
 }
 
 impl NetOptions {
@@ -191,6 +200,28 @@ impl NetOptions {
     pub fn with_reference_only_openings(mut self, policy: ReferenceOnlyOpenings) -> Self {
         self.reference_only_openings = policy;
         self
+    }
+
+    /// Set whether the openings of the wholes the product is a part of are
+    /// subtracted too ([`Self::parent_openings`]).
+    #[must_use]
+    pub fn with_parent_openings(mut self, subtract: bool) -> Self {
+        self.parent_openings = subtract;
+        self
+    }
+
+    /// Every voiding a net request for `product` subtracts, in ascending
+    /// opening id.
+    fn voidings(self, model: &Model, product: EntityId) -> GeometryResult<Vec<Voiding>> {
+        let mut found = voidings_of(model, product);
+        if self.parent_openings {
+            for whole in wholes_of(model, product)? {
+                found.extend(voidings_of(model, whole));
+            }
+            found.sort_by_key(|voiding| (voiding.opening, voiding.relation));
+            found.dedup_by_key(|voiding| voiding.opening);
+        }
+        Ok(found)
     }
 }
 
@@ -357,7 +388,7 @@ fn lower_net_in_frame(
     options: NetOptions,
     always_host: bool,
 ) -> GeometryResult<Option<NetInner>> {
-    let voidings = voidings_of(session.model(), product);
+    let voidings = options.voidings(session.model(), product)?;
     // A Body with a boolean or a clip is lowered in the product's frame even
     // without openings (#655); any other opening-less Body stays in world
     // coordinates, unchanged.

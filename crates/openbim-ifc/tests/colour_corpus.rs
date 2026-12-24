@@ -298,6 +298,10 @@ const EXPECTED: &[(&str, u64)] = &[
         0x09612b07b5ecb5a5,
     ),
     (
+        "synthetic-surfaces/synthetic_annotation_fill_area.ifc",
+        0x675b1b1d29c09d38,
+    ),
+    (
         "synthetic-surfaces/synthetic_bspline_surface.ifc",
         0xa347b5947c35e449,
     ),

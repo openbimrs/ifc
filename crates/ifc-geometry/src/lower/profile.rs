@@ -28,6 +28,7 @@ use crate::slots::Slots;
 use crate::units::UnitScale;
 
 mod composite;
+mod crane_rail;
 mod indexed;
 mod open;
 mod role;
@@ -45,6 +46,8 @@ pub const IMPLEMENTED_PROFILES: &[&str] = &[
     "IFCCIRCLEHOLLOWPROFILEDEF",
     "IFCCIRCLEPROFILEDEF",
     "IFCCOMPOSITEPROFILEDEF",
+    // IFC2X3 only.
+    "IFCCRANERAILASHAPEPROFILEDEF",
     "IFCCSHAPEPROFILEDEF",
     "IFCDERIVEDPROFILEDEF",
     "IFCELLIPSEPROFILEDEF",
@@ -88,8 +91,11 @@ pub(crate) use crate::slots::profile_slot as slot;
 ///
 /// A reason starting with `kernel:` needs a change in `axiolid-profile`; the
 /// rest are IFC-side wiring. Every IFC4 ADD2 TC1 and IFC4X3 ADD2 profile
-/// family is read, so the table is empty.
-pub const UNLOWERED: &[(&str, &str)] = &[];
+/// family is read.
+pub const UNLOWERED: &[(&str, &str)] = &[(
+    "IFCCRANERAILFSHAPEPROFILEDEF",
+    "IFC2X3 only, DIN 536 shape F: its outline is not read",
+)];
 
 /// Family label used for profile memoization.
 const PROFILE: &str = "profile";
@@ -198,12 +204,16 @@ fn build(
     };
     // `IfcParameterizedProfileDef.Position` applies to every parameterised
     // family, steel sections included.
-    Ok(match &description.position {
-        Some(position) => Profile::Derived {
-            basis: Box::new(profile),
-            transform: position_2d(position),
-        },
-        None => profile,
+    let centred = sections::centre(&description.parameters)
+        .map(|centre| Transform2::from_translation(-Vec2::from_array(centre)));
+    let transform = match (description.position.as_ref().map(position_2d), centred) {
+        (Some(position), Some(centred)) => position * centred,
+        (Some(transform), None) | (None, Some(transform)) => transform,
+        (None, None) => return Ok(profile),
+    };
+    Ok(Profile::Derived {
+        basis: Box::new(profile),
+        transform,
     })
 }
 

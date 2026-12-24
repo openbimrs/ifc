@@ -352,3 +352,39 @@ fn a_replaced_member_kind_needs_the_expected_kind_a_set_of_that_family_and_the_m
         Err(PatchError::NotAPropertySet { .. })
     ));
 }
+
+#[test]
+fn only_an_unnamed_enumeration_is_named() {
+    let official = official_catalog(CatalogEdition::Ifc4Add2Tc1).unwrap();
+    let apply = |target: &str, member: &str| {
+        official.with_patches(
+            CatalogProfile::Corrected,
+            &[Patch {
+                operation: PatchOperation::NameEnumeration {
+                    member: member.into(),
+                    name: "PEnum_ElementStatus".into(),
+                },
+                ..replace_property_patch(target, member)
+            }],
+        )
+    };
+    assert!(apply("Pset_BeamCommon", "Status").is_ok());
+    // Named by the source, and not an enumeration.
+    for (target, member) in [
+        ("Pset_WallCommon", "Status"),
+        ("Pset_WallCommon", "IsExternal"),
+    ] {
+        assert!(
+            matches!(apply(target, member), Err(PatchError::StaleTarget { .. })),
+            "{target}.{member}"
+        );
+    }
+    assert!(matches!(
+        apply("Pset_BeamCommon", "Nope"),
+        Err(PatchError::UnknownMember { .. })
+    ));
+    assert!(matches!(
+        apply("Qto_WallBaseQuantities", "Length"),
+        Err(PatchError::NotAPropertySet { .. })
+    ));
+}

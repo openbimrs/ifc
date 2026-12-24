@@ -12,7 +12,7 @@ fn corrected_profile_is_explicit_and_official_snapshot_stays_unchanged() {
     let corrected = corrected_catalog(CatalogEdition::Ifc4Add2Tc1).unwrap();
     assert_eq!(official.profile(), CatalogProfile::Official);
     assert_eq!(corrected.profile(), CatalogProfile::Corrected);
-    assert_eq!(corrected.applied_patches().len(), 8);
+    assert_eq!(corrected.applied_patches().len(), 43);
     let official_qto = official.get("Qto_WallBaseQuantities").unwrap();
     let corrected_qto = corrected.get("Qto_WallBaseQuantities").unwrap();
     assert_eq!(official_qto.applicability.len(), 1);
@@ -158,4 +158,63 @@ fn process_item_is_an_enumerated_value_in_the_corrected_ifc4x3_profile() {
             "{set}"
         );
     }
+}
+
+fn enumerations(
+    catalog: &ifc_template_catalog::catalog::Catalog,
+) -> Vec<(String, String, PropertyKind)> {
+    catalog
+        .iter()
+        .filter_map(|template| match &template.kind {
+            SetTemplateKind::Property { properties, .. } => Some((template, properties)),
+            _ => None,
+        })
+        .flat_map(|(template, properties)| {
+            properties
+                .iter()
+                .filter(|property| matches!(property.kind, PropertyKind::EnumeratedValue { .. }))
+                .map(|property| {
+                    (
+                        template.name.clone(),
+                        property.name.clone(),
+                        property.kind.clone(),
+                    )
+                })
+        })
+        .collect()
+}
+
+/// #628: 35 IFC4 enumerated properties are published without the name of
+/// their enumeration; the corrected profile names every one and changes
+/// nothing else about them.
+#[test]
+fn ifc4_corrected_profile_names_every_enumeration() {
+    let official = enumerations(&official_catalog(CatalogEdition::Ifc4Add2Tc1).unwrap());
+    let corrected = enumerations(&corrected_catalog(CatalogEdition::Ifc4Add2Tc1).unwrap());
+    assert_eq!(official.len(), corrected.len());
+    let mut named = 0;
+    for ((set, member, before), (_, _, mut after)) in official.into_iter().zip(corrected) {
+        let PropertyKind::EnumeratedValue {
+            enumeration_name, ..
+        } = &mut after
+        else {
+            unreachable!()
+        };
+        let name = enumeration_name.clone().expect("named");
+        if matches!(
+            before,
+            PropertyKind::EnumeratedValue {
+                enumeration_name: None,
+                ..
+            }
+        ) {
+            named += 1;
+            *enumeration_name = None;
+            if member == "Status" {
+                assert_eq!(name, "PEnum_ElementStatus", "{set}");
+            }
+        }
+        assert_eq!(before, after, "{set}.{member}");
+    }
+    assert_eq!(named, 35);
 }

@@ -12,6 +12,42 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#747)
+
+- `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.
+- `IfcZShapeProfileDef`: `FlangeWidth` is measured over the web, as in the published figure; the section was one web thickness too wide on each side. A flange no wider than the web is `Degenerate`.
+
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshed half its base away from where the file puts it: IFC2X3 TC1 has one corner of the base at `Position`, IFC4 and IFC4X3 the centre of the base, and every release was read as the latter.
+
+### Added (#641)
+
+- `BodyItem::csg`: the tree of an `IfcCsgSolid` or boolean result, or one CSG primitive, as `CsgOperand` (operator, operands, `CsgPrimitive` dimensions in metres, `Position`, swept solids, half spaces), in the item's own frame. Kernel-free and as authored; nothing is evaluated.
+
+### Changed
+
+- `body_description` now reads the operands of a boolean, so a body whose tree is cyclic, dangling, deeper than 64 booleans or has a primitive without a positive dimension is refused, as lowering refuses it.
+
+Semver: minor.
+
+### Added (#456)
+
+- `NetOptions::parent_openings` (`with_parent_openings`): a net body also loses the openings of the elements it is a part of through `IfcRelAggregates`, at every level, so a wall's window is cut from its `IfcBuildingElementPart`s. A convention of implementers, not a rule of IFC, and off by default.
+
+Semver: minor (additive).
+
+### Added (#642, #459)
+
+- `IfcAnnotationFillArea` lowers to a planar surface, its outer boundary less the inner ones, so `compile_product_mesh_for` meshes it with closure `Surface`. 2D boundaries lie in the representation's xy plane; 3D polylines, indexed poly-curves, conics, trims and composites state their own. Boundaries that leave one plane by more than the model's `Precision`, or mix 2D and 3D, are `Degenerate`. `BodyKind::classify` knows the family.
+- `IfcCraneRailAShapeProfileDef` (IFC2X3) is read (`ProfileParameters::CraneRailA`) and lowers to the outline of its published figure, `Radius` rounding the two top edges of the head. `IfcCraneRailFShapeProfileDef` stays refused.
+
+### Added (#710)
+
+- With `compile`: `ProductPolylines::fill_areas`, the boundary polylines of every `IfcAnnotationFillArea` of a representation, also inside an `IfcMappedItem`, to the same chord bound as the curves. `skipped` still lists the representation's own.
+
+Semver: minor (additive; a fill area no longer refuses a mesh).
+
 ### Added (#665)
 
 - With `compile`: `compile_product_item_meshes_net_with` / `compile_product_item_meshes_net`, one mesh per leaf item of a Body with every voiding opening subtracted from each, as `ItemNetMeshes { items, openings, taken_as_applied }`. Without openings the items are the gross ones bit for bit. A refusal names the opening, or the item when it is a surface.

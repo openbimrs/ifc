@@ -12,6 +12,33 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#747)
+
+- L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.
+
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshes where the file puts it, no longer half its base away.
+
+### Added (#641)
+
+- `CsgOperand` and `CsgPrimitive`, the CSG tree of `BodyItem::csg` in `body_description`.
+
+Semver: minor (additive).
+
+### Added (#569)
+
+- `RemoveProductOptions::material_definitions`: a removed product takes the material definitions only it uses with it, down to the materials, with their profiles, representations and properties. One that anything else names, a library reference included, is kept as `KeepReason::Shared`. Off by default.
+
+Semver: minor (additive).
+
+### Added (#710, #642, #459)
+
+- `ProductCurves::fill_areas`: each `IfcAnnotationFillArea` as `ProductFillArea { item, outer, inner }`, polylines in the product's frame. A refused boundary refuses the product.
+- `product_meshes_for` meshes an `IfcAnnotationFillArea` as a planar surface instead of refusing the product, and the IFC2X3 crane rail section `IfcCraneRailAShapeProfileDef` meshes.
+
+Semver: minor (additive).
+
 ### Added (#711)
 
 - `product_meshes_with(model, products, ProductMeshOptions)`: the meshes of `product_meshes` with the representation (`purpose`) and `body: LayerBody` chosen. `LayerBody::Net` subtracts each product's openings; the frame, the `f32` narrowing and the colour are those of the gross mesh. `ProductMesh` gains `openings` and `taken_as_applied`. `LayerBody` is available with `mesh` alone.

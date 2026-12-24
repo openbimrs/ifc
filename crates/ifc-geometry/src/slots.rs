@@ -505,6 +505,30 @@ pub mod section_slot {
     /// `IfcZShapeProfileDef.EdgeRadius`.
     pub const Z_EDGE: usize = 8;
 
+    // IfcCraneRailAShapeProfileDef (IFC2X3)
+    /// `IfcCraneRailAShapeProfileDef.OverallHeight`.
+    pub const CRA_HEIGHT: usize = 3;
+    /// `IfcCraneRailAShapeProfileDef.BaseWidth2`.
+    pub const CRA_BASE_WIDTH_2: usize = 4;
+    /// `IfcCraneRailAShapeProfileDef.Radius`.
+    pub const CRA_RADIUS: usize = 5;
+    /// `IfcCraneRailAShapeProfileDef.HeadWidth`.
+    pub const CRA_HEAD_WIDTH: usize = 6;
+    /// `IfcCraneRailAShapeProfileDef.HeadDepth2`.
+    pub const CRA_HEAD_DEPTH_2: usize = 7;
+    /// `IfcCraneRailAShapeProfileDef.HeadDepth3`.
+    pub const CRA_HEAD_DEPTH_3: usize = 8;
+    /// `IfcCraneRailAShapeProfileDef.WebThickness`.
+    pub const CRA_WEB: usize = 9;
+    /// `IfcCraneRailAShapeProfileDef.BaseWidth4`.
+    pub const CRA_BASE_WIDTH_4: usize = 10;
+    /// `IfcCraneRailAShapeProfileDef.BaseDepth1`.
+    pub const CRA_BASE_DEPTH_1: usize = 11;
+    /// `IfcCraneRailAShapeProfileDef.BaseDepth2`.
+    pub const CRA_BASE_DEPTH_2: usize = 12;
+    /// `IfcCraneRailAShapeProfileDef.BaseDepth3`.
+    pub const CRA_BASE_DEPTH_3: usize = 13;
+
     // IfcEllipseProfileDef
     /// `IfcEllipseProfileDef.SemiAxis1`.
     pub const E_SEMI1: usize = 3;

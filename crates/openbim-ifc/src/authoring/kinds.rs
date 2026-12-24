@@ -75,6 +75,22 @@ const OWNER_CHAIN: &[&str] = &[
     "IfcAddress",
 ];
 
+/// The definitions among [`DEFINITIONS`] that make up a material.
+const MATERIALS: &[&str] = &[
+    "IfcMaterialDefinition",
+    "IfcMaterial",
+    "IfcMaterialLayer",
+    "IfcMaterialLayerSet",
+    "IfcMaterialList",
+];
+
+/// What describes a material and goes with it: the entity and the attribute
+/// that names the material.
+const MATERIAL_ATTACHMENTS: &[(&str, &str)] = &[
+    ("IfcMaterialDefinitionRepresentation", "RepresentedMaterial"),
+    ("IfcMaterialProperties", "Material"),
+];
+
 const DEFINITIONS: &[&str] = &[
     "IfcMaterialDefinition",
     "IfcMaterial",
@@ -206,6 +222,19 @@ impl<'s> Kinds<'s> {
 
     fn classify_annotator(&self, t: &str) -> bool {
         !self.is_a(t, "IfcRoot") && (is_resource_relationship(t) || self.any(t, ANNOTATORS))
+    }
+
+    /// Whether `type_name` is a material definition.
+    pub(super) fn is_material(&self, type_name: &str) -> bool {
+        self.any(type_name, MATERIALS)
+    }
+
+    /// Whether `by` describes the material `id`, so that it goes with it: its
+    /// representation, or a set of its properties.
+    pub(super) fn describes_material(&self, by: &Entity, id: EntityId) -> bool {
+        MATERIAL_ATTACHMENTS.iter().any(|(owner, attribute)| {
+            self.is_a(&by.type_name, owner) && self.reference(by, attribute) == Some(id)
+        })
     }
 
     /// The position of attribute `name` of `type_name` in the release.

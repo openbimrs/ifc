@@ -150,6 +150,7 @@ fn parameters(
         "IFCCSHAPEPROFILEDEF" => section::c_shape(slots, units)?,
         "IFCZSHAPEPROFILEDEF" => section::z_shape(slots, units)?,
         "IFCTRAPEZIUMPROFILEDEF" => section::trapezium(slots, units)?,
+        "IFCCRANERAILASHAPEPROFILEDEF" => section::crane_rail_a(slots, units)?,
         "IFCARBITRARYCLOSEDPROFILEDEF" => ProfileParameters::ArbitraryClosed {
             outer_curve: curve_ref(model, slots, slot::OUTER_CURVE, "OuterCurve")?,
         },

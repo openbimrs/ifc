@@ -9,6 +9,7 @@ pub mod context;
 pub mod csg;
 pub mod curve;
 pub mod dispatch;
+pub mod fill_area;
 pub mod halfspace;
 #[cfg(feature = "compile")]
 pub(crate) mod items;
@@ -39,6 +40,7 @@ pub use context::{
 pub use csg::{lower_csg_primitive_node, lower_csg_solid_node, lower_swept_disk_node};
 pub use curve::lower_curve_node;
 pub use dispatch::lower_representation_item;
+pub use fill_area::lower_annotation_fill_area_node;
 pub use halfspace::lower_half_space_node;
 pub use layers::{lower_product_layers, LayerBody, LayerCut, LayeredLowering};
 pub use mapped::{lower_mapped_item_node, lower_representation};

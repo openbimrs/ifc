@@ -1,5 +1,4 @@
 entity	disposition	owner	rationale
-IFCANNOTATIONFILLAREA	non-shape	ifc-style	presentation fill whose boundary curves lower separately
 IFCAXIS1PLACEMENT	nested-exact	resource::placement	placement input to exact geometry
 IFCAXIS2PLACEMENT2D	nested-exact	resource::placement	placement input to exact geometry
 IFCAXIS2PLACEMENT3D	nested-exact	resource::placement	placement input to exact geometry

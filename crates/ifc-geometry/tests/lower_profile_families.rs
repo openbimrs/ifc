@@ -40,12 +40,16 @@ fn profile_named(model: &Model, type_name: &str) -> Profile {
 /// The schema owns the profile-family inventory; adding a concrete subtype
 /// must force either an exact implementation or a named neutral blocker.
 ///
-/// Both IFC4 ADD2 TC1 and IFC4X3 ADD2 are enumerated: IFC4X3 adds
-/// `IfcOpenCrossProfileDef`, which a single-release inventory never saw.
+/// Every release is enumerated: IFC4X3 adds `IfcOpenCrossProfileDef` and only
+/// IFC2X3 has the crane rails, which a single-release inventory never saw.
 #[test]
-fn every_concrete_ifc4_and_ifc4x3_profile_family_has_an_executable_disposition() {
+fn every_concrete_profile_family_has_an_executable_disposition() {
     let mut expected = std::collections::BTreeSet::new();
-    for schema in [ifc_schema::ifc4(), ifc_schema::ifc4x3()] {
+    for schema in [
+        ifc_schema::ifc2x3(),
+        ifc_schema::ifc4(),
+        ifc_schema::ifc4x3(),
+    ] {
         expected.extend(
             schema
                 .entity_names()
@@ -74,6 +78,21 @@ fn every_concrete_ifc4_and_ifc4x3_profile_family_has_an_executable_disposition()
     );
     let actual: std::collections::BTreeSet<_> = implemented.union(&planned).cloned().collect();
     assert_eq!(actual, expected, "profile disposition drift");
+}
+
+/// A section moved so that its bounding box is centred, without the move
+/// (#747; `section_anchors.rs` measures where it lies).
+fn section_named(model: &Model, type_name: &str) -> Profile {
+    match profile_named(model, type_name) {
+        Profile::Derived { basis, transform } => {
+            assert_eq!(
+                transform.matrix2,
+                axiolid_core::Transform2::IDENTITY.matrix2
+            );
+            *basis
+        }
+        other => panic!("{type_name} is not centred: {other:?}"),
+    }
 }
 
 /// The I-section keeps its fillet radius and flange edge radius.
@@ -168,7 +187,7 @@ fn an_l_section_keeps_both_legs_and_its_radii() {
         fillet_radius,
         edge_radius,
         ..
-    }) = profile_named(&model(), "IFCLSHAPEPROFILEDEF")
+    }) = section_named(&model(), "IFCLSHAPEPROFILEDEF")
     else {
         panic!("an L profile must lower to SectionProfile::L");
     };
@@ -203,7 +222,7 @@ fn each_parameterized_family_reaches_its_own_variant() {
         }
         other => panic!("T lowered as {other:?}"),
     }
-    match profile_named(&m, "IFCUSHAPEPROFILEDEF") {
+    match section_named(&m, "IFCUSHAPEPROFILEDEF") {
         Profile::Section(SectionProfile::U {
             flange_width,
             edge_radius,
@@ -214,15 +233,20 @@ fn each_parameterized_family_reaches_its_own_variant() {
         }
         other => panic!("U lowered as {other:?}"),
     }
-    match profile_named(&m, "IFCCSHAPEPROFILEDEF") {
+    match section_named(&m, "IFCCSHAPEPROFILEDEF") {
         Profile::Section(SectionProfile::C { girth, .. }) => {
             assert!((girth - 0.020).abs() < 1e-9, "C keeps its girth");
         }
         other => panic!("C lowered as {other:?}"),
     }
     match profile_named(&m, "IFCZSHAPEPROFILEDEF") {
-        Profile::Section(SectionProfile::Z { flange_width, .. }) => {
-            assert!((flange_width - 0.075).abs() < 1e-9);
+        Profile::Section(SectionProfile::Z {
+            flange_width,
+            web_thickness,
+            ..
+        }) => {
+            // The neutral flange is measured from the web (#747).
+            assert!((flange_width + web_thickness - 0.075).abs() < 1e-9);
         }
         other => panic!("Z lowered as {other:?}"),
     }
@@ -239,7 +263,7 @@ fn a_trapezium_keeps_its_negative_top_offset() {
         top_x,
         top_offset,
         ..
-    }) = profile_named(&model(), "IFCTRAPEZIUMPROFILEDEF")
+    }) = section_named(&model(), "IFCTRAPEZIUMPROFILEDEF")
     else {
         panic!("a trapezium must lower to SectionProfile::Trapezium");
     };

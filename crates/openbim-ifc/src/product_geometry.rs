@@ -35,7 +35,9 @@ pub use colour::{
     product_colours, ColourDecider, ColourError, ColourResolver, ColourSource, SurfaceColour,
 };
 #[cfg(feature = "mesh")]
-pub use curves::{product_curves, NonCurveItem, ProductCurves, ProductPolyline, SkippedItem};
+pub use curves::{
+    product_curves, NonCurveItem, ProductCurves, ProductFillArea, ProductPolyline, SkippedItem,
+};
 #[cfg(feature = "geometry-wire")]
 pub use graph::{product_graphs, product_net_graphs, ProductGraph, ProductNetGraph};
 #[cfg(all(feature = "material", feature = "mesh"))]

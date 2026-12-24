@@ -238,6 +238,14 @@ pub struct RemoveProductOptions {
     /// Remove a type object's `IfcRelDefinesByType`, leaving its
     /// occurrences untyped, instead of refusing.
     pub untype_occurrences: bool,
+    /// Remove the material definitions only the product uses (#569): its
+    /// `IfcMaterialDefinition` (IFC2X3 `IfcMaterial`, `IfcMaterialLayerSet`,
+    /// `IfcMaterialList`) down to the materials, with their profiles, their
+    /// representations and their properties. One that anything else uses is
+    /// kept and reported as shared, a material a library reference names
+    /// (`IfcExternalReferenceRelationship`) included. Off, every definition is
+    /// kept.
+    pub material_definitions: bool,
 }
 
 impl RemoveProductOptions {
@@ -247,6 +255,7 @@ impl RemoveProductOptions {
         Self {
             rebase_placements: false,
             untype_occurrences: false,
+            material_definitions: false,
         }
     }
 
@@ -261,6 +270,13 @@ impl RemoveProductOptions {
     #[must_use]
     pub const fn untype_occurrences(mut self, untype: bool) -> Self {
         self.untype_occurrences = untype;
+        self
+    }
+
+    /// With [`Self::material_definitions`] set to `remove`.
+    #[must_use]
+    pub const fn material_definitions(mut self, remove: bool) -> Self {
+        self.material_definitions = remove;
         self
     }
 }

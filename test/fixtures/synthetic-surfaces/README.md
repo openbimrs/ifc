@@ -102,3 +102,8 @@ The generated files state a 2D `TrueNorth`, a `NOCHANGE` owner-history change
 action and a representation type that admits all of the body's items; a
 product's items that no single type admits (the bounding box, the curve set)
 ride in their own representation.
+
+`synthetic_annotation_fill_area.ifc` is hand-authored (#642): one
+`IfcAnnotation` whose `IfcAnnotationFillArea` is a 4 x 3 m rectangle less a
+circle of radius 0.5 m about (1, 1), in millimetres and 2D curves, so its area
+is `12 - pi / 4` m2.
