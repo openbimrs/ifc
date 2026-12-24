@@ -11,7 +11,7 @@ Schema conformance: WHERE rules, cardinality, GUID and reference integrity.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.8.2 (2026-10-28) |
+| Latest release | 0.8.3 (2026-12-24) |
 | Registries | [crates.io `ifc-validate`](https://crates.io/crates/ifc-validate) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `validate` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_validate/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-validate) |
@@ -43,10 +43,12 @@ so parsing is permissive and validation is an explicit, separate pass.
 
 ## Changes
 
-Latest release, 0.8.2 (2026-10-28):
+Latest release, 0.8.3 (2026-12-24):
 
-### Changed
+### Changed (#600)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- The INVERSE cardinality check and the EXPRESS rules read the reverse index the model already keeps, when there is one, instead of building another.
+
+Semver: patch.
 
 Full history: [`crates/ifc-validate/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-validate/CHANGELOG.md)

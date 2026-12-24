@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-24
+
 ### Added (#601)
 
 - `Model::remove_many` removes many entities in one pass over the file order, the type buckets and the reverse index, with the result of `remove` for each in turn. A run of `Edit::Remove` in a `Transaction` uses it, and undo and redo restore a batch in one pass: 10,000 walls of 100,000 commit in 0.36 s instead of 83 s ([baseline](https://github.com/openbimrs/ifc/blob/main/benchmarks/baseline.md)).
@@ -267,7 +269,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-model-v0.4.8...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-model-v0.4.9...HEAD
+[0.4.9]: https://github.com/openbimrs/ifc/releases/tag/ifc-model-v0.4.9
 [0.4.8]: https://github.com/openbimrs/ifc/releases/tag/ifc-model-v0.4.8
 [0.4.7]: https://github.com/openbimrs/ifc/releases/tag/ifc-model-v0.4.7
 [0.4.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-model-v0.4.6

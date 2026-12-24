@@ -11,7 +11,7 @@ The OpenBim.Ifc NuGet package: .NET bindings for openbim-ifc over its versioned 
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.13.0 (2026-11-09) |
+| Latest release | 0.14.0 (2026-12-24) |
 | Registries | [NuGet `OpenBim.Ifc`](https://www.nuget.org/packages/OpenBim.Ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_dotnet/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-dotnet/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-dotnet) |
@@ -44,23 +44,13 @@ The behaviour is tested from C# against the packed `.nupkg` by
 
 ## Changes
 
-Latest release, 0.13.0 (2026-11-09):
+Latest release, 0.14.0 (2026-12-24):
 
-### Changed (wire format 1.5)
+### Added (#637, #639, #721)
 
-- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+- `AuthorOp.ReassignClass` and `AuthorOp.RemoveRelationship`.
+- `IfcModel.SetProperties(edits, si)`: an overload that reads numbers in SI.
 
-### Added (#603)
-
-- `SurfaceColour.Source` can be `materialSet`, `SourceEntity` then the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)), and the new last parameter `SourceMaterials` lists the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); empty for other sources.
-- Needs the C library of ABI 0.1.24.
-
-Semver: minor (pre-1.0 breaking: a record parameter is added).
-
-### Changed (#651)
-
-- `representation` accepts `Reference`, the void geometry of an IFC4 Reference View opening.
-
-Semver: patch (additive).
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc-dotnet/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-dotnet/CHANGELOG.md)

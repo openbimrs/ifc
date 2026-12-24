@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-24
+
 ### Added (#722)
 
 - `ProjectToMap::project_point` carries a map point back into project metres: the inverse of `map_point`, with the rotation, `Scale`, unit factors and the IFC4X3 per-axis factors undone. Refused with `GeorefError::NonFiniteCoordinate` and `GeorefError::SingularOperation`.
@@ -290,7 +292,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-georef-v0.8.3...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-georef-v0.8.4...HEAD
+[0.8.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.4
 [0.8.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.3
 [0.8.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.2
 [0.8.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.1

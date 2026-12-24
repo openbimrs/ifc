@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-24
+
 ### Tests (#453)
 
 - `tests/mapped_operators.rs` pins mapped swept solids under mirroring and non-uniform `IfcCartesianTransformationOperator3D`s: volume, centroid, bounds and a right side out surface against closed forms. They already lowered exactly, through a non-rigid instance.
@@ -2635,7 +2637,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.34.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.35.0...HEAD
+[0.35.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.0
 [0.34.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.1
 [0.34.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.0
 [0.33.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.33.0

@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Changed (#571)
 
 - Breaking: `add_owner_history` takes the model's release `Schema` as its second argument and checks `ChangeAction` against that release's `IfcChangeActionEnum`, refusing with `AuthorError::NotEnumerationMember` instead of `TypeMismatch`. On IFC2X3 `MODIFIEDADDED` and `MODIFIEDDELETED` are now accepted and `NOTDEFINED`, which that release does not declare, is refused. The constant is written in upper case.
@@ -153,7 +155,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-author-v0.4.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-author-v0.5.0...HEAD
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.5.0
 [0.4.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.2
 [0.4.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.1
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.0

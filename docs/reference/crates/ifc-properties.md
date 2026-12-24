@@ -11,7 +11,7 @@ Property sets, quantities, and unit resolution. No geometry.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.11.0 (2026-12-23) |
+| Latest release | 0.11.1 (2026-12-24) |
 | Registries | [crates.io `ifc-properties`](https://crates.io/crates/ifc-properties) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `properties` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_properties/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-properties) |
@@ -44,17 +44,18 @@ standard Psets are data here rather than hand-written tables.
 
 ## Changes
 
-Latest release, 0.11.0 (2026-12-23):
+Latest release, 0.11.1 (2026-12-24):
 
-### Added (#546)
+### Added (#594)
 
-- `ExactSetKind` (`PropertySet`, `QuantitySet`, `Predefined`, `MaterialProperties`) on `ExactProperty::set_kind` and `ExactPropertySetEntry::kind`, so a caller can tell an `IfcPropertySet` from an `IfcElementQuantity` of the same name.
-- `exact_property_of_kind`, `exact_properties_of_kind_where` and `exact_property_sets_of_kind_where`, and the same methods on `PropertyIndex`: read only the sets of one kind, so a same-named set of another kind can neither answer nor make the answer ambiguous.
+- `ConversionUnit::symbol`: the symbol to show with a value (`mm`, `m²`, `kPa`, `°C`, `W/(m²·K)`, `ft`), for an `IfcSIUnit`, a named conversion-based unit and an `IfcDerivedUnit` by its elements. `None` where there is no agreed one (gallon, ton) and where a unit's name contradicts its dimensions or its factor (`minute` as a plane angle).
 
-### Changed (#546)
+Semver: minor (additive).
 
-- A property set and a quantity set of one name on one source are no longer refused as `DuplicateMatchingSets` before their members are read. `exact_property` answers from the one set that holds the requested property, and still refuses `DuplicateMatchingSets` when both hold it; the enumerations list both sets, each with its kind, and refuse only a selected member both hold. Two sets of one kind and one name on one source are refused as before.
+### Changed (#685)
 
-Semver: minor (pre-1.0: additive API on `#[non_exhaustive]` types; a refusal becomes an answer).
+- After a lenient read, a unit the project does not declare is refused as `IncompleteModel` instead of `NoProjectUnit` when a skipped record names an id a kept record holds: the skip may have swallowed the record that declares it.
+
+Semver: patch (a stricter verdict on damaged models).
 
 Full history: [`crates/ifc-properties/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-properties/CHANGELOG.md)

@@ -40,10 +40,10 @@
           "url": "https://crates.io/crates/ifc-author"
         }
       ],
-      "released": "0.4.2",
-      "released_date": "2026-10-28",
+      "released": "0.5.0",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.4.2"
+      "version": "0.5.0"
     },
     "ifc-classification": {
       "description": "Classification systems, document references, libraries, external references.",
@@ -130,10 +130,10 @@
           "url": "https://crates.io/crates/ifc-geometry"
         }
       ],
-      "released": "0.34.1",
-      "released_date": "2026-11-09",
+      "released": "0.35.0",
+      "released_date": "2026-12-24",
       "status": "partial",
-      "version": "0.34.1"
+      "version": "0.35.0"
     },
     "ifc-georef": {
       "description": "Georeferencing: map conversion, coordinate reference systems, site placement.",
@@ -145,10 +145,10 @@
           "url": "https://crates.io/crates/ifc-georef"
         }
       ],
-      "released": "0.8.3",
-      "released_date": "2026-11-09",
+      "released": "0.8.4",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.8.3"
+      "version": "0.8.4"
     },
     "ifc-material": {
       "description": "Material definitions: layer sets, profile sets, constituents, usage.",
@@ -160,10 +160,10 @@
           "url": "https://crates.io/crates/ifc-material"
         }
       ],
-      "released": "0.6.4",
-      "released_date": "2026-10-30",
+      "released": "0.6.5",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.6.4"
+      "version": "0.6.5"
     },
     "ifc-model": {
       "description": "The IFC entity graph: storage and structural queries, free of domain semantics and serialization.",
@@ -175,10 +175,10 @@
           "url": "https://crates.io/crates/ifc-model"
         }
       ],
-      "released": "0.4.8",
-      "released_date": "2026-11-09",
+      "released": "0.4.9",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.4.8"
+      "version": "0.4.9"
     },
     "ifc-occurrence": {
       "description": "Built element and distribution occurrence classes and their type pairing.",
@@ -205,10 +205,10 @@
           "url": "https://crates.io/crates/ifc-properties"
         }
       ],
-      "released": "0.11.0",
-      "released_date": "2026-12-23",
+      "released": "0.11.1",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.11.0"
+      "version": "0.11.1"
     },
     "ifc-resource": {
       "description": "Construction resources: labour, equipment, material, crew, subcontract.",
@@ -265,10 +265,10 @@
           "url": "https://crates.io/crates/ifc-spatial"
         }
       ],
-      "released": "0.6.2",
-      "released_date": "2026-10-28",
+      "released": "0.6.3",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.6.2"
+      "version": "0.6.3"
     },
     "ifc-step": {
       "description": "STEP physical file (ISO 10303-21) codec for the IFC model.",
@@ -355,10 +355,10 @@
           "url": "https://crates.io/crates/ifc-template-catalog"
         }
       ],
-      "released": "0.4.5",
-      "released_date": "2026-11-09",
+      "released": "0.4.6",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     "ifc-validate": {
       "description": "Schema conformance: WHERE rules, cardinality, GUID and reference integrity.",
@@ -370,10 +370,10 @@
           "url": "https://crates.io/crates/ifc-validate"
         }
       ],
-      "released": "0.8.2",
-      "released_date": "2026-10-28",
+      "released": "0.8.3",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.8.2"
+      "version": "0.8.3"
     },
     "ifc-xml": {
       "description": "ifcXML (ISO 10303-28) codec for the IFC model.",
@@ -400,10 +400,10 @@
           "url": "https://crates.io/crates/openbim-ifc"
         }
       ],
-      "released": "0.43.0",
-      "released_date": "2026-12-23",
+      "released": "0.44.0",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.43.0"
+      "version": "0.44.0"
     },
     "openbim-ifc-binding-core": {
       "description": "Host-independent core shared by the openbim-ifc language bindings (WebAssembly, C ABI, Python).",
@@ -421,13 +421,13 @@
         {
           "package": "openbim_ifc",
           "registry": "GitHub release",
-          "url": "https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.21"
+          "url": "https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.22"
         }
       ],
-      "released": "0.1.21",
-      "released_date": "2026-11-09",
+      "released": "0.1.22",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.1.21"
+      "version": "0.1.22"
     },
     "openbim-ifc-cli": {
       "description": "The openbim-ifc command: validate, convert, inspect, query and edit IFC files (STEP, ifcXML and ifcZIP), and exchange their values as CSV, TSV or XLSX tables, from a shell or CI.",
@@ -439,10 +439,10 @@
           "url": "https://crates.io/crates/openbim-ifc-cli"
         }
       ],
-      "released": "0.6.0",
-      "released_date": "2026-10-28",
+      "released": "0.6.1",
+      "released_date": "2026-12-24",
       "status": "partial",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     "openbim-ifc-dotnet": {
       "description": "The OpenBim.Ifc NuGet package: .NET bindings for openbim-ifc over its versioned C ABI.",
@@ -454,10 +454,10 @@
           "url": "https://www.nuget.org/packages/OpenBim.Ifc"
         }
       ],
-      "released": "0.13.0",
-      "released_date": "2026-11-09",
+      "released": "0.14.0",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.13.0"
+      "version": "0.14.0"
     },
     "openbim-ifc-py": {
       "description": "Python bindings for openbim-ifc: read, edit and write IFC STEP files from Python.",
@@ -469,10 +469,10 @@
           "url": "https://pypi.org/project/openbim-ifc/"
         }
       ],
-      "released": "0.16.0",
-      "released_date": "2026-11-09",
+      "released": "0.17.0",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.16.0"
+      "version": "0.17.0"
     },
     "openbim-ifc-wasm": {
       "description": "WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from JavaScript.",
@@ -484,10 +484,10 @@
           "url": "https://www.npmjs.com/package/@openbim/ifc"
         }
       ],
-      "released": "0.16.0",
-      "released_date": "2026-11-09",
+      "released": "0.17.0",
+      "released_date": "2026-12-24",
       "status": "implemented",
-      "version": "0.16.0"
+      "version": "0.17.0"
     }
   },
   "crates": {

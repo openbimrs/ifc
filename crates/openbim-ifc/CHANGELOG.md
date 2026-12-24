@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-24
+
 ### Added (#485)
 
 - `AuthoringOptions::owner` (`with_owner`): who makes the changes of a batch, with what and when. Every `IfcRoot` it creates without an `OwnerHistory` gets one `ADDED` history for the batch, every one it changes a `MODIFIED` one with the user, the application and the time, keeping its owner and creation date; histories other roots still use are not touched. IFC2X3, which requires an `OwnerHistory`, needs none stated per operation then. Off by default.
@@ -1756,7 +1758,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.43.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.44.0...HEAD
+[0.44.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.0
 [0.43.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.43.0
 [0.42.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.42.0
 [0.41.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.41.0

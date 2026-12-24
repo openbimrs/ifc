@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-24
+
 ### Added (#618)
 
 - `create_material_styles` with `MaterialStylesDraft`: a material's fill area styles for sections and elevations and its surface style, as the styled representations of one `IfcMaterialDefinitionRepresentation`, each in the sub-context of its `TargetView`. The Plan and Model contexts and their sub-contexts are found, staged ones included, and created only when missing. IFC2X3 is written through `IfcPresentationStyleAssignment`.
@@ -220,7 +222,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-material-v0.6.4...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-material-v0.6.5...HEAD
+[0.6.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.5
 [0.6.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.4
 [0.6.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.3
 [0.6.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.2

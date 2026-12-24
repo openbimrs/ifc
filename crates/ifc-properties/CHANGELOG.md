@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-24
+
 ### Added (#594)
 
 - `ConversionUnit::symbol`: the symbol to show with a value (`mm`, `m²`, `kPa`, `°C`, `W/(m²·K)`, `ft`), for an `IfcSIUnit`, a named conversion-based unit and an `IfcDerivedUnit` by its elements. `None` where there is no agreed one (gallon, ton) and where a unit's name contradicts its dimensions or its factor (`minute` as a plane angle).
@@ -884,7 +886,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-properties-v0.11.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-properties-v0.11.1...HEAD
+[0.11.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.11.1
 [0.11.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.11.0
 [0.10.7]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.7
 [0.10.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.6

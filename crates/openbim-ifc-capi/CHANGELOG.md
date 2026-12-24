@@ -8,6 +8,8 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-24
+
 ### Added (#637, #639, #721)
 
 - The authoring tape carries `REASSIGN_CLASS` and `REMOVE_RELATIONSHIP`.

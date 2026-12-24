@@ -11,7 +11,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.43.0 (2026-12-23) |
+| Latest release | 0.44.0 (2026-12-24) |
 | Registries | [crates.io `openbim-ifc`](https://crates.io/crates/openbim-ifc) |
 | API documentation | [rustdoc](/api/rustdoc/ifc/index.html){target="_self"} · [docs.rs](https://docs.rs/openbim-ifc) |
 | Source | [`crates/openbim-ifc/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc) |
@@ -103,22 +103,122 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 
 ## Changes
 
-Latest release, 0.43.0 (2026-12-23):
+Latest release, 0.44.0 (2026-12-24):
 
-### Added (#625)
+### Added (#485)
 
-- `door_operation_with` and `DoorOperationOptions::derive_without_panels`: opt in to deriving the leaves of a door that carries no `IfcDoorPanelProperties` from its operation type. `SINGLE_SWING_LEFT`/`_RIGHT` gives one leaf of the full width; `DOUBLE_DOOR_SINGLE_SWING` and `DOUBLE_DOOR_DOUBLE_SWING` give two equal leaves at LEFT and RIGHT. Every other operation still refuses with `NoPanelProperties`, and refused operations and a missing `OverallWidth` stay refused. `door_operation` is unchanged and refuses as before.
+- `AuthoringOptions::owner` (`with_owner`): who makes the changes of a batch, with what and when. Every `IfcRoot` it creates without an `OwnerHistory` gets one `ADDED` history for the batch, every one it changes a `MODIFIED` one with the user, the application and the time, keeping its owner and creation date; histories other roots still use are not touched. IFC2X3, which requires an `OwnerHistory`, needs none stated per operation then. Off by default.
 
-### Changed (#625)
+### Changed (breaking)
 
-- Breaking: `DoorOperation::panel_source` is now `PanelSource` instead of `ExactSource`: `PanelSource::Stated { source }` carries the former value, and `PanelSource::OperationType` marks derived leaves (the operation type's origin stays in `operation_source`). `Leaf::panel_set` is now `Option<EntityId>`: `Some` for every stated leaf, `None` for a derived one. Migrate `op.panel_source` to `PanelSource::Stated { source } => source` and `leaf.panel_set` to `leaf.panel_set.expect(..)` or a match.
+- `AuthoringOptions` is no longer `Copy`: it holds the owner.
 
-Semver: minor (pre-1.0 breaking).
+Semver: minor (0.x breaking).
 
-### Changed (#546)
+### Added (#484)
 
-- `ifc::properties` (from `ifc-properties`): a property set and a quantity set of one name on one object no longer refuse every exact lookup; the set that holds the requested property answers, and both holding it is still refused. `ExactSetKind` on `ExactProperty` and `ExactPropertySetEntry`, and `*_of_kind` lookups that read one kind only.
+- `AuthorOp::PlaceProduct`: a product put where a 4x4 matrix says, relative to the world or to its parent placement, written as an orthonormal `IfcAxis2Placement3D` in the project's units (metres in an SI batch). What hangs from its placement follows, or keeps its place in the world with `PlacementChildren::Stay`; openings and other feature elements always follow. A shared placement is left to the products that share it. A matrix that scales, shears or mirrors is `InvalidPlacement`.
 
-Semver: minor (follows `ifc-properties`).
+### Added (#618, #619)
+
+- `library::contents`: each `IfcProjectLibrary` with its `IfcLibraryInformation`, the definitions it declares, the materials tied to a reference into it and the presentation styles those are drawn with, layer, profile and constituent sets included. A library declared twice, a definition two libraries declare, a reference into another or no library and dangling links are `LibraryAnomaly`s beside the result.
+- `material::create_material_styles` (from `ifc-material`): a material's section, elevation and shading styles in the contexts of their views.
+
+Semver: minor (additive).
+
+### Changed (breaking) (#567)
+
+- Property edits create a `Pset_` or `Qto_` set only when the release's catalog holds one of that name (exactly spelled) and it applies to the object: its entity or a supertype, a type object standing for its occurrences, narrowed to the `PredefinedType` the object or its type states. Otherwise the edit is `PropertyEditFailure::Template`, naming what the set applies to. Sets the object or its type already states stay editable, and a set the catalog lists without any entity is not checked. A set of your own needs a name without the reserved prefix.
+
+Semver: minor (0.x breaking).
+
+### Added (#452)
+
+- Bodies whose profile is bounded by a circle, an ellipse, a B-spline or a trimmed curve, or by a composite with ellipse or B-spline pieces, mesh instead of being refused.
+
+Semver: minor (additive).
+
+### Added (#643)
+
+- `product_instances`: product Bodies as instances of shared meshes, for a viewer that draws a type placed many times once. `sources` are the shared meshes (`f32` positions in the representation's coordinates), `products` their occurrences with an `f64` transform, the colour, the items a product has of its own and its openings.
+
+Semver: minor (additive).
+
+### Performance (#707)
+
+- `material_layer_meshes` of a wall or slab that is one extrusion takes 0.07 ms instead of 0.9 ms; volumes and closure are the same, the triangulation may differ.
+
+### Fixed (#747)
+
+- L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.
+
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshes where the file puts it, no longer half its base away.
+
+### Added (#641)
+
+- `CsgOperand` and `CsgPrimitive`, the CSG tree of `BodyItem::csg` in `body_description`.
+
+Semver: minor (additive).
+
+### Added (#569)
+
+- `RemoveProductOptions::material_definitions`: a removed product takes the material definitions only it uses with it, down to the materials, with their profiles, representations and properties. One that anything else names, a library reference included, is kept as `KeepReason::Shared`. Off by default.
+
+Semver: minor (additive).
+
+### Added (#710, #642, #459)
+
+- `ProductCurves::fill_areas`: each `IfcAnnotationFillArea` as `ProductFillArea { item, outer, inner }`, polylines in the product's frame. A refused boundary refuses the product.
+- `product_meshes_for` meshes an `IfcAnnotationFillArea` as a planar surface instead of refusing the product, and the IFC2X3 crane rail section `IfcCraneRailAShapeProfileDef` meshes.
+
+Semver: minor (additive).
+
+### Added (#711)
+
+- `product_meshes_with(model, products, ProductMeshOptions)`: the meshes of `product_meshes` with the representation (`purpose`) and `body: LayerBody` chosen. `LayerBody::Net` subtracts each product's openings; the frame, the `f32` narrowing and the colour are those of the gross mesh. `ProductMesh` gains `openings` and `taken_as_applied`. `LayerBody` is available with `mesh` alone.
+
+### Added (#712)
+
+- With `geometry-wire`: `product_net_graphs(model, products, NetOptions)`, the net Body as a neutral geometry graph whose roots are the gross Body and the Body after each opening, in order.
+
+### Added (#665, #722)
+
+- Through `ifc-geometry` and `ifc-georef`: net meshes per Body item, and `ProjectToMap::project_point`.
+
+Semver: minor (additive).
+
+### Changed (#598, #599, #600, #602)
+
+- Edits of large models cost less. An append finds the entities it may reuse by hash instead of comparing every one of a type (1,000 materials into 100,000: 41 ms instead of 16.5 s), and looks a `GlobalId` that does not parse up in one scan per batch. Property edits use the reverse and `GlobalId` indexes the model keeps. Which entity is reused or refused is unchanged.
+
+Semver: patch.
+
+### Changed (#671)
+
+- `AuthorOp::Remove` refuses with `AuthoringFailure::RelationshipRequired` when a relationship removed with the entity was the last to fill another entity's mandatory inverse, instead of committing an invalid model: a voided wall while its opening stays (`VoidsElements`), or from IFC4 on a wall while its own material layer set usage stays (`AssociatedTo`). Remove the other entity first, or use `RemoveProduct`, which takes both along. `AuthorOp::RemoveRelationship` refuses the same way.
+
+### Fixed (#674)
+
+- SI property edits convert the published properties that state a temperature difference by the unit's factor alone, without the Celsius offset: `CoolingTemperatureDelta` and `HeatingTemperatureDelta` of `Pset_AirSideSystemInformation`, and the accuracy of the fire, heat and temperature sensor sets.
+
+### Changed (#571, #653, #685, #694)
+
+- Through `ifc-author`, `ifc-geometry` and `ifc-properties`: owner-history change actions are checked against the release; `product_bounds` ignores unreferenced points; parameters on indexed poly-curves and B-splines are not scaled as lengths; an undeclared unit in a damaged model may be reported as incomplete.
+
+Semver: minor (a removal that committed an invalid model is refused).
+
+### Changed (kernel floors, #714)
+
+- Geometry through `ifc-geometry`'s raised kernel floors (`axiolid-mesh-compile` 0.3.54): advanced faces on revolved and linearly extruded surfaces and through a sphere pole now mesh.
+
+Semver: follows `ifc-geometry`.
+
+### Added (#721)
+
+- `AuthorOp::RemoveRelationship` removes an `IfcRelationship` with the resources only it uses, by the cascade rules of `RemoveProduct`: a space boundary goes with its `ConnectionGeometry`, a property set with its last relationship. Shared resources, related objects and definitions stay and are reported in the `RemovalReport`; nothing else unreferenced is touched. Another relationship's optional reference to it (`ParentBoundary`, `CorrespondingBoundary`) is unset and that relationship reported as detached.
+
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc/CHANGELOG.md)
