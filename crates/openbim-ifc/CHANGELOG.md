@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#643)
+
+- `product_instances`: product Bodies as instances of shared meshes, for a viewer that draws a type placed many times once. `sources` are the shared meshes (`f32` positions in the representation's coordinates), `products` their occurrences with an `f64` transform, the colour, the items a product has of its own and its openings.
+
+Semver: minor (additive).
+
 ### Fixed (#747)
 
 - L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.

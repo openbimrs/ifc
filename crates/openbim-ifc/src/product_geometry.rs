@@ -27,6 +27,7 @@ use ifc_model::{EntityId, Model};
 mod colour;
 mod curves;
 mod graph;
+mod instances;
 mod layer_meshes;
 mod layers;
 mod mesh;
@@ -40,6 +41,11 @@ pub use curves::{
 };
 #[cfg(feature = "geometry-wire")]
 pub use graph::{product_graphs, product_net_graphs, ProductGraph, ProductNetGraph};
+#[cfg(feature = "mesh")]
+pub use instances::{
+    product_instances, BodyInstance, InstancedProduct, ProductInstances, SharedMesh,
+    SharedTriangles,
+};
 #[cfg(all(feature = "material", feature = "mesh"))]
 pub use layer_meshes::{material_layer_meshes, MaterialLayerMesh, MaterialLayerMeshes};
 #[cfg(feature = "material")]

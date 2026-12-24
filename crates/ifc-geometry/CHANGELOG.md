@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#643)
+
+- With `compile`: `compile_instanced_bodies(_with)` meshes each mapped representation once, in its own coordinates, and gives every product its `BodyInstance`s (`IfcMappedItem`, `IfcRepresentationMap`, transform to world), the items that are not mapped and the openings that void it. `InstancedBody::is_shared` says whether the instances alone are the Body.
+- `openings_by_host`: the openings of every voided element in one scan.
+
+Semver: minor (additive).
+
 ### Fixed (#747)
 
 - `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.
