@@ -87,6 +87,12 @@ fn own_quantities_come_first_and_are_of_one_type() {
 #40=IFCQUANTITYVOLUME('a',$,$,2.,$);\n#41=IFCQUANTITYVOLUME('b',$,$,5.,$);
 #42=IFCQUANTITYCOUNT('c',$,$,5,$);";
     assert_total(&item("(#30)", "(#40,#41)", value), 21.0);
+    // Per the unit the quantity states, which the project need not assign.
+    let hours = "#30=IFCCOSTVALUE($,$,IFCMONETARYMEASURE(3.),$,$,$,$,$,$,$);
+#40=IFCQUANTITYTIME('a',$,#41,2.5,$);
+#41=IFCCONVERSIONBASEDUNIT(#42,.TIMEUNIT.,'HOUR',#43);\n#42=IFCDIMENSIONALEXPONENTS(0,0,1,0,0,0,0);
+#43=IFCMEASUREWITHUNIT(IFCTIMEMEASURE(3600.),#44);\n#44=IFCSIUNIT(*,.TIMEUNIT.,$,.SECOND.);";
+    assert_total(&item("(#30)", "(#40)", hours), 7.5);
     let mixed = cost(&item("(#30)", "(#40,#42)", value));
     assert!(
         matches!(mixed, Err(CostingError::MixedQuantities { .. })),
@@ -221,6 +227,12 @@ fn work_follows_from_productivity() {
     assert!((work.work - 40.0 * hour).abs() < 1e-6, "{}", work.work);
     assert!((work.duration - 20.0 * hour).abs() < 1e-6);
     assert_eq!((work.usage, work.stated_work), (2.0, Some(40.0 * hour)));
+    // Wall B alone states cm², the productivity m²: 15 m² are 24 hours.
+    let one = CREW.replace("(#72),$,#10)", "(#72),$,#11)");
+    let name =
+        "#78=IFCPROPERTYSINGLEVALUE('BaseQuantityProducedName',$,IFCLABEL('NetSideArea'),$);";
+    let one = work_of(&model("IFC4", &format!("{one}{name}")), EntityId(70)).expect("computes");
+    assert!((one.work - 24.0 * hour).abs() < 1e-6, "{}", one.work);
     // Two walls at 5 in 8 hours.
     let count = work_of(&crew("Count"), EntityId(70)).expect("computes");
     assert!((count.work - 3.2 * hour).abs() < 1e-6);

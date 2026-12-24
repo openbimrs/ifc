@@ -78,6 +78,7 @@ openbim-ifc = { workspace = true, features = [
     "doctor",
     "selector",
     "sheet-xlsx",
+    "cost-sheet",
 ] }
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
 

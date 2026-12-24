@@ -11,7 +11,8 @@ use super::CostingError;
 pub struct ItemQuantity {
     /// The measure, such as `IFCAREAMEASURE`; `IFCCOUNTMEASURE` for pieces.
     pub measure: String,
-    /// The total in the project's unit.
+    /// The total in the unit the quantities state, or in the project's when
+    /// they state different ones. A unit cost without a basis is per this unit.
     pub value: f64,
     /// The total in SI units.
     pub si: f64,
@@ -29,6 +30,8 @@ pub(super) struct Sum<'m> {
     model: &'m Model,
     owner: EntityId,
     total: Option<ItemQuantity>,
+    /// The one unit of all quantities so far, in SI; `None` once they differ.
+    scale: Option<f64>,
 }
 
 impl<'m> Sum<'m> {
@@ -37,6 +40,7 @@ impl<'m> Sum<'m> {
             model,
             owner,
             total: None,
+            scale: None,
         }
     }
 
@@ -52,6 +56,10 @@ impl<'m> Sum<'m> {
                 entity: quantity,
                 error,
             })?;
+        self.scale = match &self.total {
+            None => Some(resolved.scale),
+            Some(_) => self.scale.filter(|scale| *scale == resolved.scale),
+        };
         let total = self.total.get_or_insert_with(|| ItemQuantity {
             measure: measure.to_owned(),
             value: 0.0,
@@ -137,13 +145,17 @@ impl<'m> Sum<'m> {
         let Some(mut total) = self.total else {
             return Ok(None);
         };
-        let project = exact_unit(self.model, &total.measure, None);
-        let scale = project
-            .map_err(|error| CostingError::Unit {
-                entity: self.owner,
-                error,
-            })?
-            .scale;
+        let scale = match self.scale {
+            Some(scale) => scale,
+            None => {
+                exact_unit(self.model, &total.measure, None)
+                    .map_err(|error| CostingError::Unit {
+                        entity: self.owner,
+                        error,
+                    })?
+                    .scale
+            }
+        };
         total.value = total.si / scale;
         total.without = without;
         Ok(Some(total))
