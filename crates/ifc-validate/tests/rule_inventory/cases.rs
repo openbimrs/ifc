@@ -26,6 +26,7 @@ pub fn all() -> Vec<&'static Case> {
         .chain(super::forms::CASES)
         .chain(super::property::CASES)
         .chain(super::rules::CASES)
+        .chain(super::profiles::CASES)
         .collect()
 }
 

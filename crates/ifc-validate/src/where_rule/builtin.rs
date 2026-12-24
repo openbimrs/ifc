@@ -39,6 +39,7 @@ use ifc_schema::{Schema, SchemaVersion};
 
 use super::definitions;
 use super::operand::Site;
+use super::profiles;
 use super::registry::RuleEntry;
 use crate::report::{Finding, Path, Report};
 
@@ -76,7 +77,32 @@ pub fn run(entry: &RuleEntry, model: &Model, schema: &Schema, report: &mut Repor
         "IfcRelAssignsToGroup.NoSelfReference" => {
             no_self_reference(&rule, "RelatingGroup", report);
         }
-        "IfcMaterialLayer.NormalizedPriority" => normalized_material_priority(&rule, report),
+        "IfcMaterialLayer.NormalizedPriority" | "IfcMaterialProfile.NormalizedPriority" => {
+            normalized_material_priority(&rule, report);
+        }
+        "IfcIShapeProfileDef.WR1" | "IfcIShapeProfileDef.ValidFlangeThickness" => {
+            profiles::below(&rule, 2.0, "FlangeThickness", "OverallDepth", report);
+        }
+        "IfcIShapeProfileDef.WR2" | "IfcIShapeProfileDef.ValidWebThickness" => {
+            profiles::below(&rule, 1.0, "WebThickness", "OverallWidth", report);
+        }
+        "IfcIShapeProfileDef.WR3" | "IfcIShapeProfileDef.ValidFilletRadius" => {
+            profiles::i_shape_fillet(&rule, report);
+        }
+        "IfcTShapeProfileDef.WR1" | "IfcTShapeProfileDef.ValidFlangeThickness" => {
+            profiles::below(&rule, 1.0, "FlangeThickness", "Depth", report);
+        }
+        "IfcTShapeProfileDef.WR2" | "IfcTShapeProfileDef.ValidWebThickness" => {
+            profiles::below(&rule, 1.0, "WebThickness", "FlangeWidth", report);
+        }
+        "IfcCardinalPointReference.GreaterThanZero" => {
+            profiles::positive_integer(&rule, "IfcCardinalPointReference", report);
+        }
+        "IfcBeamStandardCase.HasMaterialProfileSetUsage"
+        | "IfcColumnStandardCase.HasMaterialProfileSetUsage"
+        | "IfcMemberStandardCase.HasMaterialProfileSetUsage" => {
+            profiles::has_profile_set_usage(&rule, report);
+        }
         "IfcRelConnectsPathElements.NormalizedRelatingPriorities" => {
             normalized_connection_priorities(&rule, "RelatingPriorities", report);
         }
@@ -351,7 +377,7 @@ fn no_self_reference(rule: &Rule<'_>, relating_attribute: &str, report: &mut Rep
     }
 }
 
-/// Material-layer priority, when set, is in the inclusive 0..=100 range.
+/// The priority of a material layer or profile, when set, is in the inclusive 0..=100 range.
 fn normalized_material_priority(rule: &Rule<'_>, report: &mut Report) {
     for (id, entity) in rule.instances() {
         let site = rule.site(id, entity);
