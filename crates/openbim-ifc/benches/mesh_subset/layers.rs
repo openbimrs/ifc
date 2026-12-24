@@ -8,7 +8,7 @@ pub(crate) fn fixture(name: &str) -> (Model, EntityId) {
         "{}/../../test/fixtures/synthetic-layers/material_layers.ifc",
         env!("CARGO_MANIFEST_DIR")
     );
-    let model = ifc::read_path(path).expect("the fixture reads");
+    let model = ifc::read_path(path.as_ref()).expect("the fixture reads");
     let wall = model
         .iter()
         .find(|(_, entity)| entity.text(2) == Some(name))
