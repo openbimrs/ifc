@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#489)
+
+- `ArithmeticOperator::Modulo`, which IFC4X3 declares. It was read as no operator before. Writing it to another release is refused.
+
+Semver: minor (a new variant of a non-exhaustive enum).
+
 ## [0.5.2] - 2026-10-28
 
 ### Changed

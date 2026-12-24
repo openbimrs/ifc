@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#476)
+
+- `import-costs` and `export-costs`: cost schedules from and to CSV, TSV and XLSX tables.
+
+Semver: minor (additive).
+
 ### Added (#734)
 
 - `doctor`: compare models with a reference, report what is wrong and which fixes fit, and write a fixed model with `--fix`.

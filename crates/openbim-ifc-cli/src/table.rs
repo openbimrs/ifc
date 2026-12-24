@@ -40,7 +40,7 @@ fn format(arg: SheetFormatArg) -> SheetFormat {
 }
 
 /// The format `named` gives, else the one `path`'s extension implies.
-fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat> {
+pub(crate) fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat> {
     named.map(format).or_else(|| {
         path.extension()
             .and_then(|extension| extension.to_str())
@@ -48,7 +48,7 @@ fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat>
     })
 }
 
-fn format_error(path: &Path, error: SheetFormatError) -> CliError {
+pub(crate) fn format_error(path: &Path, error: SheetFormatError) -> CliError {
     let shown = path.display().to_string();
     match error {
         SheetFormatError::FeatureDisabled(_) | SheetFormatError::TooLarge(_) => {
