@@ -489,53 +489,6 @@ fn the_registry_declares_unevaluated_rules() {
     }
 }
 
-/// Every rule marked implemented must actually be evaluated.
-///
-/// The registry is a claim, and a claim can drift from the code: marking a
-/// rule `Implemented` without wiring it into the engine produces exactly the
-/// false assurance the registry was built to prevent. This pins the claim to
-/// the dispatch list in `where_rule::engine`.
-#[test]
-fn every_implemented_rule_is_actually_dispatched() {
-    // The rules `where_rule::evaluate` runs; an unlisted Implemented one fails.
-    const DISPATCHED: &[&str] = &[
-        "global.IfcSingleProjectInstance",
-        "global.UniqueGlobalId",
-        "IfcRelDefinesByProperties.NoRelatedTypeObject",
-        "IfcExternalReference.WR1",
-        "IfcRelSequence.WR1",
-        "IfcRelSequence.AvoidInconsistentSequence",
-        "IfcRelAggregates.NoSelfReference",
-        "IfcRelNests.NoSelfReference",
-        "IfcMaterialLayer.NormalizedPriority",
-        "IfcRelAssignsToActor.NoSelfReference",
-        "IfcRelAssignsToProcess.NoSelfReference",
-        "IfcRelAssignsToProduct.NoSelfReference",
-        "IfcRelAssignsToGroup.NoSelfReference",
-        "IfcRelConnectsPathElements.NormalizedRelatingPriorities",
-        "IfcRelConnectsPathElements.NormalizedRelatedPriorities",
-        "IfcRelSpaceBoundary.CorrectPhysOrVirt",
-        "IfcObject.UniquePropertySetNames",
-        "IfcTypeObject.UniquePropertySetNames",
-        "IfcTypeProduct.WR41",
-        "IfcTypeProduct.ApplicableOccurrence",
-    ];
-    let claimed: Vec<&str> = ifc_validate::where_rule::implemented()
-        .map(|entry| entry.id)
-        .collect();
-    for id in &claimed {
-        assert!(
-            DISPATCHED.contains(id),
-            "{id} is registered as implemented but the engine never runs it"
-        );
-    }
-    assert_eq!(
-        claimed.len(),
-        DISPATCHED.len(),
-        "dispatch list and registry disagree: {claimed:?}"
-    );
-}
-
 /// Every committed IFC4 fixture that is meant to be well-formed validates clean.
 ///
 /// This is the regression that would have caught the SELECT walk bug: a

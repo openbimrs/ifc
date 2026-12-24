@@ -255,7 +255,15 @@ fn validation(workspace: &Workspace) -> Result<String, String> {
             .field("entity")
             .and_then(rust_source::option)
             .and_then(|e| consts.text(e))
-            .map_or_else(|| "(global)".to_owned(), |e| format!("`{e}` and subtypes"));
+            .map_or_else(
+                || match id.split_once('.') {
+                    Some((declared, _)) if declared.starts_with("Ifc") => {
+                        format!("values of `{declared}`")
+                    }
+                    _ => "(global)".to_owned(),
+                },
+                |e| format!("`{e}` and subtypes"),
+            );
         let releases = record
             .field("releases")
             .and_then(|e| consts.variants(e))

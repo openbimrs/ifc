@@ -233,7 +233,7 @@ never means "the rules we did not implement passed".
 
 <!-- COVERAGE:VALIDATION:BEGIN -->
 
-20 of 26 registered rules are evaluated; the rest are reported as unsupported rather than silently passed (`crates/ifc-validate/src/where_rule/registry.rs`). A rule binds its declaring entity and every subtype, and runs only under the releases whose EXPRESS declares it under that id.
+35 of 41 registered rules are evaluated; the rest are reported as unsupported rather than silently passed (`crates/ifc-validate/src/where_rule/registry.rs`). A rule binds its declaring entity and every subtype, and runs only under the releases whose EXPRESS declares it under that id.
 
 | Rule | Constrains | Releases | Evaluated | Why not |
 | --- | --- | --- | --- | --- |
@@ -257,6 +257,21 @@ never means "the rules we did not implement passed".
 | `IfcTypeObject.UniquePropertySetNames` | `IfcTypeObject` and subtypes | IFC4, IFC4X3 | yes |  |
 | `IfcTypeProduct.WR41` | `IfcTypeProduct` and subtypes | IFC2X3 | yes |  |
 | `IfcTypeProduct.ApplicableOccurrence` | `IfcTypeProduct` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcIShapeProfileDef.WR1` | `IfcIShapeProfileDef` and subtypes | IFC2X3 | yes |  |
+| `IfcIShapeProfileDef.ValidFlangeThickness` | `IfcIShapeProfileDef` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcIShapeProfileDef.WR2` | `IfcIShapeProfileDef` and subtypes | IFC2X3 | yes |  |
+| `IfcIShapeProfileDef.ValidWebThickness` | `IfcIShapeProfileDef` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcIShapeProfileDef.WR3` | `IfcIShapeProfileDef` and subtypes | IFC2X3 | yes |  |
+| `IfcIShapeProfileDef.ValidFilletRadius` | `IfcIShapeProfileDef` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcTShapeProfileDef.WR1` | `IfcTShapeProfileDef` and subtypes | IFC2X3 | yes |  |
+| `IfcTShapeProfileDef.ValidFlangeThickness` | `IfcTShapeProfileDef` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcTShapeProfileDef.WR2` | `IfcTShapeProfileDef` and subtypes | IFC2X3 | yes |  |
+| `IfcTShapeProfileDef.ValidWebThickness` | `IfcTShapeProfileDef` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcMaterialProfile.NormalizedPriority` | `IfcMaterialProfile` and subtypes | IFC4, IFC4X3 | yes |  |
+| `IfcCardinalPointReference.GreaterThanZero` | values of `IfcCardinalPointReference` | IFC4, IFC4X3 | yes |  |
+| `IfcBeamStandardCase.HasMaterialProfileSetUsage` | `IfcBeamStandardCase` and subtypes | IFC4 | yes |  |
+| `IfcColumnStandardCase.HasMaterialProfileSetUsage` | `IfcColumnStandardCase` and subtypes | IFC4 | yes |  |
+| `IfcMemberStandardCase.HasMaterialProfileSetUsage` | `IfcMemberStandardCase` and subtypes | IFC4 | yes |  |
 | `IfcDocumentReference.WR1` | `IfcDocumentReference` and subtypes | IFC2X3, IFC4, IFC4X3 | no | not implemented uniformly: IFC2X3 requires INVERSE relationship semantics, which validation does not derive |
 | `IfcRepresentationContextSameWCS` | (global) | IFC2X3, IFC4, IFC4X3 | no | requires geometric evaluation, which validation does not perform |
 | `IfcPolyLoop.WR21` | `IfcPolyLoop` and subtypes | IFC2X3 | no | requires an EXPRESS expression evaluator |

@@ -39,8 +39,8 @@ fn spec_root() -> Option<PathBuf> {
     .find(|path| path.is_dir())
 }
 
-/// What one release declares: WHERE labels and UNIQUE labels per entity
-/// (upper-cased name), and global RULE names.
+/// What one release declares: WHERE labels and UNIQUE labels per entity and
+/// defined type (upper-cased name), and global RULE names.
 #[derive(Default)]
 struct Declared {
     wheres: BTreeMap<String, BTreeSet<String>>,
@@ -65,7 +65,11 @@ fn declared(source: &str) -> Declared {
     for line in source.lines() {
         let trimmed = line.trim();
         let upper = trimmed.to_ascii_uppercase();
-        if let Some(rest) = upper.strip_prefix("ENTITY ") {
+        // A defined type's `TYPE X = Y;` opens a block with WHERE labels too.
+        if let Some(rest) = upper
+            .strip_prefix("ENTITY ")
+            .or_else(|| upper.strip_prefix("TYPE "))
+        {
             let name = rest.trim_end_matches(';').split_whitespace().next();
             entity = name.map(str::to_owned);
             clause = Clause::Other;
@@ -77,7 +81,7 @@ fn declared(source: &str) -> Declared {
             }
             continue;
         }
-        if upper.starts_with("END_ENTITY") {
+        if upper.starts_with("END_ENTITY") || upper.starts_with("END_TYPE") {
             entity = None;
             continue;
         }
@@ -140,6 +144,14 @@ fn declares(release: &Declared, id: &str, entity: Option<&str>) -> bool {
             .uniques
             .get("IFCROOT")
             .is_some_and(|labels| labels.contains("UR1")),
+        // The rule of a defined type, `<type>.<label>`.
+        None if id.starts_with("Ifc") && id.contains('.') => {
+            let (declaring, label) = id.split_once('.').expect("tested above");
+            release
+                .wheres
+                .get(&declaring.to_ascii_uppercase())
+                .is_some_and(|labels| labels.contains(label))
+        }
         None => release
             .globals
             .contains(id.strip_prefix("global.").unwrap_or(id)),
@@ -210,4 +222,66 @@ END_RULE;
     assert_eq!(wheres, ["Named", "WR1"]);
     assert!(parsed.uniques["IFCX"].contains("UR1"));
     assert!(parsed.globals.contains("IfcOne"));
+}
+
+/// Every rule marked implemented must actually be evaluated.
+///
+/// The registry is a claim, and a claim can drift from the code: marking a
+/// rule `Implemented` without wiring it into the engine produces exactly the
+/// false assurance the registry was built to prevent. This pins the claim to
+/// the dispatch list in `where_rule::engine`.
+#[test]
+fn every_implemented_rule_is_actually_dispatched() {
+    // The rules `where_rule::evaluate` runs; an unlisted Implemented one fails.
+    const DISPATCHED: &[&str] = &[
+        "global.IfcSingleProjectInstance",
+        "global.UniqueGlobalId",
+        "IfcRelDefinesByProperties.NoRelatedTypeObject",
+        "IfcExternalReference.WR1",
+        "IfcRelSequence.WR1",
+        "IfcRelSequence.AvoidInconsistentSequence",
+        "IfcRelAggregates.NoSelfReference",
+        "IfcRelNests.NoSelfReference",
+        "IfcMaterialLayer.NormalizedPriority",
+        "IfcRelAssignsToActor.NoSelfReference",
+        "IfcRelAssignsToProcess.NoSelfReference",
+        "IfcRelAssignsToProduct.NoSelfReference",
+        "IfcRelAssignsToGroup.NoSelfReference",
+        "IfcRelConnectsPathElements.NormalizedRelatingPriorities",
+        "IfcRelConnectsPathElements.NormalizedRelatedPriorities",
+        "IfcRelSpaceBoundary.CorrectPhysOrVirt",
+        "IfcObject.UniquePropertySetNames",
+        "IfcTypeObject.UniquePropertySetNames",
+        "IfcTypeProduct.WR41",
+        "IfcTypeProduct.ApplicableOccurrence",
+        "IfcIShapeProfileDef.WR1",
+        "IfcIShapeProfileDef.ValidFlangeThickness",
+        "IfcIShapeProfileDef.WR2",
+        "IfcIShapeProfileDef.ValidWebThickness",
+        "IfcIShapeProfileDef.WR3",
+        "IfcIShapeProfileDef.ValidFilletRadius",
+        "IfcTShapeProfileDef.WR1",
+        "IfcTShapeProfileDef.ValidFlangeThickness",
+        "IfcTShapeProfileDef.WR2",
+        "IfcTShapeProfileDef.ValidWebThickness",
+        "IfcMaterialProfile.NormalizedPriority",
+        "IfcCardinalPointReference.GreaterThanZero",
+        "IfcBeamStandardCase.HasMaterialProfileSetUsage",
+        "IfcColumnStandardCase.HasMaterialProfileSetUsage",
+        "IfcMemberStandardCase.HasMaterialProfileSetUsage",
+    ];
+    let claimed: Vec<&str> = ifc_validate::where_rule::implemented()
+        .map(|entry| entry.id)
+        .collect();
+    for id in &claimed {
+        assert!(
+            DISPATCHED.contains(id),
+            "{id} is registered as implemented but the engine never runs it"
+        );
+    }
+    assert_eq!(
+        claimed.len(),
+        DISPATCHED.len(),
+        "dispatch list and registry disagree: {claimed:?}"
+    );
 }

@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#570)
+
+- Native rules, so `is_conformant` checks them without the EXPRESS text: `IfcIShapeProfileDef` and `IfcTShapeProfileDef` flange, web and fillet rules (IFC2X3 `WR1` to `WR3`, named from IFC4), `IfcMaterialProfile.NormalizedPriority`, `IfcCardinalPointReference.GreaterThanZero`, and IFC4 `Ifc{Beam,Column,Member}StandardCase.HasMaterialProfileSetUsage`. **A file that breaks one of them is no longer conformant.**
+- The rule of a defined type may be registered (`RuleEntry::entity` is `None`, the id names the type).
+
+Semver: minor (more findings).
+
 ### Changed (#600)
 
 - The INVERSE cardinality check and the EXPRESS rules read the reverse index the model already keeps, when there is one, instead of building another.
