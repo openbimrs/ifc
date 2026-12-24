@@ -12,6 +12,18 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
+### Added (#491)
+
+- `schedule_time_controls`: the IFC2X3 `IfcScheduleTimeControl`s of every task in one pass. `Task::schedule_time_controls` reads every assignment each time, which made reading all tasks quadratic.
+
+Semver: minor (additive).
+
 ### Added (#488)
 
 - `critical_path`: a forward and a backward pass over the four sequence types with their lags, on each task's work calendar, in whole days: early and late dates, total and free float, and the critical tasks. What cannot be planned is a `PlanError` naming the task or sequence.

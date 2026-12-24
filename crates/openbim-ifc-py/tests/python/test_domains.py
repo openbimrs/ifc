@@ -8,6 +8,7 @@ import io
 import os
 import unittest
 
+import openbim_ifc
 from openbim_ifc import (
     Bool,
     IfcError,
@@ -16,6 +17,7 @@ from openbim_ifc import (
     ObjectPropertySets,
     PropertySet,
     Real,
+    Text,
     Typed,
     Unknown,
 )
@@ -107,6 +109,35 @@ class Domains(unittest.TestCase):
             .replace(b"FILE_SCHEMA(('IFC4'))", b"FILE_SCHEMA(('IFC4X1'))")
         )
         self.assertCode("unsupported-schema", ifc4x1.property_sets_many)
+
+    def test_schedules_working_days_and_the_critical_path(self):
+        printed = []
+        print = printed.append  # noqa: A001
+        path = os.path.join(FIXTURES, "synthetic-schedule", "schedule_ifc4.ifc")
+        # docs:snippet py-schedule
+        model = openbim_ifc.open(path)
+        schedule = model.schedule()
+        names = {task.id: task.name for task in schedule.tasks}
+        plan = model.critical_path("2027-01-04", schedule.controls[0].id)
+        for task in plan.tasks:
+            mark = "critical" if task.is_critical else f"{task.total_float} days of float"
+            print(f"{names[task.task]}: {task.early_start} to {task.early_finish}, {mark}")
+        calendar = schedule.calendars[0].id
+        print(model.offset_working_days(calendar, "2027-01-05", 1))
+        # docs:end
+        self.assertIn("Excavate: 2027-01-04 to 2027-01-11, critical", printed)
+        self.assertIn("Order windows: 2027-01-04 to 2027-01-07, 9 days of float", printed)
+        self.assertEqual(printed[-1], "2027-01-07")
+        self.assertEqual(plan.finish, "2027-01-20")
+        excavate = next(task for task in schedule.tasks if task.id == 20)
+        self.assertEqual(excavate.times[0].schedule_duration, Text("P5D"))
+        self.assertIsNone(excavate.times[0].early_start)
+        days = model.working_days(calendar, "2027-01-04", "2027-01-08")
+        self.assertEqual([day.date[-2:] for day in days], ["04", "05", "07", "08"])
+        self.assertEqual(days[0].periods, (28800.0, 43200.0, 46800.0, 61200.0))
+        with self.assertRaises(IfcError) as raised:
+            model.critical_path("soon")
+        self.assertEqual(raised.exception.code, "invalid-value")
 
     def test_spatial_tree_systems_cost_and_georeferencing(self):
         tree = fixture("synthetic-properties/synthetic_properties.ifc").spatial_tree()

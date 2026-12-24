@@ -1730,6 +1730,37 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_create_entity(OpenbimIfcModel model,
                                                       uint64_t *out_id);
 
 /**
+ * Early and late dates, float and the critical path of the tasks of
+ * `schedule`, or of every task for 0, when work can begin on `start`
+ * (`YYYY-MM-DD` in UTF-8): one `CriticalPath` record, finish and tasks (`LIST`
+ * of `PlannedTask`: task, calendar or `NULL`, duration in days, early start,
+ * early finish, late start, late finish, total float, free float, is
+ * critical), a predecessor before its successors.
+ *
+ * Everything is planned in whole days, from the tasks' durations, their
+ * calendars and the sequences; dates the file states are not constraints. A
+ * calendar assigned to a schedule counts only when that schedule is named:
+ * without it, a task that has none of its own works every day.
+ * `InvalidValue` for a start that is no date; `InvalidModel` for a task or
+ * sequence that cannot be planned: a loop, no duration, or one that is not
+ * whole days; `MissingEntity`, `WrongEntityType`, `FeatureDisabled`.
+ *
+ * # Safety
+ * `start` valid for `start_len` reads; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_critical_path(OpenbimIfcModel model,
+                                                      const uint8_t *start,
+                                                      size_t start_len,
+                                                      uint64_t schedule,
+                                                      OpenbimIfcValueNode *nodes,
+                                                      size_t node_capacity,
+                                                      size_t *out_nodes_required,
+                                                      uint8_t *strings,
+                                                      size_t string_capacity,
+                                                      size_t *out_strings_required);
+
+/**
  * Every dangling reference as `(from, to)` pairs, flattened: element
  * `2k` is a referencing id, `2k+1` the missing id it points to.
  *
@@ -1982,6 +2013,26 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_material(OpenbimIfcModel model,
                                                  uint8_t *strings,
                                                  size_t string_capacity,
                                                  size_t *out_strings_required);
+
+/**
+ * The `days`-th working day after `date`, before it when negative, `date`
+ * itself for 0, as a NUL-terminated `YYYY-MM-DD`.
+ *
+ * Refused as `openbim_ifc_v0_1_model_working_days` is, and with `OutOfRange`
+ * when 100 years go by without another working day.
+ *
+ * # Safety
+ * `date` valid for `date_len` reads; otherwise as for
+ * `openbim_ifc_v0_1_model_write`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_offset_working_days(OpenbimIfcModel model,
+                                                            uint64_t calendar,
+                                                            const uint8_t *date,
+                                                            size_t date_len,
+                                                            int64_t days,
+                                                            uint8_t *buffer,
+                                                            size_t capacity,
+                                                            size_t *out_required);
 
 /**
  * Read the STEP file at `path` (UTF-8, `path_len` bytes, no NUL needed)
@@ -2561,6 +2612,44 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_resolve_unit(OpenbimIfcModel model,
                                                      size_t *out_strings_required);
 
 /**
+ * Every work plan and schedule, task, sequence, calendar and event as one
+ * `Schedule` record: controls, tasks, sequences, calendars and events, each a
+ * `LIST`. Dates and durations are as authored: ISO 8601 `TEXT` in IFC4 and
+ * IFC4X3; in IFC2X3 a `REF` to a date record, and a `REAL` in the project's
+ * time unit; `NULL` when unset.
+ *
+ * `WorkControl`: id, global id, type name, name, description, identification,
+ * purpose, predefined type, creation date, start time, finish time, duration,
+ * total float, tasks (`LIST` of `REF`). `ScheduledTask`: id, global id, name,
+ * description, identification, long description, status, work method, is
+ * milestone, priority, predefined type, parent, children (`LIST` of `REF`),
+ * times (`LIST` of `TaskTime`). `TaskTime`: id, control (IFC2X3's schedule),
+ * duration type, schedule duration, start and finish, early start, late
+ * finish, free float, total float, is critical, actual duration, start and
+ * finish, completion. `TaskSequence`: id, predecessor, successor, sequence
+ * type, lag (typed), lag type. `WorkCalendar`: id, global id, name,
+ * identification, predefined type, working times, exception times (`LIST`s of
+ * `WorkTime`). `WorkTime`: id, name, start, finish, recurrence
+ * (`RecurrencePattern` or `NULL`). `RecurrencePattern`: id, recurrence type,
+ * days, weekdays, months (`LIST`s of `INTEGER`), position, interval,
+ * occurrences, time periods (`LIST` of `[start, end]`). `ScheduledEvent`: id,
+ * global id, name, identification, predefined type, trigger, actual, early,
+ * late, scheduled.
+ *
+ * `UnsupportedSchema`, `FeatureDisabled`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_schedule(OpenbimIfcModel model,
+                                                 OpenbimIfcValueNode *nodes,
+                                                 size_t node_capacity,
+                                                 size_t *out_nodes_required,
+                                                 uint8_t *strings,
+                                                 size_t string_capacity,
+                                                 size_t *out_strings_required);
+
+/**
  * The first `FILE_SCHEMA` token as a NUL-terminated string, or `NoValue`.
  *
  * # Safety
@@ -2828,6 +2917,36 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_validate_express(OpenbimIfcModel model,
                                                          uint8_t *strings,
                                                          size_t string_capacity,
                                                          size_t *out_strings_required);
+
+/**
+ * The days from `from` to `to` (`YYYY-MM-DD` in UTF-8, both included) that the
+ * `IfcWorkCalendar` `calendar` works: a `LIST` of `WorkingDay` records, date,
+ * seconds worked, and periods (`LIST` of `REAL`s: start and end in seconds
+ * since midnight, one stretch after the other); `out_count` gets their number.
+ *
+ * `MissingEntity`; `WrongEntityType` for no calendar; `InvalidValue` for text
+ * that is no date; `OutOfRange` for more than 100 years; `Unsupported` for a
+ * recurrence by count, which the standard does not define; `InvalidModel` for
+ * a calendar that contradicts itself or states no working times;
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `from` and `to` valid for their lengths; `out_count` valid for one write;
+ * otherwise as for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_working_days(OpenbimIfcModel model,
+                                                     uint64_t calendar,
+                                                     const uint8_t *from,
+                                                     size_t from_len,
+                                                     const uint8_t *to,
+                                                     size_t to_len,
+                                                     size_t *out_count,
+                                                     OpenbimIfcValueNode *nodes,
+                                                     size_t node_capacity,
+                                                     size_t *out_nodes_required,
+                                                     uint8_t *strings,
+                                                     size_t string_capacity,
+                                                     size_t *out_strings_required);
 
 /**
  * Serialize as STEP into a caller buffer; `out_required` gets the size.

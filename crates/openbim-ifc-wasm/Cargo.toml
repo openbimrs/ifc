@@ -55,7 +55,7 @@ default = [
     "ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3",
     "ifcxml", "zip", "validate", "validate-express", "unreachable",
     "properties", "properties-write", "property-catalog-runtime",
-    "spatial", "classification", "material", "systems", "cost", "georef",
+    "spatial", "classification", "material", "systems", "cost", "schedule", "georef",
     "author", "placements",
 ]
 ifc2x3 = ["openbim-ifc-binding-core/ifc2x3"]
@@ -92,6 +92,7 @@ classification = ["openbim-ifc-binding-core/classification"]
 material = ["openbim-ifc-binding-core/material"]
 systems = ["openbim-ifc-binding-core/systems"]
 cost = ["openbim-ifc-binding-core/cost"]
+schedule = ["openbim-ifc-binding-core/schedule"]
 # Schema-checked entity creation (#330): `author`, `createEntity`,
 # `removeWithRelationships`.
 author = ["openbim-ifc-binding-core/author"]

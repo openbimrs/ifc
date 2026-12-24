@@ -25,6 +25,7 @@ mod inverse;
 mod patch;
 mod products;
 mod removal;
+mod schedule;
 mod selector;
 mod table;
 mod types;

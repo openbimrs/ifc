@@ -273,6 +273,13 @@ at the call.
   applies, its own or its type's, or null.
 - **Systems.** `Systems()` returns a `SystemsView`: every `IfcSystem`
   with members and served structures, and the `SystemAnomaly`s.
+- **Schedules.** `Schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `WorkingDays(calendar, from, to)` and
+  `OffsetWorkingDays(calendar, date, days)` evaluate an `IfcWorkCalendar`, and
+  `CriticalPath(start, schedule)` gives each task its early and late dates and
+  float. A calendar assigned to a schedule counts only when that schedule is
+  named: without it, a task that has none of its own works every day.
 - **Cost.** `Cost()` returns the `CostSchedule`s and `CostItem`s with
   their `CostValue` trees.
 - **Georeferencing.** `Georeferencing()` returns a `MapConversion` per
@@ -921,6 +928,10 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `MaterialAssignment? Material(ulong id)` | The material association of object `id`, its own or its type's, or null. |
 | `SystemsView Systems()` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `Cost Cost()` | Every cost schedule and cost item; values as authored, typed. |
+| `Schedule Schedule()` | Every work plan and schedule, task, sequence, calendar and event (#491). |
+| `IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)` | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `string OffsetWorkingDays(ulong calendar, string date, long days)` | The `days`-th working day after `date`, before it when negative; throws `out-of-range` when 100 years go by without another one. |
+| `CriticalPath CriticalPath(string start, ulong? schedule = null)` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task when null, when work can begin on `start` (`YYYY-MM-DD`). |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

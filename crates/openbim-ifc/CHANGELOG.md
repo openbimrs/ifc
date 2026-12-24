@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#491)
+
+- `schedule` links the release tables the build names (`ifc4`, or `schema` for all), as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with `schedule` and no release feature).
+
 ### Fixed (#763)
 
 - `product_measures` gives the volume of a closed face set that holds triangles without area, as exporters leave along a split edge. It reported none.

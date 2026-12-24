@@ -112,7 +112,7 @@ pub(crate) unsafe fn list_export(
 ///
 /// # Safety
 /// The buffers as for `Out`.
-unsafe fn record_export(
+pub(crate) unsafe fn record_export(
     model: OpenbimIfcModel,
     out: Out,
     read: impl FnOnce(&IfcModel) -> Result<Option<Record>, BindingError>,

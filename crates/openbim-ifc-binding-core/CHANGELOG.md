@@ -10,6 +10,8 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- Feature `schedule`, on by default: `IfcModel::schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
 - Operations `remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product` in `author`, and `FieldKind::Matrix`: sixteen numbers, column-major.
 
 - `IfcModel::patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.

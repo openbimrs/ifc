@@ -25,8 +25,8 @@ use ifc_schedule::{
     recurrence_pattern, sequences, start_tasks, subtasks_of, successors_of, tasks,
     tasks_of_schedule, work_plans, work_schedules, AuthoredDateTime, AuthoredDuration,
     CalendarDate, DateTimeValue, LocalTime, RecurrenceDraft, RecurrenceType, ScheduleReadError,
-    SchemaVersion, Task, TaskDraft, TaskTimeAnomaly, TaskTimeDraft, TimeLag, WorkControl,
-    WorkControlDraft, WorkControlKind, WorkTimeRole,
+    ScheduleTimeControl, SchemaVersion, Task, TaskDraft, TaskTimeAnomaly, TaskTimeDraft, TimeLag,
+    WorkControl, WorkControlDraft, WorkControlKind, WorkTimeRole,
 };
 use ifc_step::StepCodec;
 
@@ -524,6 +524,17 @@ fn ifc2x3_schedule_time_control_is_a_typed_view() {
     let found = tasks(&model).expect("bound");
     let (dig, pour) = (&found[0], &found[1]);
     assert_eq!(dig.time(&model).0.map(|t| t.id()), None, "no TaskTime");
+    // One pass over the assignments answers as each task alone does.
+    let all = ifc_schedule::schedule_time_controls(&model).expect("bound");
+    for task in [dig, pour] {
+        let (alone, _) = task.schedule_time_controls(&model);
+        let ids = |controls: &[ScheduleTimeControl<'_>]| -> Vec<_> {
+            controls.iter().map(|c| (c.id(), c.assignment())).collect()
+        };
+        let together = all.controls.get(&task.id()).map_or(&[][..], Vec::as_slice);
+        assert_eq!(ids(together), ids(&alone));
+    }
+    assert_eq!(all.anomalies.len(), 1, "#17 names a date");
     let (controls, anomalies) = dig.schedule_time_controls(&model);
     assert!(anomalies.is_empty(), "{anomalies:?}");
     let [control] = controls.as_slice() else {

@@ -31,9 +31,12 @@
 //! attribute is read by name in the bound release. IFC4 and IFC4X3 declare
 //! neither entity, so there a task has no schedule time control.
 
+use std::collections::HashMap;
+
 use ifc_model::{Entity, EntityId, Model, Value};
 
 use super::definition::{Task, TaskTimeAnomaly};
+use crate::error::ScheduleReadError;
 use crate::release::ReadRelease;
 use crate::schedule::AuthoredDateTime;
 use crate::SchemaVersion;
@@ -229,20 +232,48 @@ impl<'m> Task<'m> {
         model: &'m Model,
     ) -> (Vec<ScheduleTimeControl<'m>>, Vec<TaskTimeAnomaly>) {
         let release = self.read_release();
-        let mut found = Vec::new();
-        let mut anomalies = Vec::new();
+        let mut read = TimeControls::default();
+        read.collect(model, release, |id| id == self.id());
+        (
+            read.controls.remove(&self.id()).unwrap_or_default(),
+            read.anomalies,
+        )
+    }
+}
+
+/// The time controls of every task, from [`schedule_time_controls`].
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct TimeControls<'m> {
+    /// Per task that has any, its controls in file order.
+    pub controls: HashMap<EntityId, Vec<ScheduleTimeControl<'m>>>,
+    /// Every `TimeForTask` that names something else.
+    pub anomalies: Vec<TaskTimeAnomaly>,
+}
+
+impl<'m> TimeControls<'m> {
+    fn collect(
+        &mut self,
+        model: &'m Model,
+        release: ReadRelease,
+        wanted: impl Fn(EntityId) -> bool,
+    ) {
         if !release.declares(ASSIGNS_TASKS) {
-            return (found, anomalies);
+            return;
         }
         for assignment in release.instances_of(model, ASSIGNS_TASKS) {
             let Some(relation) = model.get(assignment) else {
                 continue;
             };
-            let mut related = false;
+            let mut tasks = Vec::new();
             if let Some(objects) = release.value(ASSIGNS_TASKS, relation, "RelatedObjects") {
-                objects.for_each_ref(&mut |id| related |= id == self.id());
+                objects.for_each_ref(&mut |id| {
+                    if wanted(id) && !tasks.contains(&id) {
+                        tasks.push(id);
+                    }
+                });
             }
-            if !related {
+            if tasks.is_empty() {
                 continue;
             }
             let Some(target) = release.reference(ASSIGNS_TASKS, relation, "TimeForTask") else {
@@ -252,22 +283,42 @@ impl<'m> Task<'m> {
                 continue;
             };
             if !release.is_a(&entity.type_name, TIME_CONTROL) {
-                anomalies.push(TaskTimeAnomaly::NotAScheduleTimeControl {
-                    task: self.id(),
-                    assignment,
-                    target,
-                    found: entity.type_name.to_string(),
-                });
+                self.anomalies.extend(tasks.into_iter().map(|task| {
+                    TaskTimeAnomaly::NotAScheduleTimeControl {
+                        task,
+                        assignment,
+                        target,
+                        found: entity.type_name.to_string(),
+                    }
+                }));
                 continue;
             }
-            found.push(ScheduleTimeControl {
+            let control = ScheduleTimeControl {
                 id: target,
                 entity,
                 assignment,
                 work_control: release.reference(ASSIGNS_TASKS, relation, "RelatingControl"),
                 release,
-            });
+            };
+            for task in tasks {
+                self.controls.entry(task).or_default().push(control);
+            }
         }
-        (found, anomalies)
     }
+}
+
+/// [`Task::schedule_time_controls`] of every task, in one pass over the
+/// assignments: asking each task alone reads them all each time.
+///
+/// Empty in IFC4 and IFC4X3.
+///
+/// # Errors
+///
+/// [`ScheduleReadError::UnsupportedSchema`] or
+/// [`ScheduleReadError::MultipleSchemas`] for a header the readers cannot
+/// bind; a header with no schema reads as IFC4.
+pub fn schedule_time_controls(model: &Model) -> Result<TimeControls<'_>, ScheduleReadError> {
+    let mut read = TimeControls::default();
+    read.collect(model, ReadRelease::of(model)?, |_| true);
+    Ok(read)
 }

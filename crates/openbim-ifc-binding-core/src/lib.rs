@@ -108,6 +108,7 @@ pub mod properties;
 pub mod property_edit;
 pub mod record;
 pub mod relations;
+pub mod schedule;
 pub mod selector;
 pub mod spatial;
 pub mod systems;

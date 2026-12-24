@@ -7,7 +7,7 @@ import warnings
 from typing import Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from ._native import NativeModel, apply_patch as _apply_patch, patch_from as _patch_from
-from . import domains, geometry
+from . import _native, domains, geometry
 from .domains import (
     AttributeInfo,
     InverseAttributeInfo,
@@ -20,6 +20,9 @@ from .domains import (
     RemovalReport,
     Classification,
     Cost,
+    CriticalPath,
+    Schedule,
+    WorkingDay,
     MapConversion,
     MaterialAssignment,
     ObjectPropertySets,
@@ -435,6 +438,40 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def schedule(self) -> Schedule:
+        """Every work plan and schedule, task, sequence, calendar and event.
+
+        Dates and durations are as authored: ISO 8601 ``Text`` in IFC4 and
+        IFC4X3; in IFC2X3 a ``Ref`` to a date record, and a ``Real`` in the
+        project's time unit."""
+        return domains._from_wire(_native.schedule(self._native))
+
+    def working_days(self, calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]:
+        """The days from ``start`` to ``end`` (``YYYY-MM-DD``, both included)
+        that the ``IfcWorkCalendar`` ``calendar`` works, with their hours.
+
+        Raises ``unsupported`` for a recurrence by count, which the standard
+        does not define, and ``invalid-model`` for a calendar that contradicts
+        itself or states no working times."""
+        return domains._from_wire(_native.working_days(self._native, calendar, start, end))
+
+    def offset_working_days(self, calendar: int, date: str, days: int) -> str:
+        """The ``days``-th working day after ``date``, before it when negative.
+        Raises ``out-of-range`` when 100 years go by without another one."""
+        return _native.offset_working_days(self._native, calendar, date, days)
+
+    def critical_path(self, start: str, schedule: Optional[int] = None) -> CriticalPath:
+        """Early and late dates, float and the critical path of the tasks of
+        ``schedule``, or of every task, when work can begin on ``start``.
+
+        Everything is planned in whole days, from the tasks' durations, their
+        calendars and the sequences; dates the file states are not constraints.
+        A calendar assigned to a schedule counts only when that schedule is
+        named: without it, a task that has none of its own works every day.
+        Raises ``invalid-model``, naming the task or sequence, for one that
+        cannot be planned: a loop, no duration, or one that is not whole days."""
+        return domains._from_wire(_native.critical_path(self._native, start, schedule))
 
     def georeferencing(self) -> List[MapConversion]:
         """Every coordinate operation resolved with the project length

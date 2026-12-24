@@ -423,6 +423,12 @@ model as it is at the call.
   a set usage's placement, or `None`.
 - **Systems.** `systems()` returns every `System` with members and served
   structures, and the `SystemAnomaly`s it could not honour.
+- **Schedules.** `schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `working_days(calendar, start, end)` and
+  `offset_working_days(calendar, date, days)` evaluate an `IfcWorkCalendar`,
+  and `critical_path(start, schedule)` gives each task its early and late dates
+  and float. See [below](#schedules).
 - **Cost.** `cost()` returns the `CostSchedule`s and `CostItem`s with
   nesting, `CostValue` trees (`applied_value` typed) and unit bases.
 - **Georeferencing.** `georeferencing()` returns a `MapConversion` per
@@ -1103,6 +1109,33 @@ the whole conversion with `unsupported`, naming each; the model is then
 unchanged. The [cookbook](/cookbook/python#convert-units-and-a-model-s-length-unit)
 has a recipe.
 
+## Schedules
+
+Early and late dates, float and the critical path, from the tasks' durations,
+their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
+
+<!-- SNIPPET:py-schedule -->
+
+```python
+model = openbim_ifc.open(path)
+schedule = model.schedule()
+names = {task.id: task.name for task in schedule.tasks}
+plan = model.critical_path("2027-01-04", schedule.controls[0].id)
+for task in plan.tasks:
+    mark = "critical" if task.is_critical else f"{task.total_float} days of float"
+    print(f"{names[task.task]}: {task.early_start} to {task.early_finish}, {mark}")
+calendar = schedule.calendars[0].id
+print(model.offset_working_days(calendar, "2027-01-05", 1))
+```
+
+<!-- /SNIPPET -->
+
+Everything is planned in whole days; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named: without
+it, a task that has none of its own works every day. A task or sequence that
+cannot be planned (a loop, no duration, or one that is not whole days) refuses the
+plan with `invalid-model` and is named in the message.
+
 ## Send a change instead of the file
 
 `model.patch_from(base)` gives the change from `base` to `model` as bytes, and
@@ -1186,6 +1219,10 @@ class, record and function of the package with its docstring and types.
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.schedule() -> Schedule` | Every work plan and schedule, task, sequence, calendar and event. |
+| `model.working_days(calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]` | The days from `start` to `end` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `model.offset_working_days(calendar: int, date: str, days: int) -> str` | The `days`-th working day after `date`, before it when negative. Raises `out-of-range` when 100 years go by without another one. |
+| `model.critical_path(start: str, schedule: Optional[int] = None) -> CriticalPath` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. |
 | `model.georeferencing() -> List[MapConversion]` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `len(model) -> int` | Number of entities. |
 | `model.schema: Optional[str]` | The first `FILE_SCHEMA` token, e.g. `"IFC4"`, or `None`. |
