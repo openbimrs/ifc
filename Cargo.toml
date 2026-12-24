@@ -142,6 +142,9 @@ axiolid-curve-evaluate-contract = { version = "0.3.7" }
 # second moments about a local point, not the world origin, so they hold at
 # georeferenced coordinates (axiolid/kernel#343; #539).
 axiolid-measure = { version = "0.3.11" }
+# The union of a projected mesh and its area (#470).
+axiolid-overlay = { version = "0.4.7" }
+axiolid-project = { version = "0.4.0" }
 axiolid-topology = { version = "0.3.0" }
 # Execution provider. Only ifc-geometry's opt-in `compile` feature may use
 # these; the default dependency graph stays representation-only (ADR 0004).

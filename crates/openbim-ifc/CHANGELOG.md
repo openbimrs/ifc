@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- Feature `measure` (in `full`): `product_measures`, the volume, surface area, footprint area and bounds of each product's Body, gross or net, one typed answer per product.
+
+Semver: minor (additive).
+
 ### Added (#485)
 
 - `AuthoringOptions::owner` (`with_owner`): who makes the changes of a batch, with what and when. Every `IfcRoot` it creates without an `OwnerHistory` gets one `ADDED` history for the batch, every one it changes a `MODIFIED` one with the user, the application and the time, keeping its owner and creation date; histories other roots still use are not touched. IFC2X3, which requires an `OwnerHistory`, needs none stated per operation then. Off by default.

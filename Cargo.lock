@@ -458,6 +458,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "axiolid-project"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b529ec27144492ba9491ba971e5defa56194a61576b246152c04ff150625f964"
+dependencies = [
+ "axiolid-core",
+ "axiolid-mesh",
+ "axiolid-overlay",
+]
+
+[[package]]
 name = "axiolid-reference"
 version = "0.3.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1076,9 +1087,11 @@ dependencies = [
  "axiolid-mesh-compile",
  "axiolid-mesh-compile-contract",
  "axiolid-model",
+ "axiolid-overlay",
  "axiolid-predicates",
  "axiolid-primitive",
  "axiolid-profile",
+ "axiolid-project",
  "axiolid-reference",
  "axiolid-spatial",
  "axiolid-surface",

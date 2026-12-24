@@ -207,6 +207,39 @@ export type RepresentationName =
   | "Surface"
   | "Reference";
 
+/** One measure of a `ProductMeasures` (#470). */
+export interface Measured {
+  /** Square or cubic metres. */
+  value: number;
+  /** Measured on the exact boundary or on its triangles. */
+  source: "exact" | "tessellated";
+  /**
+   * Certified bound, metres, on how far the authored surface lies from what
+   * was measured; `undefined` when none is certified.
+   */
+  deviation: number | undefined;
+}
+
+/** What one product's Body measures, from `IfcModel.productMeasures` (#470). */
+export interface ProductMeasures {
+  id: bigint;
+  globalId: string | undefined;
+  typeName: string;
+  /** `undefined` for a shape that is no declared solid. */
+  volume: Measured | undefined;
+  /** What such a shape encloses, when its triangles happen to close. */
+  undeclaredVolume: Measured | undefined;
+  surfaceArea: Measured | undefined;
+  /** The area seen from above, along world Z. */
+  footprintArea: Measured | undefined;
+  /** The corners of the world bounds, `[x, y, z]` in metres. */
+  boundsMin: [number, number, number] | undefined;
+  boundsMax: [number, number, number] | undefined;
+  /** The openings subtracted; empty for gross measures. */
+  openings: bigint[];
+  refusal: GeometryRefusal | undefined;
+}
+
 /** One curve of a `ProductCurves`, as a slice of its `positions` (#458). */
 export interface ProductPolyline {
   /** The IFC curve it was compiled from, when the lowering names one. */

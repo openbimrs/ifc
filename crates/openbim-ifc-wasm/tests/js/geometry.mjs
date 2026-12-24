@@ -202,6 +202,14 @@ if (!mesh) {
     );
   });
 
+  test("measures are opt-in with the meshes: this build refuses them", () => {
+    const model = IfcModel.parse(bytes);
+    assert.throws(
+      () => model.productMeasures(),
+      (error) => error.name === "IfcError" && error.code === "feature-disabled",
+    );
+  });
+
   test("curves are opt-in with the meshes: this build refuses them", () => {
     const model = IfcModel.parse(bytes);
     assert.throws(
@@ -363,6 +371,29 @@ if (!mesh) {
     );
     near(max, [2, 0.1, 2.8], "wall extent, local metres");
     near(wall.transform, model.productPlacements([36n])[0].transform, "one placement");
+  });
+
+  test("measures are metres with their source (#470)", () => {
+    const log = [];
+    const console = { log: (...args) => log.push(args) };
+    // docs:snippet js-geometry-measures
+    const model = IfcModel.parse(bytes);
+    for (const product of model.productMeasures()) {
+      if (product.volume === undefined) continue; // no solid, or refused
+      // source: "exact" from the boundary itself, or "tessellated" with the
+      // certified deviation of its triangles in metres.
+      const { value, source } = product.volume;
+      console.log(product.id, `${value.toFixed(3)} m³`, source);
+    }
+    // Less the openings that void it.
+    const [wall] = model.productMeasures([36n], true);
+    console.log(`${wall.footprintArea.value.toFixed(3)} m² seen from above`);
+    // docs:end
+    assert.deepEqual(log[0], [36n, "2.240 m³", "exact"]);
+    assert.deepEqual(log.at(-1), ["0.800 m² seen from above"]);
+    assert.deepEqual([wall.openings, wall.refusal, wall.undeclaredVolume], [[], undefined, undefined]);
+    assert.equal(wall.boundsMin.length, 3);
+    near([wall.boundsMax[2] - wall.boundsMin[2]], [2.8], "height");
   });
 
   test("axis curves come as polylines relative to each product (#458)", () => {

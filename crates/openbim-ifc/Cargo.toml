@@ -42,6 +42,7 @@ geometry-wire = "Each product's Body as Axiolid's neutral geometry graph (`produ
 mesh = "Triangle meshes per product (`product_meshes`, `product_meshes_for` a representation purpose, with solid or surface closure) and polylines of curve representations (`product_curves`: Axis, FootPrint, annotation curves, each with a certified chord bound) through `ifc-geometry`'s reference compile backend: positions relative to each product's world placement, its surface colour (`colour`), a typed refusal per product. Opt-in; links an execution provider (ADR 0004, ADR 0012)."
 colour = "The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal; and what decides it, a material also while unstyled (`ColourResolver::product_decider`). Kernel-free."
 geometry-select = "Representation selection only: contexts, plan/body choice, placements and units, with no geometry kernel."
+measure = "Volume, surface area, footprint area and bounds per product (`product_measures`), gross or net of openings, each measure with its source (exact boundary or triangles) and certified deviation. Opt-in; `mesh` with Axiolid's measurement."
 material = "Material views (`ifc-material`): layer sets, profile sets, constituents, usage; together with `geometry-select`, each layered wall's, slab's or plate's material layer bounds in its object frame (`material_layer_bounds`), and with `mesh` its Body split into one mesh per layer (`material_layer_meshes`)."
 material-templates = "Material views together with the property template catalogue."
 property-catalog = "The PSD/QTO template catalogue (`ifc-template-catalog`), every edition embedded."
@@ -230,6 +231,9 @@ geometry-wire = ["geometry", "ifc-geometry?/wire"]
 # Meshes per product (#328): `geometry` plus `ifc-geometry`'s reference
 # compile backend. Never default (ADR 0004): it links an execution provider.
 mesh = ["geometry", "ifc-geometry?/compile-reference-backend", "colour"]
+# Volume, areas and bounds per product (#470): `mesh` plus Axiolid's
+# measurement.
+measure = ["mesh", "ifc-geometry?/measure"]
 # The surface colour of each product's Body (#449, `product_colours`): the
 # item's styled item, its styled presentation layer, else its material's
 # styled representation. Joins `style`, `material` and `geometry-select`;
@@ -278,7 +282,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "georef", "alignment", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production

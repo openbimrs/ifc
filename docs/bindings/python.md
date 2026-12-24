@@ -674,6 +674,35 @@ bounds in `closure`: `"solid"`, `"surface"` (a surface model, a face, a
 rectangular trimmed surface: an area and no volume) or `"unknown"` for an
 empty or refused mesh. Only a Body mesh carries a colour.
 
+`product_measures(ids, net=False)` measures each Body
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
+feature:
+
+<!-- SNIPPET:py-geometry-measures -->
+
+```python
+model = openbim_ifc.open(path)
+for product in model.product_measures():
+    if product.volume is None:
+        continue  # no solid, or refused
+    # source: "exact" from the boundary itself, or "tessellated" with
+    # the certified deviation of its triangles in metres.
+    print(f"#{product.id} {product.volume.value:.3f} m³ {product.volume.source}")
+# Less the openings that void it.
+(wall,) = model.product_measures([36], net=True)
+print(f"{wall.footprint_area.value:.3f} m² seen from above")
+```
+
+<!-- /SNIPPET -->
+
+Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclared_volume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 `model.product_geometry(ids=None, encoding="json")` hands over each
 product's Body as Axiolid's neutral geometry graph instead
 ([#367](https://github.com/openbimrs/ifc/issues/367)): exact extrusions,
@@ -1077,6 +1106,7 @@ class, record and function of the package with its docstring and types.
 | `model.product_placements(ids: Optional[Iterable[int]] = None) -> List[ProductPlacement]` | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or every product with a shape. A product that cannot be placed carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
 | `model.product_geometry(ids: Optional[Iterable[int]] = None, encoding: str = 'json') -> List[ProductGeometry]` | Each product's Body as Axiolid's neutral geometry graph, exact, for `ids` or every product with a shape, in Axiolid's versioned wire format: `{"format": "axiolid-geometry-graph", "version": "1.0", "graph": {"nodes": [...], "roots": [...]}}` (the lowest version the content needs, `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding` `"json"` gives the payload as a `str`, `"cbor"` as `bytes`; any other raises `ValueError`. A product that cannot be lowered carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
 | `model.product_meshes(ids: Optional[Iterable[int]] = None, representation: str = 'Body') -> List[ProductMesh]` | Each product's Body as triangles from the reference backend, for `ids` or every product with a shape; a product that cannot be meshed carries a typed `refusal`. `representation` meshes another one instead (#458): `"Surface"`, or any name :meth:`product_curves` takes; its curves are left to that call, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. Needs a wheel built with the `mesh` feature; the published wheel raises `feature-disabled`. |
+| `model.product_measures(ids: Optional[Iterable[int]] = None, net: bool = False) -> List[ProductMeasures]` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or every product with a shape; `net` leaves out the openings. Not the `Qto_*` quantities the file states. A product that cannot be measured carries a typed `refusal`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |

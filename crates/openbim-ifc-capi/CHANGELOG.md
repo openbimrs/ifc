@@ -8,6 +8,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- `openbim_ifc_v0_1_model_product_measures` and `OPENBIM_IFC_MEASURE_NET` (feature `mesh`): volume, areas and bounds per product. No `v0_1` symbol changed.
+
 ### Added (#637, #639, #721)
 
 - The authoring tape carries `REASSIGN_CLASS` and `REMOVE_RELATIONSHIP`.

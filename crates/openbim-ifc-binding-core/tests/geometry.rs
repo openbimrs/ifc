@@ -236,6 +236,30 @@ mod mesh {
     use super::*;
 
     #[test]
+    fn measures_are_metres_with_their_source() {
+        let model = fixture();
+        let measures = model.product_measures(None, false).unwrap();
+        let wall = &measures[0];
+        // 4 m by 0.2 m by 2.8 m.
+        let volume = wall.volume.as_ref().expect("a solid");
+        assert!((volume.value - 2.24).abs() < 1e-6, "{volume:?}");
+        assert_eq!(volume.source, "exact");
+        let footprint = wall.footprint_area.as_ref().expect("measured");
+        assert!((footprint.value - 0.8).abs() < 1e-6, "{footprint:?}");
+        let (min, max) = (wall.bounds_min.unwrap(), wall.bounds_max.unwrap());
+        assert!((max[2] - min[2] - 2.8).abs() < 1e-6);
+        // Nothing voids it.
+        assert_eq!(model.product_measures(Some(&[36]), true).unwrap()[0], *wall);
+        // An axis only: nothing measured, nothing refused. A text: refused.
+        let axis = measures.iter().find(|m| m.id == 53).unwrap();
+        assert_eq!((&axis.surface_area, &axis.refusal), (&None, &None));
+        let text = measures.iter().find(|m| m.id == 65).unwrap();
+        assert!(text.volume.is_none() && text.refusal.is_some());
+        let record = openbim_ifc_binding_core::ToRecord::to_record(wall);
+        assert_eq!(record.fields.len(), 11);
+    }
+
+    #[test]
     fn the_wall_meshes_in_its_own_frame_and_the_text_is_refused() {
         let meshes = fixture().product_meshes(None).unwrap();
         let ids: Vec<u64> = meshes.iter().map(|m| m.id).collect();
@@ -580,6 +604,10 @@ fn meshes_refuse_without_the_feature() {
     );
     assert_eq!(
         model.product_curves(None, "Axis"),
+        Err(BindingError::FeatureDisabled("mesh"))
+    );
+    assert_eq!(
+        model.product_measures(None, false),
         Err(BindingError::FeatureDisabled("mesh"))
     );
 }

@@ -33,10 +33,14 @@ const EXECUTION_PROVIDER: &[&str] = &[
     "axiolid-contracts",
     "axiolid-curve-evaluate-contract",
     "axiolid-evaluate",
+    // Measurement (#470), behind `measure`.
+    "axiolid-measure",
     "axiolid-mesh-boolean-boolmesh",
     "axiolid-mesh-compile",
     "axiolid-mesh-compile-contract",
+    "axiolid-overlay",
     "axiolid-predicates",
+    "axiolid-project",
 ];
 
 const NEUTRAL_GEOMETRY: &[&str] = &[

@@ -17,8 +17,10 @@ from openbim_ifc import (
     GEOMETRY_FORMAT_VERSION,
     IfcError,
     IfcModel,
+    Measured,
     ProductCurves,
     ProductGeometry,
+    ProductMeasures,
     ProductMesh,
     ProductPlacement,
     ProductPolyline,
@@ -280,6 +282,37 @@ class MeshTests(unittest.TestCase):
         # The binding fixture states no style and no material.
         self.assertIsNone(wall.colour)
         self.assertIsNone(wall.colour_refusal)
+
+    @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
+    def test_measures_are_opt_in(self) -> None:
+        with self.assertRaises(IfcError) as raised:
+            model().product_measures()
+        self.assertEqual(raised.exception.code, "feature-disabled")
+
+    @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
+    def test_measures_are_metres_with_their_source(self) -> None:
+        printed = []
+        print = printed.append  # noqa: A001
+        path = FIXTURE
+        # docs:snippet py-geometry-measures
+        model = openbim_ifc.open(path)
+        for product in model.product_measures():
+            if product.volume is None:
+                continue  # no solid, or refused
+            # source: "exact" from the boundary itself, or "tessellated" with
+            # the certified deviation of its triangles in metres.
+            print(f"#{product.id} {product.volume.value:.3f} m³ {product.volume.source}")
+        # Less the openings that void it.
+        (wall,) = model.product_measures([36], net=True)
+        print(f"{wall.footprint_area.value:.3f} m² seen from above")
+        # docs:end
+        self.assertEqual(printed[0], "#36 2.240 m³ exact")
+        self.assertEqual(printed[-1], "0.800 m² seen from above")
+        self.assertIsInstance(wall, ProductMeasures)
+        self.assertIsInstance(wall.volume, Measured)
+        self.assertEqual((wall.openings, wall.refusal, wall.undeclared_volume), ((), None, None))
+        assert wall.bounds_min is not None and wall.bounds_max is not None
+        self.assertAlmostEqual(wall.bounds_max[2] - wall.bounds_min[2], 2.8, places=6)
 
     @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
     def test_curves_are_opt_in(self) -> None:

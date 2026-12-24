@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- Feature `measure`: `compile::measure_product` gives the volume, surface area, footprint area (seen along world Z) and bounds of a product's Body, gross or net of openings. Volume and area are exact where the exact compiler builds the body, else the mesh's; each `Measured` names its source and certified deviation. A shape the file does not declare a solid is `NoVolume::NotASolid`, which carries what its triangles enclose when they close.
+
+Semver: minor (additive).
+
 ### Tests (#453)
 
 - `tests/mapped_operators.rs` pins mapped swept solids under mirroring and non-uniform `IfcCartesianTransformationOperator3D`s: volume, centroid, bounds and a right side out surface against closed forms. They already lowered exactly, through a non-rigid instance.
