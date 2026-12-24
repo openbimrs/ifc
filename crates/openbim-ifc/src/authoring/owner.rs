@@ -54,7 +54,7 @@ impl Planner<'_, '_> {
         if let Some(modified) = op.last_modified_date {
             draft = draft.last_modified_date(modified);
         }
-        let history = add_owner_history(&mut tx, draft).map_err(F::Author)?;
+        let history = add_owner_history(&mut tx, self.schema, draft).map_err(F::Author)?;
         self.adopt(&tx, history)
     }
 

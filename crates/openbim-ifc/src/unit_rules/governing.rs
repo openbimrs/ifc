@@ -52,6 +52,28 @@ pub(crate) fn is_temperature_difference(
     })
 }
 
+/// Published properties that state a temperature *difference*, or a tolerance,
+/// in `IfcThermodynamicTemperatureMeasure`: reviewed against the definitions
+/// of every property of that measure in the IFC2X3 TC1, IFC4 ADD2 TC1 and
+/// IFC4X3 ADD2 property set templates (#674). The measure itself is an
+/// absolute temperature, so any other property of it, custom ones included,
+/// is read as one.
+const TEMPERATURE_DIFFERENCE_PROPERTIES: &[(&str, &str)] = &[
+    ("Pset_AirSideSystemInformation", "CoolingTemperatureDelta"),
+    ("Pset_AirSideSystemInformation", "HeatingTemperatureDelta"),
+    ("Pset_SensorTypeFireSensor", "AccuracyOfFireSensor"),
+    ("Pset_SensorTypeHeatSensor", "HeatSensorAccuracy"),
+    (
+        "Pset_SensorTypeTemperatureSensor",
+        "AccuracyOfTemperatureSensor",
+    ),
+];
+
+/// Whether property `name` of set `set` states a temperature difference.
+pub(crate) fn is_temperature_difference_property(set: &str, name: &str) -> bool {
+    TEMPERATURE_DIFFERENCE_PROPERTIES.contains(&(set, name))
+}
+
 /// Where an attribute's unit is stated, per entity type and attribute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Rule {

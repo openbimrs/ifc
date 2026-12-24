@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#571)
+
+- Breaking: `add_owner_history` takes the model's release `Schema` as its second argument and checks `ChangeAction` against that release's `IfcChangeActionEnum`, refusing with `AuthorError::NotEnumerationMember` instead of `TypeMismatch`. On IFC2X3 `MODIFIEDADDED` and `MODIFIEDDELETED` are now accepted and `NOTDEFINED`, which that release does not declare, is refused. The constant is written in upper case.
+
+Semver: minor (pre-1.0 breaking).
+
 ## [0.4.2] - 2026-10-28
 
 ### Changed

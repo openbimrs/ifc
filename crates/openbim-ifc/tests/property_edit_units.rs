@@ -360,3 +360,39 @@ fn a_malformed_stated_unit_is_refused() {
         "{failure:?}"
     );
 }
+
+/// A published property that states a temperature difference converts by the
+/// unit's factor alone; an absolute temperature by the affine rule (#674).
+#[cfg(feature = "property-catalog")]
+#[test]
+fn a_temperature_difference_takes_no_celsius_offset() {
+    let mut model = model(
+        "#8=IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.DEGREE_CELSIUS.);
+#20=IFCUNITASSIGNMENT((#6,#8));",
+    );
+    let set = |set: &str, name: &str, kelvin: f64| {
+        PropertyEdit::set(
+            EntityId(22),
+            set,
+            name,
+            real("IFCTHERMODYNAMICTEMPERATUREMEASURE", kelvin),
+        )
+    };
+    let edits = [
+        set(
+            "Pset_AirSideSystemInformation",
+            "CoolingTemperatureDelta",
+            8.0,
+        ),
+        set("Test_New", "CoolingTemperatureDelta", 293.15),
+        set("Test_New", "Temperature", 293.15),
+    ];
+    let outcome = apply_property_edits_with(&mut model, &edits, 7, &si()).expect("applies");
+    let numbers: Vec<f64> = nominal_values(&model, &outcome.properties)
+        .iter()
+        .map(|value| value.unwrap_typed().as_f64().expect("a number"))
+        .collect();
+    assert_eq!(numbers[0], 8.0, "a difference");
+    assert!((numbers[1] - 20.0).abs() < 1e-9, "a custom set is absolute");
+    assert!((numbers[2] - 20.0).abs() < 1e-9);
+}

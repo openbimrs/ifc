@@ -46,6 +46,14 @@ pub enum AuthorOp {
     /// Remove an entity together with the relationships that reference it:
     /// it is taken out of every `IfcRelationship` aggregate holding it, and
     /// a relationship left without an end is removed too. Produces nothing.
+    ///
+    /// Refused with [`RelationshipRequired`] when a relationship removed with
+    /// it was the last to fill another entity's mandatory inverse: a voided
+    /// wall while its opening stays. Remove the other entity first, or use
+    /// [`Self::RemoveProduct`]. Removing a relationship itself this way is not
+    /// checked; [`Self::RemoveRelationship`] is.
+    ///
+    /// [`RelationshipRequired`]: super::AuthoringFailure::RelationshipRequired
     Remove {
         /// The entity to remove.
         entity: EntityId,
@@ -101,11 +109,14 @@ pub enum AuthorOp {
     /// `CorrespondingBoundary` of a second level one). That attribute is
     /// unset, and the relationship stays and is reported as detached.
     ///
-    /// Refused with [`NotA`] for anything but an `IfcRelationship`, and with
-    /// [`StillReferenced`] when an entity that stays cannot do without it.
+    /// Refused with [`NotA`] for anything but an `IfcRelationship`, with
+    /// [`StillReferenced`] when an entity that stays cannot do without it, and
+    /// with [`RelationshipRequired`] when it was the last to fill a mandatory
+    /// inverse of one (the `IfcRelVoidsElement` of an opening).
     ///
     /// [`NotA`]: super::AuthoringFailure::NotA
     /// [`StillReferenced`]: super::AuthoringFailure::StillReferenced
+    /// [`RelationshipRequired`]: super::AuthoringFailure::RelationshipRequired
     RemoveRelationship {
         /// The `IfcRelationship` to remove.
         relationship: EntityId,

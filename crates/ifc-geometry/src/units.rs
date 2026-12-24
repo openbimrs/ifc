@@ -123,17 +123,11 @@ pub fn resolve(model: &Model) -> GeometryResult<UnitScale> {
     };
     let project_entity = model
         .get(project)
-        .ok_or(GeometryError::LengthUnitUndeclared {
-            project: Some(project),
-            assignment: None,
-        })?;
+        .ok_or_else(|| damage.undeclared(Some(project), None))?;
     damage.check(project)?;
     let project_slots = Slots::new(project, project_entity);
     let Some(value) = project_slots.opt(8) else {
-        return Err(GeometryError::LengthUnitUndeclared {
-            project: Some(project),
-            assignment: None,
-        });
+        return Err(damage.undeclared(Some(project), None));
     };
     let assignment = value
         .as_ref_id()
@@ -184,10 +178,7 @@ pub fn resolve(model: &Model) -> GeometryResult<UnitScale> {
         .transpose()?;
 
     let Some(length_to_metres) = length else {
-        return Err(GeometryError::LengthUnitUndeclared {
-            project: Some(project),
-            assignment: Some(assignment),
-        });
+        return Err(damage.undeclared(Some(project), Some(assignment)));
     };
     damage.settle(UnitScale {
         length_to_metres,

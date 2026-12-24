@@ -12,6 +12,20 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#671)
+
+- `AuthorOp::Remove` refuses with `AuthoringFailure::RelationshipRequired` when a relationship removed with the entity was the last to fill another entity's mandatory inverse, instead of committing an invalid model: a voided wall while its opening stays (`VoidsElements`), or from IFC4 on a wall while its own material layer set usage stays (`AssociatedTo`). Remove the other entity first, or use `RemoveProduct`, which takes both along. `AuthorOp::RemoveRelationship` refuses the same way.
+
+### Fixed (#674)
+
+- SI property edits convert the published properties that state a temperature difference by the unit's factor alone, without the Celsius offset: `CoolingTemperatureDelta` and `HeatingTemperatureDelta` of `Pset_AirSideSystemInformation`, and the accuracy of the fire, heat and temperature sensor sets.
+
+### Changed (#571, #653, #685, #694)
+
+- Through `ifc-author`, `ifc-geometry` and `ifc-properties`: owner-history change actions are checked against the release; `product_bounds` ignores unreferenced points; parameters on indexed poly-curves and B-splines are not scaled as lengths; an undeclared unit in a damaged model may be reported as incomplete.
+
+Semver: minor (a removal that committed an invalid model is refused).
+
 ### Changed (kernel floors, #714)
 
 - Geometry through `ifc-geometry`'s raised kernel floors (`axiolid-mesh-compile` 0.3.54): advanced faces on revolved and linearly extruded surfaces and through a sphere pole now mesh.

@@ -14,6 +14,9 @@
 
 use ifc_model::{Entity, EntityId, Transaction, Value};
 
+use ifc_schema::Schema;
+
+use crate::builder::check_value;
 use crate::{AuthorError, AuthorResult};
 
 /// Authored fields for `IfcPerson`.
@@ -267,33 +270,35 @@ impl<'a> OwnerHistoryDraft<'a> {
     }
 }
 
-/// Valid `IfcChangeActionEnum` constants in IFC4 ADD2 TC1.
-const CHANGE_ACTIONS: &[&str] = &["NOCHANGE", "MODIFIED", "ADDED", "DELETED", "NOTDEFINED"];
-
-/// Stage an `IfcOwnerHistory`.
+/// Stage an `IfcOwnerHistory` for a model of the release `schema` describes.
 ///
 /// Two invariants are enforced here rather than left to a validator. A
-/// `ChangeAction` outside `IfcChangeActionEnum` would serialize as an
-/// unparseable enumeration token. And a `LastModifiedDate` earlier than
+/// `ChangeAction` outside the release's `IfcChangeActionEnum` would serialize
+/// as an unparseable enumeration token, and the releases differ: IFC2X3 has
+/// `MODIFIEDADDED` and `MODIFIEDDELETED` and no `NOTDEFINED`, IFC4 and later
+/// the reverse. It is refused with [`AuthorError::NotEnumerationMember`]. And a `LastModifiedDate` earlier than
 /// `CreationDate` describes a record edited before it existed: it parses,
 /// validates, and quietly corrupts any audit trail built on it.
 pub fn add_owner_history(
     tx: &mut Transaction,
+    schema: &Schema,
     draft: OwnerHistoryDraft<'_>,
 ) -> AuthorResult<EntityId> {
-    if let Some(action) = draft.change_action {
-        if !CHANGE_ACTIONS
-            .iter()
-            .any(|known| known.eq_ignore_ascii_case(action))
-        {
-            return Err(AuthorError::TypeMismatch {
-                entity: "IFCOWNERHISTORY".to_owned(),
-                attribute: "ChangeAction".to_owned(),
-                expected: "an IfcChangeActionEnum constant".to_owned(),
-                found: action.to_owned(),
-            });
+    let change_action = match draft.change_action {
+        None => Value::Null,
+        Some(action) => {
+            let value = Value::Enum(action.to_ascii_uppercase().into());
+            let declared = schema
+                .attributes("IfcOwnerHistory")
+                .into_iter()
+                .find(|attribute| attribute.name.eq_ignore_ascii_case("ChangeAction"))
+                .ok_or_else(|| AuthorError::UnknownEntity {
+                    entity: "IfcOwnerHistory".to_owned(),
+                })?;
+            check_value(schema, "IFCOWNERHISTORY", declared, &value)?;
+            value
         }
-    }
+    };
     if let Some(modified) = draft.last_modified_date {
         if modified < draft.creation_date {
             return Err(AuthorError::TypeMismatch {
@@ -310,9 +315,7 @@ pub fn add_owner_history(
             Value::Ref(draft.owning_user),
             Value::Ref(draft.owning_application),
             Value::Null,
-            draft
-                .change_action
-                .map_or(Value::Null, |a| Value::Enum(a.into())),
+            change_action,
             draft.last_modified_date.map_or(Value::Null, Value::Integer),
             Value::Null,
             Value::Null,

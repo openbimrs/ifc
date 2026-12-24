@@ -22,6 +22,7 @@ use axiolid_model::PointOnSurface as KernelPointOnSurface;
 use axiolid_model::{GeometryNode, NodeId, PointOnCurve as KernelPointOnCurve};
 use ifc_model::EntityId;
 
+use crate::curve::polyline::IndexedPolyCurve;
 use crate::error::GeometryResult;
 use crate::lower::curve::{lower_curve_node, scale_parameter};
 use crate::lower::session::LoweringSession;
@@ -63,7 +64,13 @@ fn build_point_on_curve(
     let basis_ref = view.basis_curve()?;
     let raw_parameter = view.point_parameter()?;
 
-    let basis_kind = session.type_name(basis_ref)?;
+    let mut basis_kind = session.type_name(basis_ref)?;
+    // Without `Segments` an indexed curve is a polyline, its parameter too.
+    if basis_kind == "IFCINDEXEDPOLYCURVE"
+        && !IndexedPolyCurve::new(basis_ref, session.entity(id, basis_ref)?).has_explicit_segments()
+    {
+        "IFCPOLYLINE".clone_into(&mut basis_kind);
+    }
     let curve = lower_curve_node(session, basis_ref, frame)?;
     let parameter = scale_parameter(session, id, &basis_kind, raw_parameter)?;
 

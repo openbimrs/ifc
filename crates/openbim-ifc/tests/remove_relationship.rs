@@ -228,3 +228,54 @@ fn only_relationships_are_removed_this_way() {
     }
     assert!(model.get(BOUNDARY).is_some());
 }
+
+/// An opening voids exactly one element (`IfcFeatureElementSubtraction.
+/// VoidsElements`), so neither the wall it voids nor the relationship goes
+/// while it stays (#671).
+#[test]
+fn a_removal_that_strands_an_opening_is_refused() {
+    for (name, version) in [
+        ("cascade_ifc2x3.ifc", SchemaVersion::Ifc2x3),
+        ("cascade_ifc4.ifc", SchemaVersion::Ifc4),
+        ("cascade_ifc4x3.ifc", SchemaVersion::Ifc4x3),
+    ] {
+        let mut model = read(&format!("synthetic-relations/{name}"));
+        let schema = ifc::schema::for_version(version).expect("bundled");
+        let wall = AuthorOp::Remove {
+            entity: EntityId(20),
+        };
+        let first = |entity| AuthorOp::Remove {
+            entity: EntityId(entity),
+        };
+        for op in [wall.clone(), remove(91)] {
+            let before = model.revision();
+            let error = apply_authoring(&mut model, schema, &[op], 671).expect_err("refused");
+            assert!(
+                matches!(
+                    *error.failure,
+                    AuthoringFailure::RelationshipRequired { lower: 1, .. }
+                ),
+                "{name}: {error}"
+            );
+            assert_eq!(model.revision(), before);
+        }
+        let error = apply_authoring(&mut model, schema, &[remove(91)], 671).expect_err("refused");
+        let AuthoringFailure::RelationshipRequired {
+            relationship,
+            entity,
+            inverse,
+            ..
+        } = *error.failure
+        else {
+            panic!("{name}");
+        };
+        assert_eq!((relationship, entity), (EntityId(91), EntityId(81)));
+        assert_eq!(inverse, "VoidsElements", "{name}");
+        // The openings first, and from IFC4 on the wall's own layer set usage
+        // (`IfcMaterialUsageDefinition.AssociatedTo` holds at least one): then
+        // nothing is stranded.
+        apply(&mut model, schema, &[first(81), first(92), first(73), wall]);
+        assert!(model.get(EntityId(20)).is_none(), "{name}");
+        assert!(model.dangling_references().is_empty(), "{name}");
+    }
+}

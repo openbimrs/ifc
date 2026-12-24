@@ -318,9 +318,7 @@ fn project_unit(
         .iter()
         .position(|name| name.eq_ignore_ascii_case("UnitsInContext"))
         .expect("IfcProject declares UnitsInContext in every bundled release");
-    let no_unit = || ExactUnitError::NoProjectUnit {
-        unit_type: unit_type.clone(),
-    };
+    let no_unit = || damage.undeclared(unit_type);
     // Optional in IFC4, mandatory in IFC2X3; a `$` states no units either way.
     if matches!(entity.attributes.get(slot), Some(ifc_model::Value::Null)) {
         return Err(no_unit());

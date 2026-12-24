@@ -15,6 +15,7 @@
 //! so taking the operand's box would over-state the result.
 
 use axiolid_core::{Aabb, Point3, Transform3};
+use axiolid_mesh::{PolygonMesh, TriMesh};
 use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation};
 use axiolid_primitive::Primitive;
 
@@ -37,8 +38,12 @@ pub(super) fn exact(graph: &GeometryGraph, root: NodeId) -> Option<Aabb> {
             return None;
         }
         match graph.get(id)? {
-            GeometryNode::TriMesh(mesh) => extend(&mut aabb, &mesh.positions, transform),
-            GeometryNode::PolygonMesh(mesh) => extend(&mut aabb, &mesh.positions, transform),
+            GeometryNode::TriMesh(mesh) => {
+                extend(&mut aabb, &triangle_vertices(mesh)?, transform);
+            }
+            GeometryNode::PolygonMesh(mesh) => {
+                extend(&mut aabb, &polygon_vertices(mesh)?, transform);
+            }
             GeometryNode::BoundingBox(authored) => {
                 extend(&mut aabb, &corners(authored), transform);
             }
@@ -65,6 +70,46 @@ pub(super) fn exact(graph: &GeometryGraph, root: NodeId) -> Option<Aabb> {
     Some(aabb)
 }
 
+/// The bounds of the triangles of `mesh`: a position no triangle uses is no
+/// part of the shape. An index out of range leaves the box empty.
+pub(super) fn triangles(mesh: &TriMesh) -> Aabb {
+    let mut aabb = Aabb::empty();
+    if let Some(vertices) = triangle_vertices(mesh) {
+        extend(&mut aabb, &vertices, Transform3::IDENTITY);
+    }
+    aabb
+}
+
+/// The positions the triangles use. A shared or padded point list holds
+/// others (#653).
+fn triangle_vertices(mesh: &TriMesh) -> Option<Vec<Point3>> {
+    referenced(&mesh.positions, mesh.indices.iter().copied())
+}
+
+/// The positions the faces use.
+fn polygon_vertices(mesh: &PolygonMesh) -> Option<Vec<Point3>> {
+    let indices = mesh.faces.iter().flat_map(|face| {
+        let holes = face.holes.iter().flatten();
+        face.outer.iter().chain(holes).copied()
+    });
+    referenced(&mesh.positions, indices)
+}
+
+/// Each position `indices` name, once; `None` for one out of range.
+fn referenced(positions: &[Point3], indices: impl Iterator<Item = u32>) -> Option<Vec<Point3>> {
+    let mut used = vec![false; positions.len()];
+    for index in indices {
+        *used.get_mut(index as usize)? = true;
+    }
+    Some(
+        positions
+            .iter()
+            .zip(used)
+            .filter_map(|(point, used)| used.then_some(*point))
+            .collect(),
+    )
+}
+
 fn extend(aabb: &mut Aabb, points: &[Point3], transform: Transform3) {
     for point in points {
         aabb.extend(transform.transform_point3(*point));
@@ -89,7 +134,7 @@ fn corners(aabb: &Aabb) -> [Point3; 8] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axiolid_mesh::TriMesh;
+    use axiolid_mesh::PolygonFace;
     use axiolid_model::{GeometryGraphBuilder, Instance};
 
     fn mesh(points: &[[f64; 3]]) -> GeometryNode {
@@ -116,6 +161,42 @@ mod tests {
         let aabb = exact(&graph, root).expect("meshes are exact");
         assert!((aabb.max.x - 2f64.sqrt()).abs() < 1e-12);
         assert!(aabb.max.y.abs() < 1e-12 && aabb.min.y.abs() < 1e-12);
+    }
+
+    /// A shared or padded point list holds positions no face uses (#653).
+    #[test]
+    fn unreferenced_positions_are_not_bounded() {
+        let positions: Vec<Point3> = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [90.0, 90.0, 90.0],
+        ]
+        .map(Point3::from_array)
+        .to_vec();
+        let mut builder = GeometryGraphBuilder::default();
+        let triangle = builder
+            .push(GeometryNode::TriMesh(TriMesh::new(
+                positions.clone(),
+                vec![0, 1, 2],
+            )))
+            .unwrap();
+        let polygon = builder
+            .push(GeometryNode::PolygonMesh(PolygonMesh {
+                positions: positions.clone(),
+                faces: vec![PolygonFace {
+                    outer: vec![0, 1, 2],
+                    holes: Vec::new(),
+                }],
+            }))
+            .unwrap();
+        let graph = builder.finish(vec![triangle, polygon]).unwrap();
+        for root in [triangle, polygon] {
+            let aabb = exact(&graph, root).expect("meshes are exact");
+            assert_eq!(aabb.max, Point3::new(1.0, 1.0, 0.0));
+        }
+        let mesh = TriMesh::new(positions, vec![0, 1, 2]);
+        assert_eq!(triangles(&mesh).max, Point3::new(1.0, 1.0, 0.0));
     }
 
     #[test]

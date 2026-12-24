@@ -481,7 +481,7 @@ pub fn product_bounds_with<B: MeshCompiler>(
             let mesh = backend
                 .compile_mesh(&lowered.graph, lowered.root, &options)
                 .map_err(|error| refused(product, error, &lowered.provenance))?;
-            (mesh.bounds(), BoundsSource::Tessellated)
+            (bounds::triangles(&mesh), BoundsSource::Tessellated)
         }
     };
     if aabb.is_empty() || !aabb.is_finite() {

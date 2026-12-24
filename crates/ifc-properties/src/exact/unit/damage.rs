@@ -44,6 +44,19 @@ impl Damage {
         Ok(resolved)
     }
 
+    /// The refusal for a unit the project does not declare. A skip that names
+    /// an id a kept record holds may have swallowed the record that declares
+    /// it, so the unit is then not shown to be undeclared (#685).
+    pub(super) fn undeclared(&self, unit_type: &std::sync::Arc<str>) -> ExactUnitError {
+        if self.record.held_id_skipped() {
+            incomplete(self.record.diagnostics())
+        } else {
+            ExactUnitError::NoProjectUnit {
+                unit_type: unit_type.clone(),
+            }
+        }
+    }
+
     /// The refusal for a model with no `IfcProject`: a skipped record may
     /// have been the project, so the project is not shown to be absent.
     pub(super) fn no_project(&self) -> ExactUnitError {

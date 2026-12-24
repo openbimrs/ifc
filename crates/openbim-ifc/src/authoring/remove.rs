@@ -7,7 +7,9 @@
 //! left relating nothing, or whose single-valued end it was, is removed with
 //! it. Any other referrer, such as a placement another placement is
 //! relative to, still needs the entity, so the removal is refused and the
-//! caller decides.
+//! caller decides. So is one that would leave another end of a removed
+//! relationship below a mandatory inverse, such as the opening of a voided
+//! wall, which IFC allows only while it voids something (#671).
 
 use std::collections::BTreeSet;
 
@@ -24,7 +26,12 @@ impl Planner<'_, '_> {
             return Err(F::MissingEntity(target));
         }
         for referrer in self.view.referrers(target) {
-            self.detach(target, referrer)?;
+            let before = self.view.get(referrer).cloned();
+            if self.detach(target, referrer)? {
+                if let Some(before) = before {
+                    self.require_ends(referrer, &before, target)?;
+                }
+            }
         }
         self.view.remove(target);
         Ok(())
@@ -41,8 +48,10 @@ impl Planner<'_, '_> {
                 expected: "IfcRelationship".to_owned(),
             });
         }
+        let before = entity.clone();
         let unlinked = self.unlink(target)?;
         let mut report = self.cascade(&[target], BTreeSet::new(), RemoveProductOptions::new())?;
+        self.require_ends(target, &before, target)?;
         report.detached.extend(unlinked);
         report.detached.sort_unstable();
         report.detached.dedup();
