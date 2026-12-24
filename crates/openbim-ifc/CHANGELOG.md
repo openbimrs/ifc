@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#569)
+
+- `RemoveProductOptions::material_definitions`: a removed product takes the material definitions only it uses with it, down to the materials, with their profiles, representations and properties. One that anything else names, a library reference included, is kept as `KeepReason::Shared`. Off by default.
+
+Semver: minor (additive).
+
 ### Added (#710, #642, #459)
 
 - `ProductCurves::fill_areas`: each `IfcAnnotationFillArea` as `ProductFillArea { item, outer, inner }`, polylines in the product's frame. A refused boundary refuses the product.

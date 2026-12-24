@@ -181,3 +181,65 @@ fn measure_types_map_to_their_unit_types_per_release() {
     );
     assert!(measure_unit_type(SchemaVersion::Ifc4x1, "IfcLengthMeasure").is_err());
 }
+
+/// Symbols (#594): prefixes, powers, derived units by their exponents, and
+/// named units whose name agrees with what the file states.
+#[test]
+fn a_resolved_unit_has_its_display_symbol() {
+    for schema in ["IFC2X3", "IFC4", "IFC4X3_ADD2"] {
+        let mut data = "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#2=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#3=IFCSIUNIT(*,.PRESSUREUNIT.,.KILO.,.PASCAL.);
+#4=IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.DEGREE_CELSIUS.);
+#5=IFCSIUNIT(*,.POWERUNIT.,$,.WATT.);
+#6=IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.KELVIN.);
+#7=IFCDERIVEDUNITELEMENT(#5,1);
+#8=IFCDERIVEDUNITELEMENT(#2,-1);
+#9=IFCDERIVEDUNITELEMENT(#6,-1);
+#10=IFCDERIVEDUNIT((#7,#8,#9),.THERMALTRANSMITTANCEUNIT.,$);
+#11=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#12=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);
+#13=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(0.0174532925199433),#11);
+#14=IFCCONVERSIONBASEDUNIT(#12,.PLANEANGLEUNIT.,'DEGREE',#13);
+#15=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(0.000290888208665722),#11);
+#16=IFCCONVERSIONBASEDUNIT(#12,.PLANEANGLEUNIT.,'minute',#15);
+#17=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);
+#18=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(304.8),#1);
+#19=IFCCONVERSIONBASEDUNIT(#17,.LENGTHUNIT.,'FOOT',#18);
+#20=IFCCONVERSIONBASEDUNIT(#17,.LENGTHUNIT.,'inch',#18);
+#21=IFCSIUNIT(*,.MASSUNIT.,.KILO.,.GRAM.);
+#22=IFCDERIVEDUNITELEMENT(#21,1);
+#23=IFCDERIVEDUNITELEMENT(#19,-3);
+#24=IFCDERIVEDUNIT((#22,#23),.MASSDENSITYUNIT.,$);"
+            .to_owned();
+        if schema.starts_with("IFC4X3") {
+            data = data.replace("UNIT.,$);", "UNIT.,$,$);");
+        }
+        let model = parse(schema, &data);
+        let symbol = |id| {
+            let unit = resolve_unit(&model, EntityId(id)).unwrap_or_else(|e| panic!("#{id}: {e}"));
+            unit.symbol.map(|symbol| symbol.to_string())
+        };
+        for (id, expected) in [
+            (1, "mm"),
+            (2, "m²"),
+            (3, "kPa"),
+            (4, "°C"),
+            (10, "W/(m²·K)"),
+            (14, "°"),
+            (19, "ft"),
+            (24, "kg/ft³"),
+        ] {
+            assert_eq!(symbol(id).as_deref(), Some(expected), "{schema} #{id}");
+        }
+        // A minute of arc is not `min`; 304.8 mm is not an inch.
+        assert_eq!(symbol(16), None, "{schema}");
+        assert_eq!(symbol(20), None, "{schema}");
+    }
+    let symbol = |spec| ConversionUnit::parse(spec).unwrap().symbol;
+    assert_eq!(symbol("CUBIC_CENTIMETRE").as_deref(), Some("cm³"));
+    assert_eq!(symbol("square foot").as_deref(), Some("ft²"));
+    assert_eq!(symbol("micrometre").as_deref(), Some("\u{b5}m"));
+    assert_eq!(symbol("gallon US"), None, "not one gallon everywhere");
+    assert_eq!(ConversionUnit::coherent_si([1; 7]).symbol, None);
+}

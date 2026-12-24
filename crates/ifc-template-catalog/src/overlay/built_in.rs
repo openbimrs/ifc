@@ -4,13 +4,13 @@ use crate::definition::{
     Applicability, CatalogEdition, PropertyDataType, PropertyKind, PropertyTemplate, QuantityKind,
 };
 
-use super::{AdvisorySeverity, Patch, PatchOperation};
+use super::{enumeration_names, AdvisorySeverity, Patch, PatchOperation};
 
 /// Ordered built-in patches for an exact source edition.
 pub fn corrected_patches(edition: CatalogEdition) -> Vec<Patch> {
     match edition {
         CatalogEdition::Ifc4Add2Tc1 => {
-            vec![
+            let mut patches = vec![
             Patch {
                 id: "NEH-IFC4-QTO-0001".into(),
                 edition,
@@ -83,7 +83,9 @@ pub fn corrected_patches(edition: CatalogEdition) -> Vec<Patch> {
                 "NetVolume",
                 QuantityKind::Volume,
             ),
-        ]
+        ];
+            patches.extend(enumeration_names::patches());
+            patches
         }
         CatalogEdition::Ifc4x3Add2 => vec![
         Patch {

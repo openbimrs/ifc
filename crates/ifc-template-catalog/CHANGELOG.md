@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#628)
+
+- `PatchOperation::NameEnumeration`: names an enumeration published without a name; refused when the property is not enumerated or already names one.
+- The corrected IFC4 ADD2 TC1 profile names the enumerations of the 35 properties whose PSD XML has an empty `<EnumList />` (`Pset_BeamCommon.Status`: `PEnum_ElementStatus`), from the specification's own page of each set. The official snapshot is unchanged.
+
+Semver: minor (additive).
+
 ## [0.4.5] - 2026-11-09
 
 Semver: minor (new `PatchOperation` and `PatchError` variants).

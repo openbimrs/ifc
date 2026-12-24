@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::catalog::{Catalog, CatalogProfile};
-use crate::definition::SetTemplateKind;
+use crate::definition::{PropertyKind, SetTemplateKind};
 
 use super::{Advisory, AppliedPatch, Patch, PatchError, PatchOperation};
 
@@ -176,6 +176,34 @@ impl Catalog {
                         });
                     }
                     property.kind = replacement.clone();
+                }
+                PatchOperation::NameEnumeration { member, name } => {
+                    let SetTemplateKind::Property { properties, .. } = &mut template.kind else {
+                        return Err(PatchError::NotAPropertySet {
+                            patch_id: patch.id.clone(),
+                            template: template.name.clone(),
+                        });
+                    };
+                    let property = properties
+                        .iter_mut()
+                        .find(|property| property.name == *member)
+                        .ok_or_else(|| PatchError::UnknownMember {
+                            patch_id: patch.id.clone(),
+                            template: template.name.clone(),
+                            member: member.clone(),
+                        })?;
+                    match &mut property.kind {
+                        PropertyKind::EnumeratedValue {
+                            enumeration_name: unnamed @ None,
+                            ..
+                        } => *unnamed = Some(name.clone()),
+                        _ => {
+                            return Err(PatchError::StaleTarget {
+                                patch_id: patch.id.clone(),
+                                template: template.name.clone(),
+                            })
+                        }
+                    }
                 }
                 PatchOperation::AddAdvisory { severity, message } => {
                     advisories.push(Advisory {

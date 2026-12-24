@@ -13,7 +13,6 @@ use super::boolean_body;
 use super::frame::NetFrame;
 use super::{opening_tools, place, solid_parts, NetOptions};
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::openings::voidings_of;
 use crate::lower::items::{lower_product_leaves, lower_product_leaves_in, LeafRoot};
 use crate::lower::session::LoweringSession;
 use crate::transform::Transform;
@@ -59,7 +58,7 @@ pub(crate) fn lower_product_net_leaves(
     product: EntityId,
     options: NetOptions,
 ) -> GeometryResult<Option<NetLeaves>> {
-    let voidings = voidings_of(session.model(), product);
+    let voidings = options.voidings(session.model(), product)?;
     let gross_only = |leaves: Vec<LeafRoot>| NetLeaves {
         leaves: leaves
             .into_iter()

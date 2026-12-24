@@ -30,9 +30,12 @@
 //!   relative to it; otherwise refused, or, by option, each such placement
 //!   is re-based onto the removed placement's parent with the composed
 //!   transform;
+//! - material definitions: when solely owned and
+//!   [`RemoveProductOptions::material_definitions`] asks (#569), with the
+//!   representations and properties that describe them;
 //! - other `IfcRoot`s (types, containers, fillings, groups) and
-//!   definitions (materials, classification references, units, contexts,
-//!   the owner history): never; they are reported as kept.
+//!   definitions (materials otherwise, classification references, units,
+//!   contexts, the owner history): never; they are reported as kept.
 //!
 //! The whole cascade is one step of the batch, so it commits with the
 //! batch's one transaction and its preflight, or not at all.
@@ -63,6 +66,8 @@ struct Cascade {
     /// Entities that stay whatever the counts say, unreported: the
     /// representation an unassignment takes off a removed map or shape.
     keep: BTreeSet<EntityId>,
+    /// Whether solely owned material definitions go too (#569).
+    materials: bool,
 }
 
 impl Cascade {
@@ -123,6 +128,7 @@ impl Planner<'_, '_> {
         let kinds = Kinds::new(self.schema);
         let mut cascade = Cascade {
             keep,
+            materials: options.material_definitions,
             ..Cascade::default()
         };
         for root in roots {
@@ -197,7 +203,7 @@ impl Planner<'_, '_> {
                     Kind::ShapeAspect => {
                         kinds.reference(by, "PartOfProductDefinitionShape") == Some(id)
                     }
-                    _ => false,
+                    _ => kind == Kind::Definition && kinds.describes_material(by, id),
                 };
                 if goes {
                     cascade.add(referrer);
@@ -302,6 +308,13 @@ impl Planner<'_, '_> {
             Kind::Root | Kind::Opening | Kind::Port => {
                 cascade.reach(id, KeepReason::RelatedObject);
             }
+            Kind::Definition if cascade.materials && kinds.is_material(&entity.type_name) => {
+                if self.users(kinds, &cascade.removed, id).is_empty() {
+                    cascade.add(id);
+                } else {
+                    cascade.reach(id, KeepReason::Shared);
+                }
+            }
             Kind::Definition | Kind::OwnerChain | Kind::Context => {
                 cascade.reach(id, KeepReason::Definition);
             }
@@ -357,7 +370,7 @@ impl Planner<'_, '_> {
                 Kind::Relationship => {
                     loses_an_end(by, &|other| other == id || removed.contains(&other))
                 }
-                _ => true,
+                _ => !kinds.describes_material(by, id),
             };
             if needs {
                 users.push(referrer);

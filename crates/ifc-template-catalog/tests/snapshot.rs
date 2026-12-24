@@ -35,7 +35,7 @@ fn sha256(bytes: &[u8]) -> String {
 // began trimming `DataType@type` and `reftype` (#537); IFC4 ADD2 TC1 holds
 // the format-2 values. The corrected fingerprints were retaken when the
 // ledger gained the applicability patches (#622) and again for the member kind
-// patches (#553).
+// patches (#553); the IFC4 one for the enumeration names (#628).
 fn decoded_content_matches_the_format_2_fingerprints() {
     for (edition, official, corrected) in [
         (
@@ -46,7 +46,7 @@ fn decoded_content_matches_the_format_2_fingerprints() {
         (
             CatalogEdition::Ifc4Add2Tc1,
             "60308fa72b5db82a8e40ac76e47a2e9c4277b073deecab9b26876c4f485fea69",
-            Some("c571de8c5ad0c284902c251c844e69f48dd62ba7e24acba94f92f1cad5216794"),
+            Some("6dd795c836c5e0c08203c295d99f695fa8aef441f5e85aaa7176293107e00e52"),
         ),
         (
             CatalogEdition::Ifc4x3Add2,

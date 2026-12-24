@@ -39,6 +39,7 @@
 
 mod format;
 mod named;
+pub(crate) mod symbol;
 
 use std::fmt;
 use std::sync::Arc;
@@ -48,6 +49,8 @@ use ifc_model::EntityId;
 use crate::exact::ExactUnitError;
 use crate::unit::prefix_exponent;
 use crate::unit::si::{si_decimal_exponent, si_name_dimensions, si_to_base};
+
+use symbol::Symbol;
 
 pub use format::{format_length, LengthFormat};
 pub use named::{named_units, NamedUnit};
@@ -61,6 +64,12 @@ pub struct ConversionUnit {
     /// How the unit was named: `MILLI METRE`, `foot`, or the model entity's
     /// type and name.
     pub name: Arc<str>,
+    /// The symbol to show with a value: `mm`, `m²`, `kPa`, `°C`,
+    /// `W/(m²·K)`, `ft` (#594). `None` when the unit has no agreed one, or a
+    /// conversion-based unit's name contradicts its factor or dimensions;
+    /// show [`Self::name`] then. Not an identity: units of different types
+    /// can share a symbol.
+    pub symbol: Option<Arc<str>>,
     /// Its `IfcUnitEnum` or `IfcDerivedUnitEnum` constant, when it has one.
     pub unit_type: Option<Arc<str>>,
     /// SI dimensional exponents `[L, M, T, I, Θ, N, J]`.
@@ -89,23 +98,25 @@ impl ConversionUnit {
         let upper = name.trim().to_ascii_uppercase().replace("METER", "METRE");
         let dimensions = si_name_dimensions(ifc_schema::SchemaVersion::Ifc4, &upper)
             .ok_or_else(|| UnitConversionError::UnknownUnit { spec: name.into() })?;
+        let spec = prefix;
+        let prefix = prefix.map(|prefix| prefix.trim().to_ascii_uppercase());
+        let prefix = prefix.as_deref();
         let exponent = match prefix {
             None => 0,
             Some(prefix) => {
-                prefix_exponent(&prefix.trim().to_ascii_uppercase()).ok_or_else(|| {
-                    UnitConversionError::UnknownPrefix {
-                        prefix: prefix.into(),
-                    }
+                prefix_exponent(prefix).ok_or_else(|| UnitConversionError::UnknownPrefix {
+                    prefix: spec.unwrap_or(prefix).into(),
                 })?
             }
         };
         let (_, offset) = si_to_base(exponent, &upper);
         let name = match prefix {
-            Some(prefix) => format!("{} {upper}", prefix.trim().to_ascii_uppercase()),
+            Some(prefix) => format!("{prefix} {upper}"),
             None => upper.clone(),
         };
         Ok(Self {
             name: name.into(),
+            symbol: Symbol::si(prefix, &upper).map(|symbol| symbol.text()),
             unit_type: si_unit_type(&upper).map(Into::into),
             dimensions,
             mantissa: 1.0,
@@ -163,6 +174,8 @@ impl ConversionUnit {
     pub(crate) fn from_named(unit: &NamedUnit) -> Self {
         Self {
             name: unit.name.into(),
+            symbol: Symbol::named(unit.name, unit.dimensions, unit.scale())
+                .map(|symbol| symbol.text()),
             unit_type: Some(unit.unit_type.into()),
             dimensions: unit.dimensions,
             mantissa: unit.mantissa,
@@ -179,6 +192,7 @@ impl ConversionUnit {
     pub fn coherent_si(dimensions: [i32; 7]) -> Self {
         Self {
             name: "coherent SI".into(),
+            symbol: None,
             unit_type: None,
             dimensions,
             mantissa: 1.0,

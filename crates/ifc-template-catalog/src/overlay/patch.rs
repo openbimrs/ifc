@@ -66,6 +66,15 @@ pub enum PatchOperation {
         /// Kind to install in its place.
         replacement: PropertyKind,
     },
+    /// Name the enumeration of one enumerated property that is published
+    /// without a name, rejected when the property is not enumerated or its
+    /// enumeration already has one. Its values stay as published.
+    NameEnumeration {
+        /// `Name` of the property in the target set.
+        member: String,
+        /// Name of its enumeration, e.g. `PEnum_ElementStatus`.
+        name: String,
+    },
     /// Attach an [`Advisory`] to the target template without changing its data.
     AddAdvisory {
         /// How serious the advisory is.

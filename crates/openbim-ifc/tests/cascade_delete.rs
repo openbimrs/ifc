@@ -477,3 +477,85 @@ fn a_cascade_sees_what_the_batch_did_before_it() {
         assert_valid(name, &model, schema);
     });
 }
+
+/// `material_definitions` (#569): what only the product uses goes down to the
+/// materials, with what describes them and a profile the body shares with the
+/// material; what anything else uses stays, a library's material included.
+#[test]
+fn material_definitions_go_with_their_last_product_when_asked() {
+    let beams = |library: &str| {
+        let text = format!(
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+             FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
+#1=IFCPROJECT('0YvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,(#2),#3);
+#2=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#4,$);
+#3=IFCUNITASSIGNMENT((#5));
+#4=IFCAXIS2PLACEMENT3D(#6,$,$);
+#5=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#6=IFCCARTESIANPOINT((0.,0.,0.));
+#7=IFCDIRECTION((0.,0.,1.));
+#10=IFCBEAM('1YvctVUKr0kugbFTf53O10',$,'A',$,$,$,#12,$,$);
+#12=IFCPRODUCTDEFINITIONSHAPE($,$,(#13));
+#13=IFCSHAPEREPRESENTATION(#2,'Body','SweptSolid',(#14));
+#14=IFCEXTRUDEDAREASOLID(#15,$,#7,3.);
+#15=IFCRECTANGLEPROFILEDEF(.AREA.,'P',$,0.1,0.2);
+#20=IFCBEAM('1YvctVUKr0kugbFTf53O20',$,'B',$,$,$,$,$,$);
+#30=IFCMATERIALPROFILESETUSAGE(#31,5,$);
+#31=IFCMATERIALPROFILESET('S',$,(#32,#33),$);
+#32=IFCMATERIALPROFILE('own',$,#40,#15,$,$);
+#33=IFCMATERIALPROFILE('shared',$,#41,#15,$,$);
+#34=IFCRELASSOCIATESMATERIAL('3YvctVUKr0kugbFTf53O34',$,$,$,(#10),#30);
+#40=IFCMATERIAL('Steel',$,$);
+#41=IFCMATERIAL('Paint',$,$);
+#42=IFCRELASSOCIATESMATERIAL('3YvctVUKr0kugbFTf53O42',$,$,$,(#20),#41);
+#50=IFCMATERIALPROPERTIES('Pset_MaterialCommon',$,(#51),#40);
+#51=IFCPROPERTYSINGLEVALUE('MassDensity',$,IFCMASSDENSITYMEASURE(7850.),$);
+#60=IFCMATERIALDEFINITIONREPRESENTATION($,$,(#61),#40);
+#61=IFCSTYLEDREPRESENTATION(#2,'Style','Material',(#62));
+#62=IFCSTYLEDITEM($,(#63),$);
+#63=IFCSURFACESTYLE('grey',.BOTH.,(#64));
+#64=IFCSURFACESTYLESHADING(#65,0.);
+#65=IFCCOLOURRGB($,0.5,0.5,0.5);
+{library}
+ENDSEC;\nEND-ISO-10303-21;\n"
+        );
+        StepCodec.read_bytes(text.as_bytes()).expect("parses")
+    };
+    let schema = ifc::schema::ifc4();
+    let with = RemoveProductOptions::new().material_definitions(true);
+
+    let mut model = beams("");
+    let report = apply(&mut model, schema, &[remove_product(10, with)]).remove(0);
+    assert_eq!(
+        removed(&report),
+        [7, 10, 12, 13, 14, 15, 30, 31, 32, 33, 34, 40, 50, 51, 60, 61, 62, 63, 64, 65]
+    );
+    assert_eq!(kept(&report, 41), (KeepReason::Shared, vec![42]));
+    assert!(model.dangling_references().is_empty());
+
+    // Off, every definition stays, and with it the profile it names.
+    let mut model = beams("");
+    let report = apply(
+        &mut model,
+        schema,
+        &[remove_product(10, RemoveProductOptions::new())],
+    )
+    .remove(0);
+    assert_eq!(removed(&report), [7, 10, 12, 13, 14, 30, 34]);
+    assert_eq!(kept(&report, 31).0, KeepReason::Definition);
+
+    // The library names the steel: it stays with what describes it.
+    let mut model = beams(
+        "#70=IFCEXTERNALREFERENCERELATIONSHIP($,$,#71,(#40));
+#71=IFCLIBRARYREFERENCE($,'steel','Steel',$,$,$);",
+    );
+    let report = apply(&mut model, schema, &[remove_product(10, with)]).remove(0);
+    assert_eq!(
+        removed(&report),
+        [7, 10, 12, 13, 14, 15, 30, 31, 32, 33, 34]
+    );
+    assert_eq!(kept(&report, 40), (KeepReason::Shared, vec![70]));
+    for id in [40, 50, 60, 70] {
+        assert!(model.get(EntityId(id)).is_some(), "#{id}");
+    }
+}

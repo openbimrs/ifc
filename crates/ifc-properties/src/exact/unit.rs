@@ -51,6 +51,7 @@ use resolve::{declared_unit_type, Resolver};
 
 pub use from_si::{si_conversion, si_to_project};
 
+use crate::convert::symbol::{product, Symbol};
 use crate::convert::{normalise_decimal, unit_conversion, ConversionUnit, UnitConversionError};
 
 /// A measure's effective unit, resolved to SI base units.
@@ -481,6 +482,7 @@ pub fn resolve_unit(model: &Model, unit: EntityId) -> Result<ConversionUnit, Uni
         normalise_decimal(resolved.mantissa, resolved.decimal_exponent);
     Ok(damage.settle(ConversionUnit {
         name: unit_label(model, unit).into(),
+        symbol: unit_symbol(model, unit, resolved.dimensions, resolved.scale),
         unit_type: Some(resolved.unit_type),
         dimensions: resolved.dimensions,
         mantissa,
@@ -531,4 +533,66 @@ fn unit_label(model: &Model, unit: EntityId) -> String {
         }
     }
     format!("#{} {}", unit.0, entity.type_name)
+}
+
+/// The display symbol of a unit the resolver accepted, so every record read
+/// here has its declared shape (#594).
+fn unit_symbol(
+    model: &Model,
+    unit: EntityId,
+    dimensions: [i32; 7],
+    scale: f64,
+) -> Option<Arc<str>> {
+    let entity = model.get(unit)?;
+    if !entity.is_type("IFCDERIVEDUNIT") {
+        return named_unit_symbol(model, unit, Some((dimensions, scale)))
+            .map(|symbol| symbol.text());
+    }
+    let factors = entity
+        .attributes
+        .first()?
+        .as_list()?
+        .iter()
+        .map(|element| {
+            let element = model.get(element.as_ref_id()?)?;
+            let of = element.attributes.first()?.as_ref_id()?;
+            let Some(Value::Integer(exponent)) = element.attributes.get(1) else {
+                return None;
+            };
+            let symbol = named_unit_symbol(model, of, None)?;
+            Some((symbol, i32::try_from(*exponent).ok()?))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    product(factors)
+}
+
+/// The symbol of an `IfcNamedUnit`; `known` is its resolution, when the
+/// caller has it.
+fn named_unit_symbol(
+    model: &Model,
+    unit: EntityId,
+    known: Option<([i32; 7], f64)>,
+) -> Option<Symbol> {
+    let entity = model.get(unit)?;
+    if entity.is_type("IFCSIUNIT") {
+        let Some(Value::Enum(name)) = entity.attributes.get(3) else {
+            return None;
+        };
+        let prefix = match entity.attributes.get(2) {
+            Some(Value::Enum(prefix)) => Some(prefix.to_ascii_uppercase()),
+            _ => None,
+        };
+        return Symbol::si(prefix.as_deref(), &name.to_ascii_uppercase());
+    }
+    let Some(Value::Text(name)) = entity.attributes.get(2) else {
+        return None;
+    };
+    let (dimensions, scale) = match known {
+        Some(known) => known,
+        None => {
+            let resolved = resolve_unit(model, unit).ok()?;
+            (resolved.dimensions, resolved.scale())
+        }
+    };
+    Symbol::named(name, dimensions, scale)
 }
