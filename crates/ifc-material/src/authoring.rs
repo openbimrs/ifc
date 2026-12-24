@@ -14,6 +14,7 @@
 //! [`MaterialError::AuthoringRequired`]. Nothing is staged on refusal.
 mod composites;
 mod relationships;
+mod styles;
 
 pub use composites::{
     create_constituent, create_constituent_set, create_profile, create_profile_set,
@@ -24,6 +25,8 @@ pub use relationships::{
     create_material_classification_relationship, create_material_definition_representation,
     create_material_properties, create_material_relationship,
 };
+
+pub use styles::{create_material_styles, MaterialStylesDraft};
 
 use std::collections::HashSet;
 

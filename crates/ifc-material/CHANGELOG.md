@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#618)
+
+- `create_material_styles` with `MaterialStylesDraft`: a material's fill area styles for sections and elevations and its surface style, as the styled representations of one `IfcMaterialDefinitionRepresentation`, each in the sub-context of its `TargetView`. The Plan and Model contexts and their sub-contexts are found, staged ones included, and created only when missing. IFC2X3 is written through `IfcPresentationStyleAssignment`.
+
+Semver: minor (additive).
+
 ## [0.6.4] - 2026-10-30
 
 ### Added (#609)

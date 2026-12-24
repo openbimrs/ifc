@@ -20,6 +20,31 @@ const ALL: [SchemaVersion; 3] = [
 /// IFC2X3 TC1 layouts, transcribed from `IFC2X3_TC1.exp` (inherited
 /// attributes first). An entity absent here is not instantiable in IFC2X3.
 const IFC2X3_LAYOUT: &[(&str, &[&str])] = &[
+    // The style resources (#618) have the IFC4 layout.
+    ("IFCAXIS2PLACEMENT2D", &["Location", "RefDirection"]),
+    ("IFCAXIS2PLACEMENT3D", &["Location", "Axis", "RefDirection"]),
+    ("IFCCARTESIANPOINT", &["Coordinates"]),
+    (
+        "IFCGEOMETRICREPRESENTATIONCONTEXT",
+        &[
+            "ContextIdentifier",
+            "ContextType",
+            "CoordinateSpaceDimension",
+            "Precision",
+            "WorldCoordinateSystem",
+            "TrueNorth",
+        ],
+    ),
+    ("IFCSTYLEDITEM", &["Item", "Styles", "Name"]),
+    (
+        "IFCSTYLEDREPRESENTATION",
+        &[
+            "ContextOfItems",
+            "RepresentationIdentifier",
+            "RepresentationType",
+            "Items",
+        ],
+    ),
     // ENTITY IfcMaterial; Name : IfcLabel;
     ("IFCMATERIAL", &["Name"]),
     (
