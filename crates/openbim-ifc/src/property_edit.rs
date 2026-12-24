@@ -45,7 +45,9 @@
 //! `property-catalog` feature, a set named in the release's PSD/QTO catalog
 //! (ADR 0017) is checked against its template too: set kind, value form,
 //! data type, enumeration members, quantity kind, and that a new property
-//! is one the template declares. With `property-catalog-runtime` instead,
+//! is one the template declares. A `Pset_` or `Qto_` set is created only when
+//! that catalog holds it and it applies to the object (#567); one the object
+//! or its type already states stays editable. With `property-catalog-runtime` instead,
 //! the same check reads the catalog the host installed
 //! (`property_catalog::runtime::install`), and a Set on a `Pset_` or `Qto_`
 //! set is refused with [`PropertyEditFailure::CatalogNotLoaded`] until the
@@ -72,6 +74,7 @@
 //! records were removed, is accepted. Draw one per batch with `fresh_seed`.
 #![cfg(feature = "properties")]
 
+mod applicable;
 mod checks;
 mod edit;
 mod emit;

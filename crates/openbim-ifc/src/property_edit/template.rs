@@ -65,12 +65,21 @@ pub(super) enum Context {
     OccurrenceOnly,
 }
 
+/// One entity a template applies to, narrowed to a `PredefinedType` or not.
+#[derive(Debug, Clone)]
+pub(super) struct AppliesTo {
+    pub(super) entity: String,
+    pub(super) predefined_type: Option<String>,
+}
+
 /// A set's template, summarized for the checks.
 #[derive(Debug, Clone)]
 pub(super) struct SetTemplate {
     pub(super) name: String,
     pub(super) quantity: bool,
     pub(super) context: Context,
+    /// The entities it applies to; empty when the catalog states none.
+    pub(super) applicability: Vec<AppliesTo>,
     pub(super) members: BTreeMap<String, MemberTemplate>,
 }
 
@@ -231,6 +240,14 @@ fn lookup(version: SchemaVersion, set: &str) -> Result<Option<SetTemplate>, Prop
         name: found.name.clone(),
         quantity,
         context,
+        applicability: found
+            .applicability
+            .iter()
+            .map(|selector| AppliesTo {
+                entity: selector.entity.clone(),
+                predefined_type: selector.predefined_type.clone(),
+            })
+            .collect(),
         members,
     }))
 }

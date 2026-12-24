@@ -378,11 +378,25 @@ fn a_temperature_difference_takes_no_celsius_offset() {
             real("IFCTHERMODYNAMICTEMPERATUREMEASURE", kelvin),
         )
     };
+    // The catalog's set is a space's (#567).
+    let space = model.push(ifc_model::Entity::new(
+        "IFCSPACE",
+        [
+            &[
+                Value::Text("31t64Uzj98DhdKplMxBpFS".into()),
+                Value::Ref(EntityId(5)),
+            ][..],
+            &[const { Value::Null }; 9],
+        ]
+        .concat(),
+    ));
+    let delta = real("IFCTHERMODYNAMICTEMPERATUREMEASURE", 8.0);
     let edits = [
-        set(
+        PropertyEdit::set(
+            space,
             "Pset_AirSideSystemInformation",
             "CoolingTemperatureDelta",
-            8.0,
+            delta,
         ),
         set("Test_New", "CoolingTemperatureDelta", 293.15),
         set("Test_New", "Temperature", 293.15),
