@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Changed (#600)
+
+- Relationship listings build the reverse index once per run instead of once per object.
+
+Semver: patch.
+
 ## [0.6.0] - 2026-10-28
 
 ### Changed (#585)

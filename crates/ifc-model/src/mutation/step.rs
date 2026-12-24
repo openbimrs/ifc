@@ -18,6 +18,7 @@ use crate::header::Header;
 use crate::index::Footprint;
 use crate::lazy::Slot;
 use crate::model::Model;
+use crate::mutation::batch::{self, Placed};
 use crate::value::{EntityId, Value};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +33,11 @@ pub(crate) enum Step {
         order: usize,
         bucket: usize,
     },
+    /// Undoes the restoration of a batch of removals.
+    RemoveMany { ids: Vec<EntityId> },
+    /// Undoes a batch of removals: puts the entities back at the positions
+    /// they had before the batch.
+    InsertMany { placed: Vec<Placed> },
     /// Undoes an insert over an occupant, keeping its file position.
     Replace {
         id: EntityId,
@@ -102,6 +108,14 @@ impl Step {
                 let max_id = model.max_id().max(id.0);
                 model.set_max_id(max_id);
                 Step::Remove { id }
+            }
+            Step::RemoveMany { ids } => Step::InsertMany {
+                placed: batch::remove(model, &ids),
+            },
+            Step::InsertMany { placed } => {
+                let ids = placed.iter().map(|placed| placed.id).collect();
+                batch::restore(model, placed);
+                Step::RemoveMany { ids }
             }
             Step::Replace { id, entity, bucket } => {
                 let new_key = entity.type_name.to_ascii_uppercase();

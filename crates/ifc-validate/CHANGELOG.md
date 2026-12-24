@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#600)
+
+- The INVERSE cardinality check and the EXPRESS rules read the reverse index the model already keeps, when there is one, instead of building another.
+
+Semver: patch.
+
 ## [0.8.2] - 2026-10-28
 
 ### Changed

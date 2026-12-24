@@ -112,9 +112,16 @@ impl Inverse {
         self.steps.is_empty()
     }
 
-    /// Number of primitive steps.
+    /// Number of primitive steps, a batch counting one per entity.
     pub fn len(&self) -> usize {
-        self.steps.len()
+        self.steps
+            .iter()
+            .map(|step| match step {
+                Step::RemoveMany { ids } => ids.len(),
+                Step::InsertMany { placed } => placed.len(),
+                _ => 1,
+            })
+            .sum()
     }
 
     /// The model revision this inverse applies to.
@@ -140,19 +147,7 @@ impl Inverse {
         let mut seen: AHashMap<EntityId, (bool, bool)> = AHashMap::new();
         let mut order: Vec<EntityId> = Vec::new();
         let mut restored = Restored::default();
-        for step in &self.steps {
-            let (id, now) = match step {
-                Step::Header(_) => {
-                    restored.header = true;
-                    continue;
-                }
-                Step::IdFloor { .. } => continue,
-                Step::Remove { id } => (*id, Some(false)),
-                Step::Insert { id, .. } => (*id, Some(true)),
-                Step::Replace { id, .. } | Step::Slot { id, .. } | Step::Retype { id, .. } => {
-                    (*id, None)
-                }
-            };
+        let mut touch = |id: EntityId, now: Option<bool>| {
             let entry = seen.entry(id).or_insert_with(|| {
                 order.push(id);
                 let present = model.contains(id);
@@ -160,6 +155,21 @@ impl Inverse {
             });
             if let Some(now) = now {
                 entry.1 = now;
+            }
+        };
+        for step in &self.steps {
+            match step {
+                Step::Header(_) => restored.header = true,
+                Step::IdFloor { .. } => {}
+                Step::Remove { id } => touch(*id, Some(false)),
+                Step::Insert { id, .. } => touch(*id, Some(true)),
+                Step::RemoveMany { ids } => ids.iter().for_each(|id| touch(*id, Some(false))),
+                Step::InsertMany { placed } => {
+                    placed.iter().for_each(|p| touch(p.id, Some(true)));
+                }
+                Step::Replace { id, .. } | Step::Slot { id, .. } | Step::Retype { id, .. } => {
+                    touch(*id, None);
+                }
             }
         }
         for id in order {

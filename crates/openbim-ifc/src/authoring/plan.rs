@@ -1,5 +1,6 @@
 //! Running a batch's operations against the overlay.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -39,6 +40,10 @@ pub(super) struct Planner<'m, 's> {
     reassign_report: Option<ReassignReport>,
     /// `GlobalId`s the batch wrote.
     batch_global_ids: HashMap<Arc<str>, EntityId>,
+    /// The `IfcRoot`s of the base model whose `GlobalId` text does not parse,
+    /// by that text, ids ascending. The model's GlobalId index leaves them
+    /// out; one scan on the first question serves the batch (#602).
+    malformed_global_ids: OnceCell<HashMap<Arc<str>, Vec<EntityId>>>,
     /// Relationships whose whole record a type assignment checked: further
     /// objects join them by an append (see `relate`).
     pub(super) rechecked: HashSet<EntityId>,
@@ -63,6 +68,7 @@ impl<'m, 's> Planner<'m, 's> {
             reassignments: Vec::new(),
             reassign_report: None,
             batch_global_ids: HashMap::new(),
+            malformed_global_ids: OnceCell::new(),
             rechecked: HashSet::new(),
         }
     }
@@ -452,7 +458,7 @@ impl<'m, 's> Planner<'m, 's> {
     /// in the model, other than `except`; the lowest id when several do.
     ///
     /// Text of the GlobalId form is looked up in the model's GlobalId index;
-    /// anything else is not indexed and found by a scan.
+    /// anything else is not in it and is found by one scan per batch.
     fn base_holder(&self, text: &str, except: Option<EntityId>) -> Option<EntityId> {
         let base = self.view.base();
         let holds = |id: EntityId, entity: &Entity| {
@@ -468,18 +474,34 @@ impl<'m, 's> Planner<'m, 's> {
                 .copied()
                 .find(|id| base.get(*id).is_some_and(|entity| holds(*id, entity)));
         }
-        let mut lowest: Option<EntityId> = None;
+        self.malformed_global_ids
+            .get_or_init(|| self.scan_malformed())
+            .get(text)?
+            .iter()
+            .copied()
+            .find(|id| base.get(*id).is_some_and(|entity| holds(*id, entity)))
+    }
+
+    /// Every `IfcRoot` of the base model whose `GlobalId` text does not parse.
+    fn scan_malformed(&self) -> HashMap<Arc<str>, Vec<EntityId>> {
+        let base = self.view.base();
+        let mut found: HashMap<Arc<str>, Vec<EntityId>> = HashMap::new();
         for (type_name, _) in base.type_histogram() {
             if !self.schema.is_a(type_name, "IfcRoot") {
                 continue;
             }
             for (id, entity) in base.of_type(type_name) {
-                if holds(id, entity) && lowest.is_none_or(|lowest| id < lowest) {
-                    lowest = Some(id);
+                if let Some(Value::Text(text)) = entity.attributes.first() {
+                    if Guid::parse(text).is_none() {
+                        found.entry(Arc::clone(text)).or_default().push(id);
+                    }
                 }
             }
         }
-        lowest
+        for ids in found.values_mut() {
+            ids.sort_unstable();
+        }
+        found
     }
 }
 

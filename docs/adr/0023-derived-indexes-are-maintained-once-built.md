@@ -148,3 +148,26 @@ resolver, also inside a preview, finds it built and current.
 | --- | --- |
 | A type-bucket `StyleIndex` that still validates every record | Still O(records of those types) on each resolver, and a malformed record anywhere refuses everything. |
 | A per-revision cache of the style index | A preview changes the model, so every preview misses it. |
+
+## Amendment (2026-12-24): batches cost the batch, one-shot readers stay one-shot (#598 to #602)
+
+**Removal.** `Model::remove` searches and shifts the file order, a type bucket
+and the referrer list of everything the entity names, so removing k entities of
+N was `O(k * N)`: 10,000 walls of 100,000 took 83 s. `Model::remove_many`
+rewrites each of those lists once, from the first entry that goes; a run of
+removals in a `Transaction` uses it, and its undo and redo merge the entries
+back the same way (0.36 s and 0.12 s).
+
+**Who keeps the index.** A caller that edits or answers questions about a model
+it keeps uses `Model::reverse_index`: property edits, the spatial relationship
+index, the bindings' inverse lookups, the CLI. A caller that reads a model once
+uses the index when there is one and otherwise builds its own and drops it:
+validation, a unit conversion, a commit with removals on a model nobody has
+asked. They would leave every later write of the model paying for an index its
+owner never wanted.
+
+**Append.** The entities an append may reuse are bucketed by a hash of what
+equality compares, references excepted, once per type and append. The bucket
+keeps the order of a scan, so the entity reused is the same.
+
+**GlobalId text that does not parse** is scanned for once per batch.

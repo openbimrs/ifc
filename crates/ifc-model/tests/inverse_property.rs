@@ -141,7 +141,7 @@ fn header(rng: &mut Rng) -> Header {
 
 /// One random write through the public API.
 fn op(rng: &mut Rng, model: &mut Model) {
-    match rng.below(11) {
+    match rng.below(12) {
         0 => model.insert(id(rng), entity(rng)),
         1 => {
             model.push(entity(rng));
@@ -178,6 +178,11 @@ fn op(rng: &mut Rng, model: &mut Model) {
             if let Some(target) = existing(rng, model) {
                 model.truncate_attributes(target, rng.below(4) as usize);
             }
+        }
+        11 => {
+            // Absent ids, repeats and any order.
+            let ids: Vec<_> = (0..rng.below(8)).map(|_| id(rng)).collect();
+            model.remove_many(&ids);
         }
         _ => {
             // A nested recording whose own inverse is discarded.

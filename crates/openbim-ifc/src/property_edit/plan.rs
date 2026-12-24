@@ -102,7 +102,6 @@ pub(super) struct SetDraft {
 pub(super) struct Planner<'m> {
     pub(super) model: &'m Model,
     pub(super) release: Release,
-    reverse: Option<ReverseIndex>,
     /// The property assignments of the model as it was, scanned on first
     /// use (#352). It borrows `model` like the planner does, so it cannot
     /// outlive the planning: the plan is staged and committed afterwards.
@@ -138,7 +137,6 @@ impl<'m> Planner<'m> {
         Ok(Self {
             model,
             release: Release { version, schema },
-            reverse: None,
             properties: None,
             holders: BTreeMap::new(),
             sets: Vec::new(),
@@ -149,10 +147,10 @@ impl<'m> Planner<'m> {
         })
     }
 
-    /// The reverse index of the model as it was, built on first use.
-    pub(super) fn reverse(&mut self) -> &ReverseIndex {
-        self.reverse
-            .get_or_insert_with(|| ReverseIndex::build(self.model))
+    /// The reverse index the model keeps: built by the first edit that asks
+    /// and current after it, so a later edit does not scan the model (#598).
+    pub(super) fn reverse(&self) -> &'m ReverseIndex {
+        self.model.reverse_index()
     }
 
     /// Plan edit `index`.

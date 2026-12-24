@@ -20,7 +20,7 @@
 use crate::entity::Entity;
 use crate::index::Footprint;
 use crate::model::Model;
-use crate::mutation::Step;
+use crate::mutation::{batch, Step};
 use crate::value::{EntityId, Value};
 
 impl Model {
@@ -286,6 +286,32 @@ impl Model {
         }
         self.bump_revision();
         Some(entity)
+    }
+
+    /// Remove many entities in one pass over the file order.
+    ///
+    /// The result is that of [`Model::remove`] for each id in turn, but the
+    /// cost is that of the entities and the part of the file from the first
+    /// of them on, once, not once per entity. Returns the removed entities in
+    /// the order given; an id that names nothing, or is given twice, is left
+    /// out the second time. References to them dangle as after
+    /// [`Model::remove`].
+    pub fn remove_many(&mut self, ids: &[EntityId]) -> Vec<(EntityId, Entity)> {
+        if let [id] = ids {
+            // One entity: `remove` needs no set.
+            return self.remove(*id).map(|e| (*id, e)).into_iter().collect();
+        }
+        let placed = batch::remove(self, ids);
+        if placed.is_empty() {
+            return Vec::new();
+        }
+        if self.is_recording() {
+            self.record(Step::InsertMany {
+                placed: placed.clone(),
+            });
+        }
+        self.bump_revision();
+        placed.into_iter().map(|p| (p.id, p.entity)).collect()
     }
 }
 

@@ -524,3 +524,102 @@ fn a_material_a_profile_and_a_template_come_with_their_closure() {
     assert_eq!(text(&target, copy, 0), text(&source, set, 0), "kept");
     assert_eq!(count(&target, "IFCMATERIAL"), 2);
 }
+
+/// Of several equal entities the first of the target's is reused, as a scan
+/// of the type finds it, however the numbers and names are spelt; one that
+/// differs in a value or behind a reference is not (#599).
+#[test]
+fn the_first_equal_entity_is_reused() {
+    let schema = ifc::schema::ifc4();
+    let material = |model: &mut Model, name: &str| {
+        model.push(ifc::Entity::new(
+            "IFCMATERIAL",
+            vec![Value::Text(name.into()), Value::Null, Value::Null],
+        ))
+    };
+    let layer = |model: &mut Model, material: EntityId, thickness: Value| {
+        model.push(ifc::Entity::new(
+            "IfcMaterialLayer",
+            vec![
+                Value::Ref(material),
+                thickness,
+                Value::Null,
+                Value::Null,
+                Value::Null,
+                Value::Null,
+                Value::Null,
+            ],
+        ))
+    };
+    let mut target = Model::new();
+    let brick = material(&mut target, "Brick");
+    material(&mut target, "Brick");
+    let wood = material(&mut target, "Wood");
+    layer(&mut target, wood, Value::Real(100.0));
+    let first = layer(&mut target, brick, Value::Integer(100));
+    layer(&mut target, brick, Value::Real(100.0));
+
+    let mut source = Model::new();
+    let brick_there = material(&mut source, "Brick");
+    let same = layer(&mut source, brick_there, Value::Real(100.0));
+    let thinner = layer(&mut source, brick_there, Value::Real(50.0));
+    let outcome = apply_append(
+        &mut target,
+        schema,
+        &source,
+        schema,
+        &[same, thinner],
+        &AppendOptions::new(),
+        599,
+    )
+    .expect("appends");
+    let report = &outcome.report;
+    let reused = |id: EntityId| {
+        report
+            .reused
+            .iter()
+            .find(|entity| entity.original == id)
+            .map(|entity| entity.copy)
+    };
+    assert_eq!(reused(brick_there), Some(brick), "the first of two equals");
+    assert_eq!(reused(same), Some(first), "100 equals 100.");
+    assert_eq!(reused(thinner), None);
+    let copied = report.copy_of(thinner).expect("copied");
+    assert_eq!(
+        target.get(copied).expect("present").attributes[0],
+        Value::Ref(brick),
+        "a copy references the reused material"
+    );
+}
+
+/// Merging by identity finds a `GlobalId` that is not of the GlobalId form too:
+/// the target's lowest holder of the same text (#602).
+#[test]
+fn a_malformed_global_id_merges_with_its_lowest_holder() {
+    let schema = ifc::schema::ifc4();
+    let wall = |model: &mut Model, global_id: &str| {
+        let mut attributes = vec![Value::Text(global_id.into())];
+        attributes.resize(9, Value::Null);
+        model.push(ifc::Entity::new("IFCWALL", attributes))
+    };
+    let mut target = Model::new();
+    let other = wall(&mut target, "other");
+    let lowest = wall(&mut target, "not a guid");
+    wall(&mut target, "not a guid");
+    let before = target.len();
+    let mut source = Model::new();
+    let roots = [wall(&mut source, "not a guid"), wall(&mut source, "other")];
+    let outcome = apply_append(
+        &mut target,
+        schema,
+        &source,
+        schema,
+        &roots,
+        &AppendOptions::new().global_ids(GlobalIdMode::Merge),
+        602,
+    )
+    .expect("merges");
+    let reused: Vec<_> = outcome.report.reused.iter().map(|e| e.copy).collect();
+    assert_eq!(reused, [lowest, other]);
+    assert_eq!(target.len(), before, "nothing is copied");
+}

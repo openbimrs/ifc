@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#600)
+
+- `RelationshipIndex::build` uses the reverse index the model keeps, building it on the first call only.
+
+Semver: patch.
+
 ## [0.6.2] - 2026-10-28
 
 ### Changed

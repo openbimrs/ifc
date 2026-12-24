@@ -384,7 +384,11 @@ impl Transaction {
         // otherwise rescan the model a hundred times. A model that already
         // keeps its index is not scanned at all.
         if self.edits.iter().any(|e| matches!(e, Edit::Remove { .. })) {
-            // The model's own index when something built it: no scan.
+            // The model's own index when something built it: no scan. Otherwise
+            // deliberately one-shot (#600): a commit alone does not make the
+            // model keep an index and pay for it on every later write. A
+            // caller that commits many removals asks for
+            // `Model::reverse_index` once.
             let temporary;
             let index = match model.reverse_index_if_built() {
                 Some(index) => index,
@@ -458,7 +462,8 @@ impl Transaction {
             revision: 0,
         };
 
-        for edit in self.edits {
+        let mut edits = self.edits.into_iter().peekable();
+        while let Some(edit) = edits.next() {
             match edit {
                 Edit::Create { id, entity } => {
                     model.insert(id, entity);
@@ -471,10 +476,15 @@ impl Transaction {
                 Edit::Retype { id, type_name } => {
                     model.retype(id, type_name);
                 }
+                // A run of removals is one pass over the model (#601).
                 Edit::Remove { id } => {
-                    if let Some(entity) = model.remove(id) {
-                        applied.removed.push((id, entity));
+                    let mut ids = vec![id];
+                    while let Some(Edit::Remove { id }) =
+                        edits.next_if(|next| matches!(next, Edit::Remove { .. }))
+                    {
+                        ids.push(id);
                     }
+                    applied.removed.extend(model.remove_many(&ids));
                 }
             }
         }

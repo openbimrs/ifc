@@ -387,7 +387,6 @@ impl Stage {
         if self.derived.is_empty() {
             return Ok(());
         }
-        let wanted: HashSet<&str> = self.derived.iter().map(|(_, id)| id.as_str()).collect();
         let removed: HashSet<EntityId> = self
             .tx
             .edits()
@@ -398,20 +397,20 @@ impl Stage {
             })
             .collect();
         let mut held: HashMap<&str, EntityId> = HashMap::new();
-        for (type_name, _) in model.type_histogram() {
-            if !self.release.schema.is_a(type_name, "IfcRoot") {
-                continue;
-            }
-            for (id, entity) in model.of_type(type_name) {
-                if removed.contains(&id) {
-                    continue;
-                }
-                if let Some(Value::Text(text)) = entity.attributes.first() {
-                    if let Some(&key) = wanted.get(&**text) {
-                        let slot = held.entry(key).or_insert(id);
-                        *slot = (*slot).min(id);
-                    }
-                }
+        for (_, global_id) in &self.derived {
+            // Every derived id has the GlobalId form, so the model's index
+            // lists its holders, lowest id first.
+            let candidates = ifc_model::guid::Guid::parse(global_id)
+                .map(|guid| model.global_id_candidates(&guid))
+                .unwrap_or_default();
+            let holder = candidates.iter().copied().find(|id| {
+                !removed.contains(id)
+                    && model
+                        .get(*id)
+                        .is_some_and(|e| self.release.schema.is_a(&e.type_name, "IfcRoot"))
+            });
+            if let Some(holder) = holder {
+                held.insert(global_id.as_str(), holder);
             }
         }
         let mut seen: HashSet<&str> = HashSet::new();

@@ -479,7 +479,11 @@ impl Model {
     /// (#106).
     pub(crate) fn unindex(&mut self, key: &str, id: EntityId) {
         if let Some(ids) = self.by_type.get_mut(key) {
-            ids.retain(|existing| *existing != id);
+            // From the end: ids are unique in a bucket, and the common one is
+            // recent.
+            if let Some(position) = ids.iter().rposition(|existing| *existing == id) {
+                ids.remove(position);
+            }
             if ids.is_empty() {
                 self.by_type.remove(key);
             }

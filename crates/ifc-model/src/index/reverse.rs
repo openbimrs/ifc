@@ -123,6 +123,38 @@ impl ReverseIndex {
         }
     }
 
+    /// [`Self::link`] for many referrers, ascending: one merge of the list, so
+    /// that a target half the model references costs its list once per batch,
+    /// not once per referrer (#601).
+    pub(crate) fn link_many(&mut self, target: EntityId, referrers: &[Referrer]) {
+        if let [only] = referrers {
+            return self.link(target, *only);
+        }
+        let held = self.incoming.entry(target).or_default();
+        held.extend_from_slice(referrers);
+        // Two ascending runs, which the stable sort merges in one pass.
+        held.sort();
+        held.dedup();
+    }
+
+    /// [`Self::unlink`] for many referrers, ascending, in one pass.
+    pub(crate) fn unlink_many(&mut self, target: EntityId, referrers: &[Referrer]) {
+        if let [only] = referrers {
+            return self.unlink(target, *only);
+        }
+        let Some(held) = self.incoming.get_mut(&target) else {
+            return;
+        };
+        let mut gone = referrers.iter().peekable();
+        held.retain(|referrer| {
+            while gone.next_if(|next| *next < referrer).is_some() {}
+            gone.next_if(|next| *next == referrer).is_none()
+        });
+        if held.is_empty() {
+            self.incoming.remove(&target);
+        }
+    }
+
     /// Every reference pointing at `target`, in ascending `(from, slot)` order.
     #[must_use]
     pub fn referrers(&self, target: EntityId) -> &[Referrer] {
