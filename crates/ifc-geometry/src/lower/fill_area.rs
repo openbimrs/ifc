@@ -1,7 +1,6 @@
 //! `IfcAnnotationFillArea` as the planar area its boundaries enclose (#642).
 //!
-//! ISO 10303-46: "a set of curves ... [that] form the boundary of planar
-//! areas". The outer boundary minus the inner ones lowers to the neutral
+//! The entity is a set of curves bounding a planar area. The outer boundary minus the inner ones lowers to the neutral
 //! curve-bounded plane an `IfcCurveBoundedPlane` lowers to, so an area is a
 //! surface: it has triangles and no volume. The style that fills it is not
 //! geometry (`ifc_style::StyleView::annotation_fill_area`).
