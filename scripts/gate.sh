@@ -297,9 +297,7 @@ gate_features() {
     cargo test -p openbim-ifc --features step,ifc4,mesh --test product_geometry
     # Geometry Level 2 (#367): the neutral graph in Axiolid's wire format,
     # opt-in like meshes, alone and with the facade's own test; the `ifc4`
-    # run above refuses it with `feature-disabled`. Only its own tests: the
-    # lowering reaches `ifc-alignment`, which links every release's table,
-    # so the IFC4-only release checks of the lib do not hold with it.
+    # run above refuses it with `feature-disabled`. Only its own tests.
     cargo test -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --test geometry_graph
     cargo test -p openbim-ifc --features step,ifc4,geometry-wire --test product_geometry
     cargo clippy -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --lib --test geometry_graph -- -D warnings
