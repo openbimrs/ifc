@@ -68,7 +68,7 @@ mod import;
 mod xlsx;
 
 pub use export::{export, ExportError};
-pub use grid::{column_name, Sheet, SheetFormat, SheetFormatError};
+pub use grid::{column_name, write_workbook, Sheet, SheetFormat, SheetFormatError};
 pub use import::{import, plan_import, CellChange, ImportPlan, SheetRefusal, SheetRefusalReason};
 
 use crate::selector::{Key, ValuePath};

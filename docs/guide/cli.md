@@ -146,6 +146,7 @@ and `.github/workflows/nix.yml` builds the flake.
 | `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, measured from another origin, extracted from, split or merged | STEP, ifcXML, ifcZIP; report `human`, `json` |
 | `export-costs FILE TABLE` | A cost schedule worked out, one row for each item | CSV, TSV, XLSX |
 | `import-costs FILE TABLE` | A cost schedule from such a table, with quantities linked to elements | STEP, ifcXML, ifcZIP |
+| `export-cobie FILE OUTPUT` | The COBie 2.4 handover sheets for facility management, and what they lack | XLSX, CSV; report `human`, `json` |
 | `export-plan FILE XML --to FORMAT` | A work schedule for another program | Microsoft Project XML, Primavera P6 XML |
 | `import-plan FILE XML` | A work schedule from such a file | STEP, ifcXML, ifcZIP |
 | `convert-units IN OUT --unit UNIT` | The model in another length unit, every length, area and volume rescaled | STEP; report `human`, `json` |
@@ -591,6 +592,33 @@ refuses the run with its row and column. `--decimal-comma` reads `1234,5`.
 costs have dates. `--quantity NetSideArea` sums that quantity for items that are
 assigned to elements but state no quantity. IFC4 and IFC4X3 only.
 
+### export-cobie
+
+```bash
+openbim-ifc export-cobie model.ifc handover.xlsx
+openbim-ifc export-cobie model.ifc sheets/ --phase construction --strict
+```
+
+Writes the 15 sheets of COBie 2.4 from `Contact` to `Attribute`: one workbook,
+or a directory with a CSV file for each. The sheets `Impact`, `Coordinate` and
+`Issue` are not written.
+
+Nothing is made up. What the model does not state is `n/a`, and the check names
+it, one line for each column. The rules are those of the format's own checker
+for a `design` or a `construction` handover, without the pick lists, which each
+contract sets for itself. Most models lack something, so findings fail the run
+only with `--strict`. `--format json` lists every cell.
+
+- Components are elements that are maintained. Structure, walls, coverings,
+  pipes, ducts and fasteners are left out; `--include IfcCovering` takes one of
+  them in.
+- A component belongs to a space only if the model places it in one. Many
+  models place everything on storeys, which COBie does not accept.
+- Properties without a column of their own go to `Attribute`. COBie wants to
+  know how far each can be relied on, which IFC does not say:
+  `--attribute-category "As Built"` states it for all.
+- COBie expects one building a workbook. Several are written and reported.
+
 ### export-plan and import-plan
 
 ```bash
@@ -616,7 +644,7 @@ only.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success; for `validate` and `lint`, nothing that fails the run; for `export`, every product written |
-| 1 | `validate`, `lint` or `doctor` found something, or `export` left out a product it could not mesh |
+| 1 | `validate`, `lint` or `doctor` found something, `export` left out a product it could not mesh, or `export-cobie --strict` found gaps |
 | 2 | A usage error, an unreadable or unparseable file, or a refusal |
 | 3 | `edit` or `import-table` refused a planned change; nothing was written |
 

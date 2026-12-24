@@ -56,7 +56,7 @@ impl Sheet {
         match format {
             SheetFormat::Csv => Ok(super::delimited::write_csv(self)),
             SheetFormat::Tsv => Ok(super::delimited::write_tsv(self)),
-            SheetFormat::Xlsx => write_xlsx(self),
+            SheetFormat::Xlsx => write_workbook(&[("IFC", self)]),
         }
     }
 }
@@ -71,13 +71,25 @@ fn read_xlsx(_bytes: &[u8]) -> Result<Sheet, SheetFormatError> {
     Err(SheetFormatError::FeatureDisabled("sheet-xlsx"))
 }
 
+/// Several named sheets as one XLSX workbook whose every cell is text, one
+/// worksheet each, in order.
+///
+/// # Errors
+///
+/// As [`Sheet::write`]; [`SheetFormatError::Xlsx`] also for a name a
+/// worksheet cannot have.
 #[cfg(feature = "sheet-xlsx")]
-fn write_xlsx(sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
-    super::xlsx::write(sheet)
+pub fn write_workbook(sheets: &[(&str, &Sheet)]) -> Result<Vec<u8>, SheetFormatError> {
+    super::xlsx::write(sheets)
 }
 
 #[cfg(not(feature = "sheet-xlsx"))]
-fn write_xlsx(_sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
+/// Several named sheets as one XLSX workbook.
+///
+/// # Errors
+///
+/// [`SheetFormatError::FeatureDisabled`]: this build has no `sheet-xlsx`.
+pub fn write_workbook(_sheets: &[(&str, &Sheet)]) -> Result<Vec<u8>, SheetFormatError> {
     Err(SheetFormatError::FeatureDisabled("sheet-xlsx"))
 }
 
