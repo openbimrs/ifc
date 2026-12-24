@@ -10,6 +10,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `openbim_ifc_v0_1_model_entity_info`, `openbim_ifc_v0_1_model_type_info` and `openbim_ifc_v0_1_entity_referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `openbim_ifc_v0_1_model_alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
 Semver: minor (additive).

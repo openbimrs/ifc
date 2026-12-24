@@ -434,6 +434,55 @@ public class CookbookTests
     }
 
     [Fact]
+    public void ReadAlignments()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(DomainTests.AlignmentsIfc4x3));
+        var printed = new List<string>();
+        void Print(string? line) => printed.Add(line ?? "");
+        // docs:snippet cookbook-dotnet-alignments
+        foreach (var alignment in model.Alignments()) // metres and radians
+        {
+            Print(alignment.Name);
+            foreach (var segment in alignment.Horizontal)
+            {
+                Print($"{segment.PredefinedType} {segment.Length}");
+            }
+            foreach (var station in alignment.Stations)
+            {
+                Print($"{station.Distance}: {station.Station}");
+            }
+        }
+        // Railway
+        // LINE 100
+        // CLOTHOID 60
+        // CIRCULARARC 0      the zero-length end IFC4X3 asks for
+        // 0: 1000
+        // 50: 2000           a station equation: it jumps here
+        // Track 2            uses the horizontal layout of its parent
+        // docs:end
+        Assert.Equal(new[] { "Railway", "LINE 100", "CLOTHOID 60", "CIRCULARARC 0", "0: 1000", "50: 2000", "Track 2" }, printed);
+    }
+
+    [Fact]
+    public void AskTheSchemaAndFollowReferences()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(DomainTests.AlignmentsIfc4x3));
+        var printed = new List<string>();
+        void Print(string line) => printed.Add(line);
+        // docs:snippet cookbook-dotnet-schema
+        var info = model.EntityInfo("IfcAlignment"); // in the release the file declares
+        Print(string.Join(", ", info.Supertypes.Take(2))); // IfcLinearPositioningElement, IfcPositioningElement
+        Print(string.Join(", ", info.Attributes.Where(a => !a.Optional).Select(a => a.Name))); // GlobalId
+        Print(string.Join(", ", model.TypeInfo("IfcAlignmentTypeEnum").Items)); // USERDEFINED, NOTDEFINED
+
+        Print(string.Join(", ", model.ReferencedEntities(35))); // 38, all that segment #35 needs
+        // docs:end
+        Assert.Equal(new[] { "IfcLinearPositioningElement, IfcPositioningElement", "GlobalId", "USERDEFINED, NOTDEFINED", "38" }, printed);
+        Assert.Equal(new ulong[] { 11, 35 }, model.ReferencedEntities(32, 1));
+        Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.EntityInfo("IfcRailroad")).Code);
+    }
+
+    [Fact]
     public void GlobalIdsTypesAndOpenings()
     {
         using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.RelationsIfc4));

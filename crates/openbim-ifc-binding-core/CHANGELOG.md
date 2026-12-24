@@ -10,6 +10,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel::entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - Feature `alignments`, on by default: `IfcModel::alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
 Semver: minor (additive).

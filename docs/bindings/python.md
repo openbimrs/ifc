@@ -438,6 +438,10 @@ model as it is at the call.
   and surface, curve, fill and text styles as stated, colours as numbers. What
   colour a product ends up with, layers and materials included, is on
   `product_meshes`.
+- **The schema.** `entity_info(type_name)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `type_info(type_name)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `referenced_entities(id)` follows references from one entity to all it needs.
 - **Alignments.** `alignments()` returns the alignments of an IFC4X3 model with the
   segments of their horizontal, vertical and cant layouts and their stationing,
   in metres and radians whatever units the file uses. The design's parameters
@@ -1238,6 +1242,9 @@ class, record and function of the package with its docstring and types.
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.entity_info(type_name: str) -> EntityInfo` | Entity type `type_name` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `model.type_info(type_name: str) -> TypeInfo` | Type `type_name` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
+| `model.referenced_entities(id: int, max_depth: Optional[int] = None) -> List[int]` | Every entity that entity `id` references, directly or through others, nearest first and each once, without `id` itself; `max_depth=1` stops at the direct ones. IfcOpenShell's `file.traverse(entity, max_levels, breadth_first=True)`. Raises `missing-reference` when one of them is not in the file. |
 | `model.alignments() -> Tuple[Alignment, ...]` | Every alignment, in file order, with its layouts and stationing. |
 | `model.styles() -> Styles` | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
 | `model.structural_analysis() -> StructuralAnalysis` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |

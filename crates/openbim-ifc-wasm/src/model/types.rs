@@ -101,6 +101,13 @@ export declare namespace IfcModel {
    * write to a `Pset_`/`Qto_` set throws `catalog-not-loaded`.
    */
   function loadCatalog(release?: string, options?: CatalogLoadOptions): Promise<void>;
+
+  /**
+   * Read the file at `path`, on Node: `parse` of its bytes, or with `options`
+   * `parseWithOptions`. Throws `io` when the file cannot be read, and
+   * `unsupported` in the browser and bundler builds, which read no files.
+   */
+  function open(path: string | URL, options?: ParseOptions): IfcModel;
 }
 
 /** How `IfcModel.parseWithOptions` treats damaged input; omitted fields are strict. */

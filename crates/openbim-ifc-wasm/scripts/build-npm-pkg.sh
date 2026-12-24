@@ -108,19 +108,35 @@ bind() {
         return loader.then((load) => load(release, options));
     };
 }
+
+// Files by path (#491); appended by scripts/build-npm-pkg.sh.
+IfcModel.open = function open(path, options) {
+    let bytes;
+    try {
+        bytes = require("node:fs").readFileSync(path);
+    } catch (cause) {
+        const error = new Error(`cannot read file: ${cause.message}`);
+        error.name = "IfcError";
+        error.code = "io";
+        throw error;
+    }
+    return options === undefined ? IfcModel.parse(bytes) : IfcModel.parseWithOptions(bytes, options);
+};
 JS
     cat >>"$dir/bundler/openbim_ifc_wasm.js" <<JS
 
 // PSD/QTO catalog loader (#318); appended by scripts/build-npm-pkg.sh.
 import { IfcModel as __IfcModel } from "./openbim_ifc_wasm_bg.js";
-import { catalogLoader as __catalogLoader } from "${es_loader}";
+import { catalogLoader as __catalogLoader, noFiles as __noFiles } from "${es_loader}";
 __IfcModel.loadCatalog = __catalogLoader(__IfcModel);
+__IfcModel.open = __noFiles;
 JS
     cat >>"$dir/web/openbim_ifc_wasm.js" <<JS
 
 // PSD/QTO catalog loader (#318); appended by scripts/build-npm-pkg.sh.
-import { catalogLoader as __catalogLoader } from "${es_loader}";
+import { catalogLoader as __catalogLoader, noFiles as __noFiles } from "${es_loader}";
 IfcModel.loadCatalog = __catalogLoader(IfcModel);
+IfcModel.open = __noFiles;
 JS
 }
 
