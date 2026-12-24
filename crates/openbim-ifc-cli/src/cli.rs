@@ -77,6 +77,12 @@ pub(crate) enum Command {
     /// Show every cost schedule with its tree of cost items, values and
     /// rolled-up totals.
     Cost(CostArgs),
+    /// Write a cost schedule, worked out, as a table: one row for each item
+    /// with its level, quantity, costs by category and total.
+    ExportCosts(ExportCostsArgs),
+    /// Build a cost schedule from such a table into a new file, with
+    /// quantities linked to the elements a selector selects.
+    ImportCosts(ImportCostsArgs),
     /// Show every work schedule and work plan with its tree of tasks and
     /// their scheduled times.
     Schedule(CostArgs),
@@ -691,6 +697,59 @@ pub(crate) struct ImportTableArgs {
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
+    #[command(flatten)]
+    pub(crate) output: OutputArgs,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
+/// `export-costs`.
+#[derive(Debug, Args)]
+pub(crate) struct ExportCostsArgs {
+    /// The model to read.
+    pub(crate) file: PathBuf,
+    /// The table to write (CSV, TSV or XLSX), or `-` for standard output.
+    pub(crate) output: PathBuf,
+    /// The table format; by default from the output's extension, else CSV.
+    #[arg(long, value_enum)]
+    pub(crate) to: Option<SheetFormatArg>,
+    /// The `IfcCostSchedule`, `#12` or its `GlobalId`; needed when the model
+    /// has several.
+    #[arg(long, value_name = "ID")]
+    pub(crate) schedule: Option<String>,
+    /// The quantity to sum over the elements of an item without quantities of
+    /// its own, such as `NetSideArea`.
+    #[arg(long, value_name = "NAME")]
+    pub(crate) quantity: Option<String>,
+    /// The day to work out the costs for; needed when costs have dates.
+    #[arg(long, value_name = "YYYY-MM-DD")]
+    pub(crate) on: Option<String>,
+    /// Replace an existing output file.
+    #[arg(long)]
+    pub(crate) force: bool,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
+/// `import-costs`.
+#[derive(Debug, Args)]
+pub(crate) struct ImportCostsArgs {
+    /// The model to add the schedule to.
+    pub(crate) file: PathBuf,
+    /// The table (CSV, TSV or XLSX).
+    pub(crate) table: PathBuf,
+    /// The table format; by default from its extension.
+    #[arg(long, value_enum)]
+    pub(crate) from: Option<SheetFormatArg>,
+    /// The schedule's name [default: the table's file name].
+    #[arg(long)]
+    pub(crate) name: Option<String>,
+    /// The schedule's type, such as BUDGET, ESTIMATE or TENDER.
+    #[arg(long, value_name = "TYPE")]
+    pub(crate) predefined_type: Option<String>,
+    /// Numbers are written 1234,5.
+    #[arg(long)]
+    pub(crate) decimal_comma: bool,
     #[command(flatten)]
     pub(crate) output: OutputArgs,
     #[command(flatten)]

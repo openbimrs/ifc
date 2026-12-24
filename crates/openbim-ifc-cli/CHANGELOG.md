@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#476)
+
+- `import-costs` and `export-costs`: cost schedules from and to CSV, TSV and XLSX tables.
+
+Semver: minor (additive).
+
 ### Added (#471)
 
 - `patch extract`, `patch split` and `patch merge`: keep selected elements, write a model for each storey, and join models.

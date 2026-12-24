@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#476)
+
+- Feature `cost-sheet`, module `cost_sheet`: `import` builds an `IfcCostSchedule` from a CSV, TSV or XLSX table, with nested items, costs by category and quantities linked to the elements a selector selects, and `export` writes one worked out. Both report what does not carry over.
+
+Semver: minor (additive).
+
 ### Added (#489)
 
 - Feature `costing`, module `costing`: `cost_of` works out a cost item from its quantities, or those of the elements it is assigned to, and the formulas, unit bases, dates and categories of its values. `work_of` computes a resource's work from its productivity.

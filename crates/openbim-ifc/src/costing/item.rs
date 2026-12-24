@@ -202,7 +202,7 @@ impl Costing<'_, '_> {
                     "the rate is per something else than the quantity",
                 ))
             }
-            // Per one of the unit the project counts in.
+            // Per one of the unit the quantity is in.
             (Some(quantity), None) => Some(stated * quantity.value),
             (None, Some(_)) => None,
             (None, None) => Some(stated),

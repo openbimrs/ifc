@@ -34,12 +34,14 @@
 //! | `export` | Meshes through `gltf` and `obj`, one writer each |
 //! | `filter`, `log` | `--include`, `--exclude` and `--log-format` of `convert` and `export` |
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
+//! | `cost_table` | `export-costs` and `import-costs` |
 //! | `table` | `export-table` and `import-table` |
 
 mod cli;
 mod convert;
 mod convert_units;
 mod cost;
+mod cost_table;
 mod edit;
 mod error;
 #[cfg(feature = "mesh")]
@@ -101,6 +103,8 @@ fn main() -> ExitCode {
         cli::Command::Relations(args) => relations::run(&args, &mut out),
         cli::Command::Materials(args) => materials::run(&args, &mut out),
         cli::Command::Cost(args) => cost::run(&args, &mut out),
+        cli::Command::ExportCosts(args) => cost_table::run_export(&args, &mut out),
+        cli::Command::ImportCosts(args) => cost_table::run_import(&args, &mut out),
         cli::Command::Schedule(args) => schedule::run(&args, &mut out),
     };
     let _ = out.flush();
