@@ -10,6 +10,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.styles`, feature `styles`, on by default: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
 
 Semver: minor (additive).

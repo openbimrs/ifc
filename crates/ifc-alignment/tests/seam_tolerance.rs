@@ -13,6 +13,7 @@
 //!   234.5678 m, ends at `51.5242 + 234.5678 * (g0 + g1) / 2 = 51.944105...`;
 //! - segment 3, CONSTANTGRADIENT restated at station 358.0246 and height
 //!   51.9441 (-5.2E-6).
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::sync::Arc;
 

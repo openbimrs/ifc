@@ -14,6 +14,7 @@
 //! `IfcAlignmentVerticalSegment` declares `StartDistAlong`,
 //! `HorizontalLength`, `StartHeight`, `StartGradient`, `EndGradient`,
 //! `RadiusOfCurvature`, `PredefinedType` (2..8).
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::f64::consts::PI;
 use std::sync::Arc;

@@ -159,6 +159,15 @@ class Domains(unittest.TestCase):
         self.assertEqual(styles.text_styles[0].font_family, ("Arial", "sans-serif"))
         self.assertEqual([layer.is_on for layer in styles.layers], [None, True])
 
+    def test_alignments(self):
+        railway, track = fixture("synthetic-alignments/alignments_ifc4x3.ifc").alignments()
+        line, curve, _ = railway.horizontal
+        self.assertEqual((line.predefined_type, curve.start_point), ("LINE", (0.0, 100.0)))
+        self.assertAlmostEqual(line.start_direction, 1.5707963267948966)
+        self.assertAlmostEqual(railway.rail_head_distance, 1.5)
+        self.assertIsNone(railway.stations[0].incoming_station)
+        self.assertEqual((track.parent, track.horizontal_layout, track.horizontal), (20, 30, ()))
+
     def test_schedules_working_days_and_the_critical_path(self):
         printed = []
         print = printed.append  # noqa: A001

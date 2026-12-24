@@ -16,6 +16,7 @@
 //! - SINECURVE `D1 + (xi - sin(2 pi xi) / (2 pi)) dD`
 //! - VIENNESEBEND `psi = psi1 + dpsi xi^4 (35 - 84 xi + 70 xi^2 - 20 xi^3)`,
 //!   `psi = arcsin(D / b)`.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::f64::consts::PI;
 

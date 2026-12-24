@@ -24,6 +24,7 @@ const MODEL_PARTS: &[&str] = &[
     "crates/openbim-ifc-wasm/src/model/resources.rs",
     "crates/openbim-ifc-wasm/src/model/structural.rs",
     "crates/openbim-ifc-wasm/src/model/styles.rs",
+    "crates/openbim-ifc-wasm/src/model/alignments.rs",
     "crates/openbim-ifc-wasm/src/model/history.rs",
     "crates/openbim-ifc-wasm/src/model/inverse.rs",
     "crates/openbim-ifc-wasm/src/model/patch.rs",

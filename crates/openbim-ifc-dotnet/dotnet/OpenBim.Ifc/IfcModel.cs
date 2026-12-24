@@ -1359,6 +1359,18 @@ public sealed unsafe class IfcModel : IDisposable
         return RecordDecoder.Decode<Styles>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_styles(m, n, nc, nr, s, sc, sr)).One());
     }
 
+    /// <summary>Every alignment, in file order, with its layouts and stationing.</summary>
+    public IReadOnlyList<Alignment> Alignments()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Alignment>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_alignments(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

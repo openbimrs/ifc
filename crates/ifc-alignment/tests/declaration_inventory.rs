@@ -4,6 +4,7 @@
 //! schema member they did not recognise would degrade to a verbatim
 //! `Other`, so every member is read through the public reader here. Slot
 //! positions are pinned by the unit tests in `src/slot/tests.rs`.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::sync::Arc;
 

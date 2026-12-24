@@ -18,6 +18,7 @@
 //! the rest were refused. It is a survey, not a gate: it never fails on a
 //! refusal. Set `IFC_ALIGNMENT_SURVEY_VERBOSE=1` to print every refusal
 //! with its file and entity.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

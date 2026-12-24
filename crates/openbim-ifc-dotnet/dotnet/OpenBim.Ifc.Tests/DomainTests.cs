@@ -450,4 +450,97 @@ public class DomainTests
         Assert.Equal(new[] { "Arial", "sans-serif" }, styles.TextStyles[0].FontFamily);
         Assert.Equal(new bool?[] { null, true }, styles.Layers.Select(layer => layer.IsOn));
     }
+
+    /// <summary>test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc (#491).</summary>
+    private const string AlignmentsIfc4x3 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic alignments fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('alignments_ifc4x3.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4X3_ADD2'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Align0000000000000001',$,'Alignments',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4,#7));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#7=IFCCONVERSIONBASEDUNIT(#8,.PLANEANGLEUNIT.,'DEGREE',#9);\n"
+        + "#8=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);\n"
+        + "#9=IFCMEASUREWITHUNIT(IFCPLANEANGLEMEASURE(0.017453292519943295),#10);\n"
+        + "#10=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n"
+        + "#11=IFCLOCALPLACEMENT($,#5);\n"
+        + "#20=IFCALIGNMENT('3Align0000000000000020',$,'Railway',$,$,#11,$,$);\n"
+        + "#21=IFCALIGNMENT('3Align0000000000000021',$,'Track 2',$,$,#11,$,$);\n"
+        + "#22=IFCRELAGGREGATES('3Align0000000000000022',$,$,$,#1,(#20));\n"
+        + "#23=IFCRELAGGREGATES('3Align0000000000000023',$,$,$,#20,(#21));\n"
+        + "#24=IFCRELNESTS('3Align0000000000000024',$,$,$,#20,(#30,#50,#70));\n"
+        + "#25=IFCRELNESTS('3Align0000000000000025',$,$,$,#21,(#60));\n"
+        + "#26=IFCRELNESTS('3Align0000000000000026',$,$,$,#20,(#80,#81));\n"
+        + "#30=IFCALIGNMENTHORIZONTAL('3Align0000000000000030',$,$,$,$,#11,$);\n"
+        + "#31=IFCRELNESTS('3Align0000000000000031',$,$,$,#30,(#32,#33,#34));\n"
+        + "#32=IFCALIGNMENTSEGMENT('3Align0000000000000032',$,$,$,$,#11,$,#35);\n"
+        + "#33=IFCALIGNMENTSEGMENT('3Align0000000000000033',$,$,$,$,#11,$,#36);\n"
+        + "#34=IFCALIGNMENTSEGMENT('3Align0000000000000034',$,$,$,$,#11,$,#37);\n"
+        + "#35=IFCALIGNMENTHORIZONTALSEGMENT($,$,#38,90.,0.,0.,100000.,$,.LINE.);\n"
+        + "#36=IFCALIGNMENTHORIZONTALSEGMENT($,$,#39,90.,0.,-500000.,60000.,$,.CLOTHOID.);\n"
+        + "#37=IFCALIGNMENTHORIZONTALSEGMENT($,$,#40,86.56225323,-500000.,-500000.,0.,$,.CIRCULARARC.);\n"
+        + "#38=IFCCARTESIANPOINT((0.,0.));\n"
+        + "#39=IFCCARTESIANPOINT((0.,100000.));\n"
+        + "#40=IFCCARTESIANPOINT((1199.7,159978.4));\n"
+        + "#50=IFCALIGNMENTVERTICAL('3Align0000000000000050',$,$,$,$,#11,$);\n"
+        + "#51=IFCRELNESTS('3Align0000000000000051',$,$,$,#50,(#52,#53));\n"
+        + "#52=IFCALIGNMENTSEGMENT('3Align0000000000000052',$,$,$,$,#11,$,#54);\n"
+        + "#53=IFCALIGNMENTSEGMENT('3Align0000000000000053',$,$,$,$,#11,$,#55);\n"
+        + "#54=IFCALIGNMENTVERTICALSEGMENT($,$,0.,160000.,12000.,0.02,0.02,$,.CONSTANTGRADIENT.);\n"
+        + "#55=IFCALIGNMENTVERTICALSEGMENT($,$,160000.,0.,15200.,0.02,0.02,$,.CONSTANTGRADIENT.);\n"
+        + "#60=IFCALIGNMENTVERTICAL('3Align0000000000000060',$,$,$,$,#11,$);\n"
+        + "#61=IFCRELNESTS('3Align0000000000000061',$,$,$,#60,(#62,#63));\n"
+        + "#62=IFCALIGNMENTSEGMENT('3Align0000000000000062',$,$,$,$,#11,$,#64);\n"
+        + "#63=IFCALIGNMENTSEGMENT('3Align0000000000000063',$,$,$,$,#11,$,#65);\n"
+        + "#64=IFCALIGNMENTVERTICALSEGMENT($,$,0.,160000.,12500.,0.,0.,$,.CONSTANTGRADIENT.);\n"
+        + "#65=IFCALIGNMENTVERTICALSEGMENT($,$,160000.,0.,12500.,0.,0.,$,.CONSTANTGRADIENT.);\n"
+        + "#70=IFCALIGNMENTCANT('3Align0000000000000070',$,$,$,$,#11,$,1500.);\n"
+        + "#71=IFCRELNESTS('3Align0000000000000071',$,$,$,#70,(#72,#73,#74));\n"
+        + "#72=IFCALIGNMENTSEGMENT('3Align0000000000000072',$,$,$,$,#11,$,#75);\n"
+        + "#73=IFCALIGNMENTSEGMENT('3Align0000000000000073',$,$,$,$,#11,$,#76);\n"
+        + "#74=IFCALIGNMENTSEGMENT('3Align0000000000000074',$,$,$,$,#11,$,#77);\n"
+        + "#75=IFCALIGNMENTCANTSEGMENT($,$,0.,100000.,0.,$,0.,$,.CONSTANTCANT.);\n"
+        + "#76=IFCALIGNMENTCANTSEGMENT($,$,100000.,60000.,0.,120.,0.,0.,.LINEARTRANSITION.);\n"
+        + "#77=IFCALIGNMENTCANTSEGMENT($,$,160000.,0.,120.,$,0.,$,.CONSTANTCANT.);\n"
+        + "#80=IFCREFERENT('3Align0000000000000080',$,'Start',$,$,#82,$,.STATION.);\n"
+        + "#81=IFCREFERENT('3Align0000000000000081',$,'Equation',$,$,#83,$,.STATION.);\n"
+        + "#82=IFCLINEARPLACEMENT($,#84,$);\n"
+        + "#83=IFCLINEARPLACEMENT($,#85,$);\n"
+        + "#84=IFCAXIS2PLACEMENTLINEAR(#86,$,$);\n"
+        + "#85=IFCAXIS2PLACEMENTLINEAR(#87,$,$);\n"
+        + "#86=IFCPOINTBYDISTANCEEXPRESSION(IFCLENGTHMEASURE(0.),$,$,$,#88);\n"
+        + "#87=IFCPOINTBYDISTANCEEXPRESSION(IFCLENGTHMEASURE(50000.),$,$,$,#88);\n"
+        + "#88=IFCPOLYLINE((#6,#89));\n"
+        + "#89=IFCCARTESIANPOINT((0.,160000.,0.));\n"
+        + "#90=IFCPROPERTYSET('3Align0000000000000090',$,'Pset_Stationing',$,(#92));\n"
+        + "#91=IFCPROPERTYSET('3Align0000000000000091',$,'Pset_Stationing',$,(#93,#94));\n"
+        + "#92=IFCPROPERTYSINGLEVALUE('Station',$,IFCLENGTHMEASURE(1000000.),$);\n"
+        + "#93=IFCPROPERTYSINGLEVALUE('IncomingStation',$,IFCLENGTHMEASURE(1050000.),$);\n"
+        + "#94=IFCPROPERTYSINGLEVALUE('Station',$,IFCLENGTHMEASURE(2000000.),$);\n"
+        + "#95=IFCRELDEFINESBYPROPERTIES('3Align0000000000000095',$,$,$,(#80),#90);\n"
+        + "#96=IFCRELDEFINESBYPROPERTIES('3Align0000000000000096',$,$,$,(#81),#91);\n"
+        + "#97=IFCRELPOSITIONS('3Align0000000000000097',$,$,$,#20,(#80,#81));\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void AlignmentsAreInMetresAndRadians()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(AlignmentsIfc4x3));
+        var alignments = model.Alignments();
+        var railway = alignments[0];
+        Assert.Equal("LINE", railway.Horizontal[0].PredefinedType);
+        Assert.Equal(System.Math.PI / 2, railway.Horizontal[0].StartDirection, 12);
+        Assert.Equal(1.5, railway.RailHeadDistance!.Value, 12);
+        Assert.Null(railway.Stations[0].IncomingStation);
+        Assert.Equal((20UL, 30UL), (alignments[1].Parent!.Value, alignments[1].HorizontalLayout!.Value));
+        Assert.Empty(alignments[1].Horizontal);
+    }
 }

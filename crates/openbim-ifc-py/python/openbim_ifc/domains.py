@@ -2202,6 +2202,119 @@ class Styles:
     text_styles: Tuple[TextStyle, ...]
 
 
+@dataclass(frozen=True)
+class HorizontalSegment:
+    """An ``IfcAlignmentHorizontalSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``LINE``, ``CIRCULARARC`` or ``CLOTHOID``.
+    predefined_type: str
+    #: ``StartPoint``: x and y, metres.
+    start_point: Tuple[float, ...]
+    #: ``StartDirection``, radians from the x axis.
+    start_direction: float
+    #: ``StartRadiusOfCurvature``, metres; 0 is straight, positive turns left.
+    start_radius: float
+    #: ``EndRadiusOfCurvature``.
+    end_radius: float
+    #: ``SegmentLength``, metres.
+    length: float
+    #: ``GravityCenterLineHeight`` of a Viennese bend, metres.
+    gravity_center_line_height: Optional[float]
+
+
+@dataclass(frozen=True)
+class VerticalSegment:
+    """An ``IfcAlignmentVerticalSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``CONSTANTGRADIENT`` or ``PARABOLICARC``.
+    predefined_type: str
+    #: ``StartDistAlong``, metres along the horizontal layout.
+    start_distance: float
+    #: ``HorizontalLength``, metres.
+    length: float
+    #: ``StartHeight``, metres.
+    start_height: float
+    #: ``StartGradient``: 0.02 rises 2 %.
+    start_gradient: float
+    #: ``EndGradient``.
+    end_gradient: float
+    #: ``RadiusOfCurvature`` of an arc, metres.
+    radius_of_curvature: Optional[float]
+
+
+@dataclass(frozen=True)
+class CantSegment:
+    """An ``IfcAlignmentCantSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``CONSTANTCANT`` or ``LINEARTRANSITION``.
+    predefined_type: str
+    #: ``StartDistAlong``, metres along the horizontal layout.
+    start_distance: float
+    #: ``HorizontalLength``, metres.
+    length: float
+    #: ``StartCantLeft``, metres.
+    start_cant_left: float
+    #: ``EndCantLeft``; unset when the cant stays.
+    end_cant_left: Optional[float]
+    #: ``StartCantRight``, metres.
+    start_cant_right: float
+    #: ``EndCantRight``; unset when the cant stays.
+    end_cant_right: Optional[float]
+
+
+@dataclass(frozen=True)
+class AlignmentStation:
+    """An ``IfcReferent`` with a ``Pset_Stationing``."""
+
+    #: The ``IfcReferent``.
+    referent: int
+    #: Where it is, metres along the alignment.
+    distance: float
+    #: ``Station``: what is counted from here on, metres.
+    station: float
+    #: ``IncomingStation``: what was counted up to here, at a station equation.
+    incoming_station: Optional[float]
+    #: ``HasIncreasingStation``; true when it is not stated.
+    is_increasing: bool
+
+
+@dataclass(frozen=True)
+class Alignment:
+    """An ``IfcAlignment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: The alignment it is a part of (``IfcRelAggregates``).
+    parent: Optional[int]
+    #: Alignments that are part of it, such as one per track.
+    children: Tuple[int, ...]
+    #: The ``IfcAlignmentHorizontal`` that governs it: its own, or for a child
+    #: without one its parent's.
+    horizontal_layout: Optional[int]
+    #: The segments of its own horizontal layout, in order; the last has no length.
+    horizontal: Tuple[HorizontalSegment, ...]
+    #: The segments of its vertical layout.
+    vertical: Tuple[VerticalSegment, ...]
+    #: The segments of its cant layout.
+    cant: Tuple[CantSegment, ...]
+    #: ``RailHeadDistance`` of the cant layout, metres.
+    rail_head_distance: Optional[float]
+    #: Its stationing: where which station applies, ascending.
+    stations: Tuple[AlignmentStation, ...]
+    #: Products it positions (``IfcRelPositions``), referents included.
+    positioned: Tuple[int, ...]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -2235,6 +2348,11 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        HorizontalSegment,
+        VerticalSegment,
+        CantSegment,
+        AlignmentStation,
+        Alignment,
         PresentationLayer,
         StyledItem,
         StyleColour,

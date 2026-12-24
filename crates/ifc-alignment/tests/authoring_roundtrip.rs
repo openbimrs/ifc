@@ -2,6 +2,7 @@
 //!
 //! The point of authoring inside the reading crate is that both directions
 //! index one set of slot constants. These tests fail if they ever disagree.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::{
     alignment, alignment_segment, cant_layout, cant_segment, horizontal_layout, horizontal_segment,

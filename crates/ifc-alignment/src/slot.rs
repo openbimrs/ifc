@@ -170,7 +170,14 @@ pub(crate) mod decomposes {
     /// `RelatedObjects : LIST|SET [1:?] OF IfcObjectDefinition`.
     pub const RELATED_OBJECTS: usize = 5;
     /// Attribute count.
-    #[cfg(test)]
+    #[cfg(all(
+        test,
+        feature = "ifc2x3",
+        feature = "ifc4",
+        feature = "ifc4x1",
+        feature = "ifc4x2",
+        feature = "ifc4x3"
+    ))]
     pub const ARITY: usize = 6;
 }
 
@@ -181,7 +188,14 @@ pub(crate) mod rel_positions {
     /// `RelatedProducts : SET [1:?] OF IfcProduct`.
     pub const RELATED_PRODUCTS: usize = 5;
     /// Attribute count.
-    #[cfg(test)]
+    #[cfg(all(
+        test,
+        feature = "ifc2x3",
+        feature = "ifc4",
+        feature = "ifc4x1",
+        feature = "ifc4x2",
+        feature = "ifc4x3"
+    ))]
     pub const ARITY: usize = 6;
 }
 
@@ -192,7 +206,14 @@ pub(crate) mod rel_defines_by_properties {
     /// `RelatingPropertyDefinition : IfcPropertySetDefinitionSelect`.
     pub const RELATING_PROPERTY_DEFINITION: usize = 5;
     /// Attribute count.
-    #[cfg(test)]
+    #[cfg(all(
+        test,
+        feature = "ifc2x3",
+        feature = "ifc4",
+        feature = "ifc4x1",
+        feature = "ifc4x2",
+        feature = "ifc4x3"
+    ))]
     pub const ARITY: usize = 6;
 }
 
@@ -203,7 +224,14 @@ pub(crate) mod property_set {
     /// `HasProperties : SET [1:?] OF IfcProperty`.
     pub const HAS_PROPERTIES: usize = 4;
     /// Attribute count.
-    #[cfg(test)]
+    #[cfg(all(
+        test,
+        feature = "ifc2x3",
+        feature = "ifc4",
+        feature = "ifc4x1",
+        feature = "ifc4x2",
+        feature = "ifc4x3"
+    ))]
     pub const ARITY: usize = 5;
 }
 
@@ -215,9 +243,23 @@ pub(crate) mod property_single_value {
     /// `NominalValue : OPTIONAL IfcValue`.
     pub const NOMINAL_VALUE: usize = 2;
     /// Attribute count.
-    #[cfg(test)]
+    #[cfg(all(
+        test,
+        feature = "ifc2x3",
+        feature = "ifc4",
+        feature = "ifc4x1",
+        feature = "ifc4x2",
+        feature = "ifc4x3"
+    ))]
     pub const ARITY: usize = 4;
 }
 
-#[cfg(test)]
+#[cfg(all(
+    test,
+    feature = "ifc2x3",
+    feature = "ifc4",
+    feature = "ifc4x1",
+    feature = "ifc4x2",
+    feature = "ifc4x3"
+))]
 mod tests;

@@ -17,6 +17,7 @@
 //!   52 - 0.5 pi. The closing segment restates that height.
 //! - cant: a linear ramp from 0 to 0.05 m (left) and 0 to -0.05 m (right)
 //!   over the line, held constant over the arc, then the closing segment.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::f64::consts::PI;
 

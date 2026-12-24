@@ -6,6 +6,7 @@
 //! "Alignment Layouts", "Alignment Layout - Reusing Horizontal Layout" and
 //! "Object Nesting"). Fixtures cover zero, one and several layouts of each
 //! kind, a parent with children, and wrong-type refusals.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

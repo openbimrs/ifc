@@ -297,9 +297,7 @@ gate_features() {
     cargo test -p openbim-ifc --features step,ifc4,mesh --test product_geometry
     # Geometry Level 2 (#367): the neutral graph in Axiolid's wire format,
     # opt-in like meshes, alone and with the facade's own test; the `ifc4`
-    # run above refuses it with `feature-disabled`. Only its own tests: the
-    # lowering reaches `ifc-alignment`, which links every release's table,
-    # so the IFC4-only release checks of the lib do not hold with it.
+    # run above refuses it with `feature-disabled`. Only its own tests.
     cargo test -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --test geometry_graph
     cargo test -p openbim-ifc --features step,ifc4,geometry-wire --test product_geometry
     cargo clippy -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --lib --test geometry_graph -- -D warnings
@@ -310,9 +308,9 @@ gate_features() {
     # links the IFC4 table alone. `cargo tree -e normal` leaves out the
     # dev-dependencies, whose `ifc-schema/default` would bundle every release
     # into test builds and hide a leak.
-    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,styles,structural,resources,governance,georef,author,placements"
+    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,alignments,styles,structural,resources,governance,georef,author,placements"
     for crate in ifc-validate ifc-spatial ifc-geometry ifc-properties ifc-classification \
-        ifc-material ifc-systems ifc-cost ifc-schedule ifc-structural ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef; do
+        ifc-material ifc-systems ifc-cost ifc-schedule ifc-alignment ifc-structural ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef; do
         cargo test -p "$crate" --no-default-features --features ifc4 --lib
         cargo clippy -p "$crate" --no-default-features --features ifc4 --all-targets -- -D warnings
     done
