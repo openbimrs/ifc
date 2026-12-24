@@ -15,6 +15,10 @@ documents) is this crate's public interface.
 
 - `patch absolute-coordinates`: far-off coordinates out of the shapes, into the placements.
 
+### Added (#477)
+
+- `export-cobie FILE OUTPUT`: the COBie 2.4 handover sheets as a workbook or as CSV files, with what they lack reported; `--strict` fails the run on gaps.
+
 Semver: minor (additive).
 
 ### Added (#466)
