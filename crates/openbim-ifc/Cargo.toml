@@ -55,6 +55,7 @@ ifc4x1 = "The schema API with the bundled IFC4X1 FINAL table."
 ifc4x2 = "The schema API with the bundled IFC4X2 FINAL table."
 ifc4x3 = "The schema API with the bundled IFC4X3 ADD2 table."
 js-random = "Random `GlobalId`s (`new_guid`) and batch seeds (`fresh_seed`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; without it both refuse there; native targets always have them."
+costing = "Costs computed from what a model states (`ifc::costing`, #489): an item's quantities summed over its own or its elements' quantity sets, applied-value formulas evaluated, unit costs multiplied out, and a resource's work from its productivity. Whatever the standard leaves undefined is refused by name."
 doctor = "What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry."
 recipe = "Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed."
 sheet = "Tables of values by path (`ifc::sheet`, #474): export selected entities by attribute, property, quantity and relation paths as CSV or TSV, and import a table back by `GlobalId` or id as one checked transaction, with a planned diff and typed refusals by row and column."
@@ -192,6 +193,9 @@ property-catalog = ["dep:ifc-template-catalog", "ifc-template-catalog/embedded"]
 # `property-catalog` too, the embedded catalog is used.
 property-catalog-runtime = ["dep:ifc-template-catalog", "ifc-template-catalog/runtime"]
 cost = ["dep:ifc-cost"]
+# Computing costs from quantities and work from productivity (#489): joins cost,
+# quantities, units, resources and durations.
+costing = ["cost", "properties", "resource", "schedule", "schema-api"]
 schedule = ["dep:ifc-schedule"]
 material = ["dep:ifc-material"]
 material-templates = ["material", "property-catalog"]
@@ -290,7 +294,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "doctor", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "recipe", "costing", "doctor", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production

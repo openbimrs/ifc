@@ -89,6 +89,15 @@ pub fn create_cost_value(
                     "expected at least one component",
                 ));
             }
+            if operator == ArithmeticOperator::Modulo
+                && release.version() != ifc_schema::SchemaVersion::Ifc4x3
+            {
+                return Err(invalid(
+                    ENTITY,
+                    "ArithmeticOperator",
+                    "MODULO is declared by IFC4X3 only",
+                ));
+            }
             for target in components {
                 reference_type(tx, model, ENTITY, "Components", *target, ENTITY)?;
             }
@@ -164,6 +173,7 @@ fn operator_token(operator: ArithmeticOperator) -> &'static str {
     match operator {
         ArithmeticOperator::Add => "ADD",
         ArithmeticOperator::Divide => "DIVIDE",
+        ArithmeticOperator::Modulo => "MODULO",
         ArithmeticOperator::Multiply => "MULTIPLY",
         ArithmeticOperator::Subtract => "SUBTRACT",
     }
