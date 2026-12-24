@@ -95,6 +95,7 @@ fn parts_nest_in_order_and_groups_take_more_members() {
     assert!(members.contains(&Tagged::Ref(wall)) && members.len() == 2);
 }
 
+#[cfg(feature = "ifc4x3")]
 #[test]
 fn a_survey_point_is_an_annotation() {
     let mut model = fixture("cascade_ifc4x3.ifc");
