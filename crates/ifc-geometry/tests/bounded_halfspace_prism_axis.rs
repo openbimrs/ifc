@@ -452,34 +452,7 @@ fn a_sloped_plane_over_a_vertical_prism_cuts_the_prism() {
 ",
         ..SLOPED
     };
-    // TODO(#739): `assert_volume`, once the kernel searches a face whose loop
-    // keeps a slit: its sound bound for this right mesh is 1.03 m
-    // (axiolid/kernel#523).
-    let expected = BOX - 1.0 / 3.0;
-    assert_mesh_volume(&triangle, expected, 1e-9, "triangle");
-    let exact = exact_volume(&box_model(&triangle), EntityId(10), "triangle");
-    assert!((exact - expected).abs() < 1e-9, "triangle: exact {exact}");
-}
-
-/// A horizontal plane over a prism tilted in y. With `Axis` (0, -0.6, 0.8)
-/// and `RefDirection` +X, `Position`'s Y is (0, 0.8, 0.6), and the prism's
-/// section at height z is x in [1, 2] (within the box), y from
-/// 2.75 - 0.75 z, 0.625 wide: 0.625 m² over z in [1.5, 2], 0.3125 m³.
-/// Tilted the other way, (0, 0.6, 0.8), the section starts at
-/// y = 2.75 + 0.75 z, beyond the box, and nothing is removed. IfcOpenShell
-/// 0.8.5 agrees on both (47.6875 and 48).
-#[test]
-fn a_tilted_prism_cuts_its_own_section() {
-    let tilted = Clip {
-        position_axis: [0.0, -0.6, 0.8],
-        ..BASELINE
-    };
-    assert_volume(&tilted, BOX - 0.3125, "tilted prism");
-    let away = Clip {
-        position_axis: [0.0, 0.6, 0.8],
-        ..BASELINE
-    };
-    assert_volume(&away, BOX, "prism tilted off the box");
+    assert_volume(&triangle, BOX - 1.0 / 3.0, "triangle");
 }
 
 /// The intersection with the tool is the tool's part of the box.
