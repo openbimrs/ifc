@@ -12,16 +12,13 @@
 //! Read: plans, schedules, tasks, task times, sequences with lag, calendars
 //! with recurrence patterns, events, and the orderings those imply.
 //!
-//! Not computed: dates, durations in real time, or the critical path. Every
-//! date in IFC is an ISO 8601 string and every duration an ISO 8601 duration;
-//! turning those into a timeline needs a date library and calendar expansion.
-//! This crate depends only on `ifc-model` and the `ifc-schema` release
-//! tables, so it returns the authored strings intact and leaves arithmetic to a caller who already has a date
-//! library and knows which calendar applies.
+//! The views return dates and durations as the text the file states. [`time`]
+//! reads that text into values and writes them back, and [`WorkingDays`]
+//! evaluates a work calendar: which days are worked, for how long, how many
+//! there are between two dates and which one is so many days on (#468).
 //!
-//! What it does supply is the part that arithmetic needs and cannot recover on
-//! its own: the sequence graph, its cycles, and a deterministic execution
-//! order.
+//! Not computed: the critical path (#488). The crate supplies the sequence
+//! graph, its cycles and a deterministic execution order.
 //!
 //! # Modules
 //!
@@ -31,6 +28,7 @@
 //! | [`task`] | `IfcTask`, `IfcTaskTime` and IFC2X3 `IfcScheduleTimeControl` |
 //! | [`sequence`] | `IfcRelSequence`, lag, and cycle reporting |
 //! | [`calendar`] | `IfcWorkCalendar` and recurrence patterns |
+//! | [`time`] | Dates, times and durations as values |
 //! | [`event`] | `IfcEvent` and `IfcEventTime` |
 //! | [`query`] | Deterministic membership and ordering queries |
 //! | [`error`] | Contradictions a file can state |
@@ -60,8 +58,8 @@ pub use authoring::{
 #[allow(deprecated)]
 pub use calendar::work_calendars;
 pub use calendar::{
-    read_work_calendars, recurrence_pattern, Recurrence, RecurrenceType, TimePeriod, WorkCalendar,
-    WorkTime, WorkTimeRole,
+    read_work_calendars, recurrence_pattern, CalendarError, Recurrence, RecurrenceType, TimePeriod,
+    WorkCalendar, WorkTime, WorkTimeRole, WorkingDays, WorkingPeriod,
 };
 pub use error::{ScheduleReadError, SequenceCycle, TaskTimeAnomaly};
 #[allow(deprecated)]
@@ -84,3 +82,4 @@ pub use sequence::{
 pub use task::{tasks, DurationType, ScheduleTimeControl, Task, TaskTime};
 
 pub mod task;
+pub mod time;

@@ -4,8 +4,12 @@
 //!
 //! - `definition.rs`: `IfcWorkCalendar`, `IfcWorkTime`,
 //!   `IfcRecurrencePattern` and `IfcTimePeriod`.
+//! - `working.rs`: which days that makes working days, and how long.
 
 pub(crate) mod definition;
+mod working;
+
+pub use working::{CalendarError, WorkingDays, WorkingPeriod};
 
 #[allow(deprecated)]
 pub use definition::work_calendars;
