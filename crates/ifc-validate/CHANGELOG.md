@@ -12,6 +12,10 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#771)
+
+- An enumeration constant in a slot of another type (`IfcTask.IsMilestone = .GROUP.`), and a text, number or boolean in an enumeration slot, are `type.scalar.mismatch` errors. They passed as conformant. **A file that has one is no longer conformant.**
+
 ### Added (#570)
 
 - Native rules, so `is_conformant` checks them without the EXPRESS text: `IfcIShapeProfileDef` and `IfcTShapeProfileDef` flange, web and fillet rules (IFC2X3 `WR1` to `WR3`, named from IFC4), `IfcMaterialProfile.NormalizedPriority`, `IfcCardinalPointReference.GreaterThanZero`, and IFC4 `Ifc{Beam,Column,Member}StandardCase.HasMaterialProfileSetUsage`. **A file that breaks one of them is no longer conformant.**

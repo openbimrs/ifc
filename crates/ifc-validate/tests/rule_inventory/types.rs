@@ -4,7 +4,7 @@ use ifc_model::{Entity, EntityId, Model, Value};
 use ifc_validate::Report;
 
 use super::cases::Case;
-use super::fixtures::{entity, ifc4, text, typed, wall, wall_with, GUID_A, GUID_B};
+use super::fixtures::{declared, entity, ifc4, text, typed, wall, wall_with, GUID_A, GUID_B};
 
 /// One record of `type_name`, alone.
 fn lone(type_name: &str, attributes: Vec<Value>) -> Report {
@@ -155,6 +155,15 @@ fn actor(actor: Value) -> Report {
     ifc4(&model)
 }
 
+/// An `IfcTask` with `attribute` set to `value`.
+fn task(attribute: &str, value: Value) -> Report {
+    let schema = ifc_schema::ifc4();
+    let mut model = declared("IFC4");
+    let values = [("GlobalId", text(GUID_A)), (attribute, value)];
+    model.push(entity(schema, "IFCTASK", &values));
+    ifc4(&model)
+}
+
 pub const CASES: &[Case] = &[
     Case {
         rule: "type.entity.unknown",
@@ -206,6 +215,30 @@ pub const CASES: &[Case] = &[
         form: "typed IFCBOOLEAN wrapper holding .U.",
         fails: || single_value(typed("IFCBOOLEAN", Value::LogicalUnknown)),
         passes: || single_value(typed("IFCLOGICAL", Value::LogicalUnknown)),
+    },
+    Case {
+        rule: "type.scalar.mismatch",
+        form: "BOOLEAN slot written as an enumeration",
+        fails: || task("IsMilestone", Value::Enum("GROUP".into())),
+        passes: || task("IsMilestone", Value::Bool(true)),
+    },
+    Case {
+        rule: "type.scalar.mismatch",
+        form: "INTEGER slot written as an enumeration",
+        fails: || task("Priority", Value::Enum("HIGH".into())),
+        passes: || task("Priority", Value::Integer(1)),
+    },
+    Case {
+        rule: "type.scalar.mismatch",
+        form: "enumeration slot written as a string",
+        fails: || task("PredefinedType", text("NOTDEFINED")),
+        passes: || task("PredefinedType", Value::Enum("NOTDEFINED".into())),
+    },
+    Case {
+        rule: "type.scalar.mismatch",
+        form: "enumeration slot written as an integer; $ is legal",
+        fails: || task("PredefinedType", Value::Integer(7)),
+        passes: || task("PredefinedType", Value::Null),
     },
     Case {
         rule: "type.scalar.fixed_width",

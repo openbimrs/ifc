@@ -170,7 +170,9 @@ fn check_nested(
             })
         }
         Value::Enum(member) => match enumeration::is_member(schema, declared, member) {
-            Some(true) | None => None,
+            Some(true) => None,
+            // Not an enumeration: whatever the slot takes, it is no constant.
+            None => primitive_mismatch(schema, declared, value),
             Some(false) => Some(Mismatch::EnumMember {
                 member: member.to_string(),
                 declared: enumeration::members(schema, declared)
@@ -279,6 +281,13 @@ fn reference_in_value_slot(schema: &Schema, declared: &str, reference: &Value) -
 
 /// The value against the primitive `declared` resolves to, if any.
 fn primitive_mismatch(schema: &Schema, declared: &str, value: &Value) -> Option<Mismatch> {
+    if enumeration::members(schema, declared).is_some() {
+        // Constants are judged by their membership, not here.
+        return Some(Mismatch::Primitive {
+            expected: "an enumeration constant",
+            actual: describe_value(value),
+        });
+    }
     let primitive = primitive_of(schema, declared)?;
     if primitive.accepts(value) {
         None
