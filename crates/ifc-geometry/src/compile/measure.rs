@@ -211,6 +211,14 @@ fn measure(
     let enclosed = axiolid_measure::cycle_volume_properties(&joined(mesh), Tolerance::ZERO)
         .ok()
         .map(|found| tessellated(found.signed_volume.abs()));
+    // Two ways to one volume. When they are further apart than the triangles
+    // stray from the boundary, the exact one is not to be trusted: a wrong
+    // boolean once doubled a volume without an error (axiolid/kernel#137).
+    let exact = exact.filter(|(measured, _)| {
+        enclosed
+            .as_ref()
+            .is_none_or(|mesh| agree(measured.signed_volume.abs(), mesh, area(&outcome.mesh)))
+    });
     let (volume, surface_area) = match exact {
         Some((measured, deviation)) => {
             let exactly = |value: f64| Measured {
@@ -239,6 +247,17 @@ fn measure(
         bounds,
         openings: net.map_or_else(Vec::new, |net| net.openings()),
     }))
+}
+
+/// Whether an exact volume is one the triangles allow: they lie within their
+/// deviation of the boundary, so the volumes differ by a layer of that
+/// thickness over the surface at most. Twice that leaves room for the surface
+/// being curved, and a millionth for rounding.
+fn agree(exact: f64, mesh: &Measured, area: f64) -> bool {
+    let Some(deviation) = mesh.deviation else {
+        return true;
+    };
+    (exact - mesh.value).abs() <= 2.0 * deviation * area + 1e-6 * mesh.value
 }
 
 /// `mesh` with every vertex of the same coordinates once. Exporters repeat a
@@ -295,4 +314,22 @@ fn footprint(
         .expect("the world axes are orthonormal");
     let found = axiolid_project::project_mesh(&local, plan, tolerance)?;
     Ok(axiolid_overlay::total_area(&found.polygons))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_exact_volume_the_triangles_rule_out_is_not_used() {
+        let mesh = |deviation| Measured {
+            value: 6.0307,
+            source: MeasureSource::Tessellated,
+            deviation,
+        };
+        // The half ring of axiolid/kernel#137, a surface of about 60.
+        assert!(agree(6.0319, &mesh(Some(1e-4)), 60.0));
+        assert!(!agree(12.8177, &mesh(Some(1e-4)), 60.0));
+        assert!(agree(12.8177, &mesh(None), 60.0), "nothing to compare with");
+    }
 }

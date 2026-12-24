@@ -14,7 +14,8 @@ everything released before per-crate changelogs began.
 
 ### Changed
 
-- The reference backend needs `axiolid-brep-boolean` 0.1.22, `axiolid-brep` 0.3.9 and `axiolid-mesh-compile` 0.3.64. Exact booleans of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error before (axiolid/kernel#137, #121).
+- The reference backend needs `axiolid-mesh-compile` 0.3.65, which brings `axiolid-brep-boolean` 0.1.22. Before, the exact boolean of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error (axiolid/kernel#137, #121). Of ours only `measure` uses exact booleans; meshes were not affected.
+- `measure` uses an exact volume only when the triangles of the same body allow it, and else gives theirs with its deviation.
 
 Semver: patch.
 

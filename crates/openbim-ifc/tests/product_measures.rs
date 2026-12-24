@@ -297,7 +297,9 @@ FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
 #60=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O60',$,'Half ring',$,$,#12,#61,$,$);
 #61=IFCPRODUCTDEFINITIONSHAPE($,$,(#62));
 #62=IFCSHAPEREPRESENTATION(#3,'Body','CSG',(#63));
-#63=IFCBOOLEANRESULT(.INTERSECTION.,#64,#30);
+#63=IFCBOOLEANRESULT(.INTERSECTION.,#64,#68);
+#68=IFCEXTRUDEDAREASOLID(#69,#8,#9,10.);
+#69=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,10.,10.);
 #64=IFCREVOLVEDAREASOLID(#65,#8,#28,6.283185307179586);
 #65=IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,$,#66,1.,1.,0.2,$,$);
 #66=IFCAXIS2PLACEMENT2D(#67,$);
@@ -310,10 +312,12 @@ ENDSEC;\nEND-ISO-10303-21;\n";
     let ring = measure(&model, 20, LayerBody::Gross);
     let ring = ring.volume.expect("a volume");
     close(ring.value, 0.07 * 2.0 * PI, 1e-3);
-    // The kernel's own case, 11.98 by its exact boolean before
-    // axiolid-brep-boolean 0.1.22; measured here from triangles.
-    let half = measure(&model, 60, LayerBody::Gross);
-    close(half.volume.expect("a volume").value, 0.64 * 3.0 * PI, 1e-2);
+    // Cut by an extrusion, which the exact compiler takes and a block is not.
+    let half = measure(&model, 60, LayerBody::Gross)
+        .volume
+        .expect("a volume");
+    assert_eq!(half.source, MeasureSource::Exact);
+    close(half.value, 0.64 * 3.0 * PI, 1e-6);
     // Two cylinders of radius r crossing at an angle share 16 r^3 / (3 sin).
     let bars = measure(&model, 40, LayerBody::Gross);
     let bars = bars.volume.expect("a volume");
