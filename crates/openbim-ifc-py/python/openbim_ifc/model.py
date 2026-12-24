@@ -6,7 +6,7 @@ import os
 import warnings
 from typing import Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from ._native import NativeModel
+from ._native import NativeModel, apply_patch as _apply_patch, patch_from as _patch_from
 from . import domains, geometry
 from .domains import (
     AttributeInfo,
@@ -171,6 +171,27 @@ class IfcModel(ModelAccess):
         ``xsd_profile`` with STEP inside.
         """
         return self._native.write_ifczip(inner, xsd_profile)
+
+    def patch_from(self, base: "IfcModel", *, touched_only: bool = False) -> bytes:
+        """The change from ``base``, an earlier version of this model or any
+        other, to this model (#708), for :meth:`apply_patch` on another copy.
+
+        The patch recognises its base by all of it, or with ``touched_only`` by
+        the records it replaces or removes, the header and the number of
+        entities: cheaper, and a copy that differs elsewhere goes unnoticed.
+        """
+        return _patch_from(self._native, base._native, touched_only)
+
+    def apply_patch(self, patch: bytes) -> None:
+        """Turn this copy of the version ``patch`` was made from into the version
+        it leads to: both then write the same file. One undo entry while history
+        is on.
+
+        Raises ``patch-mismatch`` when this model is another version, in which
+        case the whole file is needed, and ``parse`` for bytes that are no patch;
+        the model is unchanged then.
+        """
+        _apply_patch(self._native, patch)
 
     @property
     def header(self) -> Header:

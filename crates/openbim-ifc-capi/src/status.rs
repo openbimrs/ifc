@@ -108,6 +108,9 @@ pub enum OpenbimIfcStatus {
     /// An undo or redo after the model changed outside the history
     /// (`history-stale`); nothing was changed.
     HistoryStale = 39,
+    /// A patch was made from another version than the model it is applied to
+    /// (`patch-mismatch`); nothing was changed.
+    PatchMismatch = 40,
     /// A Rust panic was contained at the boundary. Report it as a bug.
     Panic = 255,
 }
@@ -144,6 +147,7 @@ impl From<&BindingError> for OpenbimIfcStatus {
             BindingError::InvalidExpress(_) => Self::InvalidExpress,
             BindingError::HistoryEmpty(_) => Self::HistoryEmpty,
             BindingError::HistoryStale(_) => Self::HistoryStale,
+            BindingError::PatchMismatch(_) => Self::PatchMismatch,
         }
     }
 }
@@ -293,6 +297,10 @@ mod tests {
             (
                 BindingError::HistoryStale(String::new()),
                 OpenbimIfcStatus::HistoryStale,
+            ),
+            (
+                BindingError::PatchMismatch(String::new()),
+                OpenbimIfcStatus::PatchMismatch,
             ),
         ];
         for (error, status) in cases {

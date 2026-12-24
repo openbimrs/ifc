@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `IfcModel.patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
 ### Added (#700)
 
 - `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
