@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#801)
+
+- `sheet-xlsx` on `wasm32-unknown-unknown`: writing a workbook panicked for want of a clock. It now links `rust_xlsxwriter`'s `wasm` feature there, which needs a JavaScript host.
+
+Semver: patch.
+
 ### Added (#490)
 
 - Feature `alignment-design`: `alignment_design::create_alignment` writes an alignment from its points of intersection, `read_design` and `update_alignment` change one, and `represent_alignment` derives the geometry of any layouts.

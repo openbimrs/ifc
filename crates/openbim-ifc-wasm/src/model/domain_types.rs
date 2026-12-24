@@ -401,7 +401,7 @@ export interface CopyReport {
 
 /** Options of `IfcModel.exportTable`. */
 export interface TableOptions {
-  /** `"csv"` (default), `"tsv"` or `"xlsx"` (`feature-disabled` in the npm package). */
+  /** `"csv"` (default), `"tsv"` or `"xlsx"` (`feature-disabled` in the default entry). */
   format?: "csv" | "tsv" | "xlsx";
   /** The key column: `"GlobalId"` (default) or `"id"`. */
   key?: "GlobalId" | "id";

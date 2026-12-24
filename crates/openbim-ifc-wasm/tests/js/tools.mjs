@@ -67,6 +67,14 @@ test("files, data and other models cross", { skip: !enabled }, () => {
   assert.equal(added.report.applied, true);
 });
 
+test("tables cross as XLSX", { skip: !enabled }, () => {
+  const model = IfcModel.parse(bytes);
+  const table = model.exportTable("IfcWall", ["Name"], { format: "xlsx" });
+  assert.equal(new TextDecoder().decode(table.slice(0, 2)), "PK");
+  const read = model.importTable(table, { format: "xlsx", dryRun: true });
+  assert.deepEqual([read.changes, read.refusals], [[], []]);
+});
+
 test("the documented calls", { skip: !enabled }, () => {
   const model = IfcModel.parse(bytes);
   const structure = IfcModel.parse(bytes);
