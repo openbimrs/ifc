@@ -256,9 +256,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-measure"
-version = "0.3.20"
+version = "0.3.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "295655269819c3fa50a072b4001e67c84d4f6069ca693214526819805137e97c"
+checksum = "dd8a61d41b080e0f294730a647dc2c88a32666a11c45ff919272837564303d11"
 dependencies = [
  "axiolid-brep",
  "axiolid-core",
@@ -274,9 +274,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a1ac7a2ca72eaa10b9c2d431ed92f7b89a7327e58a0caf60ddfdeae1115f513"
+checksum = "9a9625c2d4b29cecddcad9834f8786c893695942e7b7bf228f4779c527cfad67"
 dependencies = [
  "axiolid-core",
  "serde",

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#763)
+
+- `measure_product` measures a closed face set that holds triangles without area. Requires `axiolid-measure` 0.3.21 and `axiolid-mesh` 0.3.8 (axiolid/kernel#545).
+
+Semver: patch.
+
 ### Added (#457)
 
 - `ContextSelector` and `ContextFilter`: the representation contexts to take a product's representation from, best first, by id, `ContextType`, `ContextIdentifier` or `TargetView`, also from text (`#12`, `Model/Body/SKETCH_VIEW`, `*`). `select_representation_in_contexts`, `LoweringSession::with_contexts`, `compile::compile_product_mesh_in_contexts_with` and `compile::measure_product_in_contexts` take one. Without it the choice is as before.
