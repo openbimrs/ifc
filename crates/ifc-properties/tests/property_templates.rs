@@ -17,10 +17,10 @@
 
 use ifc_model::{Codec, Entity, EntityId, Model, Transaction, Value};
 use ifc_properties::{
-    add_complex_property_template, add_property_set_template, defines_by_template_slot,
-    property_set_template, property_set_template_checked, property_template,
-    property_template_checked, pset_template_slot, PropertyAnomaly, PropertyTemplateKind,
-    SchemaVersion, TemplateError,
+    add_complex_property_template, add_property_set_template, add_simple_property_template,
+    defines_by_template_slot, property_set_template, property_set_template_checked,
+    property_template, property_template_checked, pset_template_slot, PropertyAnomaly,
+    PropertyTemplateKind, SchemaVersion, SimpleTemplateDraft, TemplateError,
 };
 use ifc_schema::{ifc4, ifc4x3};
 use ifc_step::StepCodec;
@@ -436,5 +436,63 @@ fn template_slot_constants_match_the_schema() {
                 );
             }
         }
+    }
+}
+
+/// A written template (#486) reads back slot by slot, joins a set template, and
+/// is refused where the standard allows an attribute for other types only.
+#[test]
+fn a_simple_template_is_written_as_it_reads() {
+    let draft = |guid| {
+        SimpleTemplateDraft::new(guid, "Flow")
+            .description("Rated flow")
+            .template_type("P_TABLEVALUE")
+            .primary_measure_type("IfcVolumetricFlowRateMeasure")
+            .secondary_measure_type("IfcPressureMeasure")
+            .primary_unit(EntityId(91))
+            .secondary_unit(EntityId(92))
+            .expression("y = 2x")
+            .access_state("READONLY")
+    };
+    let guid10 = format!("{:0>22}", 10);
+    for schema in ["IFC4", "IFC4X3_ADD2"] {
+        let mut model = parse(schema, &referenced());
+        let mut tx = Transaction::new(&model);
+        let written = add_simple_property_template(&mut tx, draft(&guid10)).expect("stages");
+        let set =
+            add_property_set_template(&mut tx, &format!("{:0>22}", 11), "Works", None, &[written])
+                .expect("stages");
+        tx.commit(&mut model).expect("commits");
+        assert!(model.get(set).is_some());
+        // The same record as the hand-written one, less its enumeration.
+        let mut records = referenced();
+        records.push(full_simple(10).replace("#90,#91", "$,#91"));
+        let expected = parse(schema, &records);
+        assert_eq!(model.get(written), expected.get(EntityId(10)), "{schema}");
+    }
+    let model = parse("IFC4", &referenced());
+    let refused = |draft: SimpleTemplateDraft<'_>| {
+        let mut tx = Transaction::new(&model);
+        assert!(add_simple_property_template(&mut tx, draft).is_err());
+        assert!(tx.is_empty());
+    };
+    let plain = SimpleTemplateDraft::new(&guid10, "Flow").template_type("P_SINGLEVALUE");
+    refused(plain.enumerators(EntityId(90)));
+    refused(plain.expression("y = 2x"));
+    refused(plain.template_type("P_ANYVALUE"));
+    refused(plain.access_state("OPEN"));
+    refused(SimpleTemplateDraft::new(&guid10, ""));
+    refused(SimpleTemplateDraft::new("short", "Flow"));
+    let mut tx = Transaction::new(&model);
+    for allowed in [
+        plain
+            .template_type("P_ENUMERATEDVALUE")
+            .enumerators(EntityId(90)),
+        plain.template_type("Q_AREA").expression("w * h"),
+        plain
+            .template_type("P_BOUNDEDVALUE")
+            .secondary_measure_type("IfcLengthMeasure"),
+    ] {
+        add_simple_property_template(&mut tx, allowed).expect("the standard allows it");
     }
 }

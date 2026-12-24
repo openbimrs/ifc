@@ -178,6 +178,31 @@ impl<'m, 's> Planner<'m, 's> {
                 owner_history,
                 options,
             } => Some(self.aggregate(parent, &parts, owner_history, options.replace)?),
+            AuthorOp::Nest {
+                parent,
+                parts,
+                into,
+                owner_history,
+                options,
+            } => Some(self.nest(parent, &parts, into, owner_history, options.replace)?),
+            AuthorOp::ReorderNesting {
+                relationship,
+                parts,
+            } => Some(self.reorder_nesting(relationship, &parts)?),
+            AuthorOp::AddMembers { to, members } => Some(self.add_members(to, &members)?),
+            AuthorOp::SurveyPoint {
+                context,
+                location,
+                relative_to,
+                attributes,
+                owner_history,
+            } => Some(self.survey_point(
+                context,
+                location,
+                relative_to,
+                attributes,
+                owner_history,
+            )?),
             AuthorOp::Placement {
                 relative_to,
                 location,
@@ -408,7 +433,7 @@ impl<'m, 's> Planner<'m, 's> {
     }
 
     /// A product that is not a spatial element.
-    fn product(
+    pub(super) fn product(
         &mut self,
         type_name: &str,
         attributes: NamedValues,

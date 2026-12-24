@@ -16,6 +16,12 @@ everything released before per-crate changelogs began.
 
 - `ModelPatch`, `Model::apply_patch`, `write_patch` and `read_patch`: carry a change to another copy of a model.
 
+### Added (#486)
+
+- `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.
+- `AuthorOp::AddMembers`: more units, layered items or objects in an existing `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns`, checked by the rules of each.
+- `AuthorOp::SurveyPoint`: a survey point as a placed `IfcAnnotation`, `SURVEY` in IFC4X3.
+
 Semver: minor (additive).
 
 ### Added (#754)

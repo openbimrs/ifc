@@ -24,7 +24,8 @@ IFC project-to-map coordinate operations.
 This crate resolves IFC references, units, axis defaults, and CRS metadata
 into plain-number operation parameters and, with the default `transform`
 feature, a format-neutral `axiolid_core::Transform3`. It does not place
-products, reproject coordinates, or select a geometry backend.
+products or select a geometry backend. `reproject` carries points between
+the projected systems of a closed table, apart from any model.
 
 IFC4 and IFC4X3 state georeferencing as `IfcCoordinateOperation`
 entities (`resolve_project_to_map`); IFC2X3, which declares none, as

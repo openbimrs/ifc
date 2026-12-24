@@ -90,6 +90,14 @@ impl SiInput<'_> {
                 }
                 None => Ok(()),
             },
+            // Another unit in the assignment is another project unit.
+            AuthorOp::AddMembers { to, .. } => match view.get(*to) {
+                Some(record) => {
+                    let current = record.type_name.clone();
+                    self.changes_record(schema, view, *to, &current, false)
+                }
+                None => Ok(()),
+            },
             // A purge removes what nothing uses, and a unit nothing names yet
             // is among it: the guard cannot tell, so an SI batch has none.
             AuthorOp::Purge(_) => Err(F::SiInput {
