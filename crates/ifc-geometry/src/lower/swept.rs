@@ -381,7 +381,7 @@ fn to_metres(transform: Transform, units: &UnitScale) -> Transform {
     transform.to_metres(units)
 }
 
-fn direction_ratios(model: &Model, id: EntityId) -> GeometryResult<[f64; 3]> {
+pub(super) fn direction_ratios(model: &Model, id: EntityId) -> GeometryResult<[f64; 3]> {
     let entity = model.get(id).ok_or(GeometryError::MissingEntity {
         referrer: id,
         missing: id,

@@ -18,6 +18,10 @@
 //! part_k = body - HalfSpace(n.x < b_k) - HalfSpace(n.x > b_(k+1))
 //! ```
 //!
+//! A part that is one extrusion cut parallel to its profile or along its sweep
+//! is stated as the extrusion it is instead (#707, the `prism` module): the
+//! same solid, with no boolean left to evaluate.
+//!
 //! One `Instance` with the host's world transform sits above each part, as
 //! above the net body. Nothing is evaluated or tessellated here (ADR 0004).
 //!
@@ -36,11 +40,14 @@
 //! tool removed below a boundary therefore has `agreement = false`, the one
 //! removed above it `true`.
 
+mod prism;
+
 use axiolid_core::{BooleanOperator, Plane3, Point3, Vec3};
 use axiolid_model::{GeometryNode, NodeId, SolidOperation};
 use axiolid_primitive::HalfSpace;
 use ifc_model::EntityId;
 
+use self::prism::Prism;
 use crate::error::GeometryResult;
 use crate::lower::net::{
     degenerate, lower_body_in_host_frame, place, solid_parts, NetLowering, NetOptions,
@@ -151,6 +158,15 @@ pub fn lower_product_layers(
         GeometryResult::Ok(node)
     };
 
+    // A single layer is the Body; nothing is cut.
+    let prisms = if thick.len() > 1 {
+        heads
+            .iter()
+            .map(|&head| Prism::of(session, head, cut.normal))
+            .collect::<GeometryResult<Vec<_>>>()?
+    } else {
+        heads.iter().map(|_| None).collect()
+    };
     let mut parts = vec![None; cut.boundaries.len() - 1];
     for (position, &layer) in thick.iter().enumerate() {
         let mut cut_heads = heads.clone();
@@ -164,9 +180,28 @@ pub fn lower_product_layers(
         if position + 1 < thick.len() {
             sides.push((layer + 1, true));
         }
+        let bound = |above: bool| {
+            sides
+                .iter()
+                .find(|side| side.1 == above)
+                .map(|side| cut.boundaries[side.0])
+        };
+        let mut direct = vec![false; cut_heads.len()];
+        for ((head, prism), direct) in cut_heads.iter_mut().zip(&prisms).zip(&mut direct) {
+            let part = match prism {
+                Some(prism) => prism.between(session, bound(false), bound(true))?,
+                None => None,
+            };
+            if let Some(part) = part {
+                (*head, *direct) = (part, true);
+            }
+        }
         for (boundary, above) in sides {
+            if direct.iter().all(|direct| *direct) {
+                break;
+            }
             let node = tool(session, boundary, above)?;
-            for head in &mut cut_heads {
+            for (head, _) in cut_heads.iter_mut().zip(&direct).filter(|cut| !cut.1) {
                 *head = session.node_for(
                     product,
                     GeometryNode::SolidOperation(SolidOperation::Boolean {

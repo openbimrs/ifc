@@ -3,10 +3,10 @@
 //! `benchmarks/baseline.md` for the measured comparison.
 //!
 //! ```text
-//! cargo bench -p openbim-ifc --features authoring,ifc4x3,mesh --bench mesh_subset -- \
+//! cargo bench -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset -- \
 //!     [--scale mesh-1k,mesh-10k,mesh-50k] [--bench-only NAME,...]
 //!     [--samples N] [--warmup N] [--json out.json]
-//! cargo test -p openbim-ifc --features authoring,ifc4x3,mesh --bench mesh_subset   # the smoke run
+//! cargo test -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset   # the smoke run
 //! ```
 //!
 //! | Benchmark | Measures |
@@ -14,6 +14,8 @@
 //! | `mesh.subset.one_wall` | `product_meshes` of the middle wall of a model of N walls, none of them styled |
 //! | `mesh.subset.one_wall_material` | the same on a model whose N walls each have an `IfcRelAssociatesMaterial` to one coloured material |
 //! | `mesh.preview.one_wall` | `Model::preview` of `apply_authoring` of one wall into a model of N walls, then `product_meshes` of that wall inside the preview; the change is rolled back, the revision included |
+//! | `mesh.layers.one_wall` | `material_layer_meshes` of the four-layer `CavityWall` of `synthetic-layers/material_layers.ifc`, one extrusion (#707); the scale does not change it |
+//! | `mesh.layers.one_clipped_wall` | the same of its `ClippedWall`, a boolean result, whose layers are cut by booleans |
 //!
 //! The model of N walls is replicated from one authored wall (see
 //! `../authoring/walls.rs`). Before any timing, the entity count is
@@ -26,6 +28,7 @@
 #[allow(dead_code)]
 #[path = "../../../ifc-step/benches/baseline/alloc.rs"]
 mod alloc;
+mod layers;
 mod material;
 #[path = "../../../ifc-step/benches/baseline/report.rs"]
 mod report;
@@ -51,6 +54,8 @@ static GLOBAL: alloc::Counting = alloc::Counting;
 const SUBSET: &str = "mesh.subset.one_wall";
 const MATERIAL: &str = "mesh.subset.one_wall_material";
 const PREVIEW: &str = "mesh.preview.one_wall";
+const LAYERS: &str = "mesh.layers.one_wall";
+const CLIPPED: &str = "mesh.layers.one_clipped_wall";
 
 /// 64-bit FNV-1a, as the codec harness's `checksum` module computes it.
 struct Fnv(u64);
@@ -281,6 +286,20 @@ fn main() {
                 assert_eq!(checksum(&model.borrow()), sum, "the samples left no trace");
                 assert_eq!(model.borrow().revision(), revision, "nor a revision");
                 out.push(record(PREVIEW, expected_len, samples, sum));
+            }
+        }
+
+        for (bench, name) in [(LAYERS, "CavityWall"), (CLIPPED, "ClippedWall")] {
+            if wanted(&options, bench) {
+                eprintln!("{workload}: layers of {name}");
+                let (model, wall) = layers::fixture(name);
+                let samples = stats::time(
+                    out.plan,
+                    || (),
+                    |()| layers::split(&model, wall),
+                    |split| assert_eq!(split.layers.len(), 4),
+                );
+                out.push(record(bench, model.len(), samples, checksum(&model)));
             }
         }
 
