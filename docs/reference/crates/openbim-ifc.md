@@ -34,6 +34,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | `constraint` |  | [`ifc-constraint`](./ifc-constraint): Bounded IFC4 metric, objective, and constraint relationships. |
 | `control` |  | [`ifc-control`](./ifc-control): Bounded IFC control semantics: permits, project orders, action requests, and performance history. |
 | `cost` |  | [`ifc-cost`](./ifc-cost): Cost semantics as a borrowed view over the IFC model. |
+| `doctor` |  | What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry. |
 | `domains` |  | Every domain view, plus authoring and spatial traversal. |
 | `element-type` |  | [`ifc-element-type`](./ifc-element-type): Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | `full` |  | Everything: codecs and ifcZIP, schema tables, every domain, catalogues, geometry and meshes, georeferencing and alignment. |
