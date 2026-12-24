@@ -336,12 +336,14 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "ifc4x3")]
     #[test]
     fn accepts_ifc4x3_add2() {
         let model = model_with_schema(&["IFC4X3_ADD2"]);
         assert!(AlignmentView::for_model(&model).is_ok());
     }
 
+    #[cfg(feature = "ifc4x3")]
     #[test]
     fn accepts_the_bare_ifc4x3_token() {
         let model = model_with_schema(&["IFC4X3"]);
