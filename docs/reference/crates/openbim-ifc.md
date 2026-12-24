@@ -56,6 +56,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | `properties` |  | Property sets, quantities and unit resolution (`ifc-properties`); together with `geometry-select`, door and window operation geometry; together with `spatial`, element properties by spatial container; together with `style`, a material's cut fill as hatch line families in metres and radians (`material_fill`, `material_fills`, `material_fills_by_context`, `material_fill_for_view`, `fill_area_style`, `FillResolver`). |
 | `property-catalog` |  | The PSD/QTO template catalogue (`ifc-template-catalog`), every edition embedded. |
 | `property-catalog-runtime` |  | The PSD/QTO template catalogue installed at runtime from pinned per-edition snapshot files; nothing embedded. |
+| `recipe` |  | Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed. |
 | `resource` |  | [`ifc-resource`](./ifc-resource): Construction resources: labour, equipment, material, crew, subcontract. |
 | `schedule` |  | [`ifc-schedule`](./ifc-schedule): IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage. |
 | `schema` |  | The schema API with every bundled release (IFC2X3, IFC4, IFC4X1, IFC4X2, IFC4X3). |

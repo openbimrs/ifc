@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#471)
+
+- `patch`: change the whole model by a recipe, `purge`, `global-ids`, `move`, `origin` or `context-origin`, into a new file or in place, with a dry run and a JSON report.
+
+Semver: minor (additive).
+
 ### Changed (#535)
 
 - Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.

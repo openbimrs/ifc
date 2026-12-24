@@ -54,6 +54,9 @@ pub(crate) enum Command {
     /// Convert the model's length unit, rescaling every length, area and
     /// volume, and write it as STEP.
     ConvertUnits(ConvertUnitsArgs),
+    /// Change the whole model by a recipe: purge it, give it new GlobalIds,
+    /// move it or its origin, or reset the origin of its contexts.
+    Patch(PatchArgs),
     /// Set values by path on the entities a selector selects, as one
     /// checked transaction, into a new file (exit 3 on a refusal).
     Edit(EditArgs),
@@ -420,6 +423,103 @@ pub(crate) struct ConvertUnitsArgs {
     pub(crate) force: bool,
     #[command(flatten)]
     pub(crate) input_options: InputArgs,
+}
+
+/// `patch`.
+#[derive(Debug, Args)]
+pub(crate) struct PatchArgs {
+    #[command(subcommand)]
+    pub(crate) recipe: Recipe,
+}
+
+/// The recipes of `patch`.
+#[derive(Debug, Subcommand)]
+pub(crate) enum Recipe {
+    /// Remove what no object of the model uses.
+    Purge {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// Remove an unused owner history and unused contexts too.
+        #[arg(long)]
+        owner_history: bool,
+    },
+    /// Replace GlobalIds that are missing, malformed or used twice.
+    GlobalIds {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// Replace every GlobalId: the result is another model.
+        #[arg(long)]
+        all: bool,
+    },
+    /// Move the building: it ends up elsewhere on the map.
+    Move {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// The shift in metres, whatever the model's unit.
+        #[arg(long, value_name = "X,Y,Z", value_parser = triple, allow_hyphen_values = true, default_value = "0,0,0")]
+        by: Triple,
+        /// Turn about the vertical through the origin first, in degrees,
+        /// counter-clockwise.
+        #[arg(
+            long,
+            value_name = "DEGREES",
+            allow_hyphen_values = true,
+            default_value_t = 0.0
+        )]
+        turn: f64,
+    },
+    /// Measure the model from another point: the building stays where it is
+    /// on the map, and its map conversion and true north change to match.
+    Origin {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// The point that becomes 0,0,0, in metres as measured now.
+        #[arg(long, value_name = "X,Y,Z", value_parser = triple, allow_hyphen_values = true)]
+        at: Triple,
+    },
+    /// Set the origin that the representation contexts state to 0,0,0.
+    ContextOrigin {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// What stays the same.
+        #[arg(long, value_enum)]
+        keep: Keep,
+    },
+}
+
+/// What every recipe takes.
+#[derive(Debug, Args)]
+pub(crate) struct PatchCommon {
+    /// The file to read.
+    pub(crate) file: PathBuf,
+    #[command(flatten)]
+    pub(crate) output: OutputArgs,
+    /// Report format.
+    #[arg(long, value_enum, default_value_t = TextFormat::Human)]
+    pub(crate) format: TextFormat,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
+/// What `patch context-origin` keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum Keep {
+    /// The placements keep their numbers: the context stated a wrong origin.
+    Numbers,
+    /// The objects stay where they are: the origin goes into the placements.
+    Positions,
+}
+
+/// Three numbers, `X,Y,Z`.
+pub(crate) type Triple = [f64; 3];
+
+fn triple(text: &str) -> Result<Triple, String> {
+    let numbers = text
+        .split(',')
+        .map(|part| part.trim().parse::<f64>().map_err(|_| part))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|part| format!("{part:?} is not a number"))?;
+    <[f64; 3]>::try_from(numbers).map_err(|_| "takes three numbers: X,Y,Z".to_owned())
 }
 
 /// Where an edited model is written.
