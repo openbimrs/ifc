@@ -145,4 +145,74 @@ public class DomainTests
         using var domain = IfcModel.Parse(Fixtures.Bytes(Fixtures.Domain));
         Assert.Equal("wrong-entity-type", Assert.Throws<IfcException>(() => domain.PropertySets(20)).Code);
     }
+
+    /// <summary>test/fixtures/synthetic-schedule/schedule_ifc4.ifc (#491).</summary>
+    private const string ScheduleIfc4 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic work schedule fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('schedule_ifc4.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Sched00000000000000$1',$,'Schedule',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#10=IFCWORKSCHEDULE('3Sched0000000000000010',$,'Shell',$,$,'S-1','2027-01-04T08:00:00',$,'Planning','P20D',$,'2027-01-04T00:00:00','2027-01-29T00:00:00',.PLANNED.);\n"
+        + "#11=IFCRELASSIGNSTOCONTROL('3Sched0000000000000011',$,$,$,(#20,#21,#24,#25),$,#10);\n"
+        + "#20=IFCTASK('3Sched0000000000000020',$,'Excavate',$,$,'1',$,$,$,.F.,1,#30,.CONSTRUCTION.);\n"
+        + "#21=IFCTASK('3Sched0000000000000021',$,'Structure',$,$,'2',$,$,$,.F.,$,$,.CONSTRUCTION.);\n"
+        + "#22=IFCTASK('3Sched0000000000000022',$,'Walls',$,$,'2.1',$,$,$,.F.,$,#32,.CONSTRUCTION.);\n"
+        + "#23=IFCTASK('3Sched0000000000000023',$,'Slab',$,$,'2.2',$,$,$,.F.,$,#33,.CONSTRUCTION.);\n"
+        + "#24=IFCTASK('3Sched0000000000000024',$,'Order windows',$,$,'3',$,$,$,.F.,$,#34,.LOGISTIC.);\n"
+        + "#25=IFCTASK('3Sched0000000000000025',$,'Shell done',$,$,'4',$,$,$,.T.,$,$,$);\n"
+        + "#26=IFCRELNESTS('3Sched0000000000000026',$,$,$,#21,(#22,#23));\n"
+        + "#30=IFCTASKTIME($,$,$,.WORKTIME.,'P5D','2027-01-04T08:00:00','2027-01-08T17:00:00',$,$,$,$,$,$,.T.,$,$,$,$,$,0.4);\n"
+        + "#32=IFCTASKTIME($,$,$,.WORKTIME.,'P4D',$,$,$,$,$,$,$,$,$,$,$,$,$,$,$);\n"
+        + "#33=IFCTASKTIME($,$,$,.WORKTIME.,'P2D',$,$,$,$,$,$,$,$,$,$,$,$,$,$,$);\n"
+        + "#34=IFCTASKTIME($,$,$,.WORKTIME.,'P3D',$,$,$,$,$,$,$,$,$,$,$,$,$,$,$);\n"
+        + "#40=IFCRELSEQUENCE('3Sched0000000000000040',$,$,$,#20,#22,$,.FINISH_START.,$);\n"
+        + "#41=IFCRELSEQUENCE('3Sched0000000000000041',$,$,$,#22,#23,#44,.FINISH_START.,$);\n"
+        + "#42=IFCRELSEQUENCE('3Sched0000000000000042',$,$,$,#23,#25,$,.FINISH_START.,$);\n"
+        + "#43=IFCRELSEQUENCE('3Sched0000000000000043',$,$,$,#24,#25,$,.FINISH_START.,$);\n"
+        + "#44=IFCLAGTIME('Curing',$,$,IFCDURATION('P1D'),.WORKTIME.);\n"
+        + "#50=IFCWORKCALENDAR('3Sched0000000000000050',$,'Five days',$,$,'C-1',(#51),(#52),.FIRSTSHIFT.);\n"
+        + "#51=IFCWORKTIME('Week',$,$,#53,'2027-01-01',$);\n"
+        + "#52=IFCWORKTIME('Epiphany',$,$,$,'2027-01-06','2027-01-06');\n"
+        + "#53=IFCRECURRENCEPATTERN(.WEEKLY.,$,(1,2,3,4,5),$,$,$,$,(#54,#55));\n"
+        + "#54=IFCTIMEPERIOD('08:00:00','12:00:00');\n"
+        + "#55=IFCTIMEPERIOD('13:00:00','17:00:00');\n"
+        + "#56=IFCRELASSIGNSTOCONTROL('3Sched0000000000000056',$,$,$,(#10),$,#50);\n"
+        + "#60=IFCEVENT('3Sched0000000000000060',$,'Permit',$,$,'E-1',$,.STARTEVENT.,.EVENTRULE.,$,#61);\n"
+        + "#61=IFCEVENTTIME($,$,$,$,$,$,'2027-01-04T08:00:00');\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void SchedulesWorkingDaysAndTheCriticalPath()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(ScheduleIfc4));
+        var schedule = model.Schedule();
+        Assert.Equal(new ulong[] { 20, 21, 24, 25 }, Assert.Single(schedule.Controls).Tasks);
+        var excavate = schedule.Tasks.Single(task => task.Id == 20);
+        var time = Assert.Single(excavate.Times);
+        Assert.Equal(new Value.Text("P5D"), time.ScheduleDuration);
+        Assert.IsType<Value.Null>(time.EarlyStart);
+        Assert.Equal((true, 0.4), (time.IsCritical, time.Completion));
+        var calendar = Assert.Single(schedule.Calendars);
+        Assert.Equal(new long[] { 1, 2, 3, 4, 5 }, Assert.Single(calendar.WorkingTimes).Recurrence!.Weekdays);
+
+        Assert.Equal(5, model.WorkingDays(calendar.Id, "2027-01-04", "2027-01-11").Count);
+        Assert.Equal("2027-01-07", model.OffsetWorkingDays(calendar.Id, "2027-01-05", 1));
+        var plan = model.CriticalPath("2027-01-04", 10);
+        Assert.Equal("2027-01-20", plan.Finish);
+        // The calendar is the schedule's: without it every day is worked.
+        Assert.Equal("2027-01-15", model.CriticalPath("2027-01-04").Finish);
+        var windows = plan.Tasks.Single(task => task.Task == 24);
+        Assert.Equal((false, 9L), (windows.IsCritical, windows.TotalFloat));
+        Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.CriticalPath("soon")).Code);
+    }
 }

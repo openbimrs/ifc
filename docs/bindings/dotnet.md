@@ -273,6 +273,13 @@ at the call.
   applies, its own or its type's, or null.
 - **Systems.** `Systems()` returns a `SystemsView`: every `IfcSystem`
   with members and served structures, and the `SystemAnomaly`s.
+- **Schedules.** `Schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `WorkingDays(calendar, from, to)` and
+  `OffsetWorkingDays(calendar, date, days)` evaluate an `IfcWorkCalendar`, and
+  `CriticalPath(start, schedule)` gives each task its early and late dates and
+  float. A calendar assigned to a schedule counts only when that schedule is
+  named: without it, a task that has none of its own works every day.
 - **Cost.** `Cost()` returns the `CostSchedule`s and `CostItem`s with
   their `CostValue` trees.
 - **Georeferencing.** `Georeferencing()` returns a `MapConversion` per

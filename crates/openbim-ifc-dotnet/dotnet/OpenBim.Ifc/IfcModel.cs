@@ -1193,6 +1193,66 @@ public sealed unsafe class IfcModel : IDisposable
         return RecordDecoder.Decode<Cost>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_cost(m, n, nc, nr, s, sc, sr)).One());
     }
 
+    /// <summary>Every work plan and schedule, task, sequence, calendar and event (#491).</summary>
+    /// <remarks>Dates and durations are as authored: ISO 8601 <see cref="Value.Text"/> in IFC4 and IFC4X3; in IFC2X3 a <see cref="Value.Ref"/> to a date record, and a <see cref="Value.Real"/> in the project's time unit; <see cref="Value.Null"/> when unset.</remarks>
+    public Schedule Schedule()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<Schedule>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_schedule(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>The days from <paramref name="from"/> to <paramref name="to"/> (<c>YYYY-MM-DD</c>, both included) that the <c>IfcWorkCalendar</c> <paramref name="calendar"/> works, with their hours.</summary>
+    /// <remarks>Throws <c>unsupported</c> for a recurrence by count, which the standard does not define, and <c>invalid-model</c> for a calendar that contradicts itself or states no working times.</remarks>
+    public IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)
+    {
+        var first = Calls.Encode(from ?? throw new ArgumentNullException(nameof(from)));
+        var last = Calls.Encode(to ?? throw new ArgumentNullException(nameof(to)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<WorkingDay>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            fixed (byte* f = first)
+            fixed (byte* t = last)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_working_days(m, calendar, f, (nuint)first.Length, t, (nuint)last.Length, &count, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>The <paramref name="days"/>-th working day after <paramref name="date"/>, before it when negative; throws <c>out-of-range</c> when 100 years go by without another one.</summary>
+    public string OffsetWorkingDays(ulong calendar, string date, long days)
+    {
+        var start = Calls.Encode(date ?? throw new ArgumentNullException(nameof(date)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        var text = Bytes(m, (buffer, capacity, required) =>
+        {
+            fixed (byte* d = start)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_offset_working_days(m, calendar, d, (nuint)start.Length, days, buffer, capacity, required);
+            }
+        });
+        return System.Text.Encoding.UTF8.GetString(text).TrimEnd('\0');
+    }
+
+    /// <summary>Early and late dates, float and the critical path of the tasks of <paramref name="schedule"/>, or of every task when null, when work can begin on <paramref name="start"/> (<c>YYYY-MM-DD</c>).</summary>
+    /// <remarks>Everything is planned in whole days, from the tasks' durations, their calendars and the sequences; dates the file states are not constraints. A calendar assigned to a schedule counts only when that schedule is named: without it, a task that has none of its own works every day. Throws <c>invalid-model</c>, naming the task or sequence, for one that cannot be planned: a loop, no duration, or one that is not whole days.</remarks>
+    public CriticalPath CriticalPath(string start, ulong? schedule = null)
+    {
+        var begin = Calls.Encode(start ?? throw new ArgumentNullException(nameof(start)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<CriticalPath>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* b = begin)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_critical_path(m, b, (nuint)begin.Length, schedule ?? 0, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

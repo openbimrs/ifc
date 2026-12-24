@@ -9,6 +9,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `IfcModel.Schedule`, `WorkingDays`, `OffsetWorkingDays` and `CriticalPath`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+Semver: minor (additive).
+
 ### Added (#700)
 
 - `IfcModel.ProductLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges of one `LayeredProduct` mesh. Needs a native library built with `mesh`.

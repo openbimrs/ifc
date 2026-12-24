@@ -12,4 +12,4 @@ pub(crate) mod definition;
 mod schedule_time_control;
 
 pub use definition::{tasks, DurationType, Task, TaskTime, TaskTimeAnomaly};
-pub use schedule_time_control::ScheduleTimeControl;
+pub use schedule_time_control::{schedule_time_controls, ScheduleTimeControl, TimeControls};

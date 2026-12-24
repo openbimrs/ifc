@@ -505,6 +505,38 @@ test("the spatial tree, systems, cost and georeferencing cross as records", () =
   assert.deepEqual(map.translation, [1, 2, 0.01]);
 });
 
+test("schedules, working days and the critical path (#491)", () => {
+  const file = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../../../test/fixtures/synthetic-schedule/schedule_ifc4.ifc",
+  );
+  const bytes = readFileSync(file);
+  const log = [];
+  const console = { log: (...args) => log.push(args) };
+  // docs:snippet js-schedule
+  const model = IfcModel.parse(bytes);
+  const schedule = model.schedule();
+  const names = new Map(schedule.tasks.map((task) => [task.id, task.name]));
+  const plan = model.criticalPath("2027-01-04", schedule.controls[0].id);
+  for (const task of plan.tasks) {
+    console.log(names.get(task.task), task.earlyStart, task.earlyFinish, task.isCritical);
+  }
+  const calendar = schedule.calendars[0].id;
+  console.log(model.offsetWorkingDays(calendar, "2027-01-05", 1));
+  // docs:end
+  assert.deepEqual(log[0].length, 4);
+  assert.ok(log.some((row) => row.join() === "Excavate,2027-01-04,2027-01-11,true"));
+  assert.deepEqual(log.at(-1), ["2027-01-07"]);
+  assert.equal(plan.finish, "2027-01-20");
+  const { times } = schedule.tasks.find((task) => task.id === 20n);
+  assert.deepEqual(times[0].scheduleDuration, { kind: "text", value: "P5D" });
+  assert.equal(times[0].earlyStart, undefined);
+  assert.equal(model.workingDays(calendar, "2027-01-04", "2027-01-11").length, 5);
+  assert.equal(model.criticalPath("2027-01-04").tasks.length, plan.tasks.length);
+  throwsCode(() => model.criticalPath("soon"), "invalid-value");
+  throwsCode(() => model.offsetWorkingDays(calendar, "2027-01-04", -5), "out-of-range");
+});
+
 test("classification and material read through the type object", () => {
   const bytes = new TextEncoder().encode(CLASSIFIED);
   const log = [];

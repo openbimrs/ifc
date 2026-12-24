@@ -1,5 +1,5 @@
 """Domain records (#123): property sets, the spatial tree, classification,
-materials, systems, cost and georeferencing. All frozen dataclasses.
+materials, systems, cost, schedules and georeferencing. All frozen dataclasses.
 
 Each mirrors one record of the shared binding core, field for field, so
 the JavaScript and C bindings carry the same data under their own names.
@@ -406,6 +406,293 @@ class Cost:
     schedules: Tuple[CostSchedule, ...]
     items: Tuple[CostItem, ...]
     anomalies: Tuple[CostAnomaly, ...]
+
+
+@dataclass(frozen=True)
+class WorkControl:
+    """An ``IfcWorkPlan`` or ``IfcWorkSchedule``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identification`` (IFC2X3 ``Identifier``).
+    identification: Optional[str]
+    #: ``Purpose``.
+    purpose: Optional[str]
+    #: ``PredefinedType``, or IFC2X3's ``WorkControlType``.
+    predefined_type: Optional[str]
+    #: ``CreationDate``.
+    creation_date: Optional["Value"]
+    #: ``StartTime``.
+    start_time: Optional["Value"]
+    #: ``FinishTime``.
+    finish_time: Optional["Value"]
+    #: ``Duration``.
+    duration: Optional["Value"]
+    #: ``TotalFloat``.
+    total_float: Optional["Value"]
+    #: Tasks assigned to it (``IfcRelAssignsToControl``), in file order; those
+    #: nested in them are not repeated here.
+    tasks: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class TaskTime:
+    """An ``IfcTaskTime``, or IFC2X3's ``IfcScheduleTimeControl``."""
+
+    #: Its entity id.
+    id: int
+    #: The schedule it belongs to; IFC2X3 only.
+    control: Optional[int]
+    #: ``DurationType``: ``WORKTIME`` or ``ELAPSEDTIME``.
+    duration_type: Optional[str]
+    #: ``ScheduleDuration``.
+    schedule_duration: Optional["Value"]
+    #: ``ScheduleStart``.
+    schedule_start: Optional["Value"]
+    #: ``ScheduleFinish``.
+    schedule_finish: Optional["Value"]
+    #: ``EarlyStart``.
+    early_start: Optional["Value"]
+    #: ``LateFinish``.
+    late_finish: Optional["Value"]
+    #: ``FreeFloat``.
+    free_float: Optional["Value"]
+    #: ``TotalFloat``.
+    total_float: Optional["Value"]
+    #: ``IsCritical``.
+    is_critical: Optional[bool]
+    #: ``ActualDuration``.
+    actual_duration: Optional["Value"]
+    #: ``ActualStart``.
+    actual_start: Optional["Value"]
+    #: ``ActualFinish``.
+    actual_finish: Optional["Value"]
+    #: ``Completion``.
+    completion: Optional[float]
+
+
+@dataclass(frozen=True)
+class ScheduledTask:
+    """An ``IfcTask``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identification`` (IFC2X3 ``TaskId``).
+    identification: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``WorkMethod``.
+    work_method: Optional[str]
+    #: ``IsMilestone``.
+    is_milestone: Optional[bool]
+    #: ``Priority``.
+    priority: Optional[int]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: The task it is nested in (``IfcRelNests``).
+    parent: Optional[int]
+    #: Tasks nested in it, in authored order.
+    children: Tuple[int, ...]
+    #: Its times: at most one in IFC4 and IFC4X3; in IFC2X3 one per schedule that
+    #: times it.
+    times: Tuple[TaskTime, ...]
+
+
+@dataclass(frozen=True)
+class TaskSequence:
+    """An ``IfcRelSequence``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RelatingProcess``.
+    predecessor: int
+    #: ``RelatedProcess``.
+    successor: int
+    #: ``SequenceType``, such as ``FINISH_START``.
+    sequence_type: Optional[str]
+    #: The lag as authored and typed: an ``IFCDURATION``, an ``IFCRATIOMEASURE`` of
+    #: the predecessor's duration, or IFC2X3's ``IFCTIMEMEASURE`` in the project's
+    #: time unit.
+    lag: Optional["Value"]
+    #: The lag's ``DurationType``.
+    lag_type: Optional[str]
+
+
+@dataclass(frozen=True)
+class TimePeriod:
+    """An ``IfcTimePeriod``."""
+
+    #: ``StartTime``.
+    start: Optional[str]
+    #: ``EndTime``.
+    end: Optional[str]
+
+
+@dataclass(frozen=True)
+class RecurrencePattern:
+    """An ``IfcRecurrencePattern``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RecurrenceType``, such as ``WEEKLY``.
+    recurrence_type: Optional[str]
+    #: ``DayComponent``: days of the month.
+    days: Tuple[int, ...]
+    #: ``WeekdayComponent``: 1 Monday to 7 Sunday.
+    weekdays: Tuple[int, ...]
+    #: ``MonthComponent``: 1 to 12.
+    months: Tuple[int, ...]
+    #: ``Position``.
+    position: Optional[int]
+    #: ``Interval``.
+    interval: Optional[int]
+    #: ``Occurrences``.
+    occurrences: Optional[int]
+    #: ``TimePeriods``, each its start and end as authored.
+    time_periods: Tuple[TimePeriod, ...]
+
+
+@dataclass(frozen=True)
+class WorkTime:
+    """An ``IfcWorkTime``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Start`` (IFC4X3 ``StartDate``).
+    start: Optional[str]
+    #: ``Finish`` (IFC4X3 ``FinishDate``).
+    finish: Optional[str]
+    #: ``RecurrencePattern``.
+    recurrence: Optional[RecurrencePattern]
+
+
+@dataclass(frozen=True)
+class WorkCalendar:
+    """An ``IfcWorkCalendar``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``WorkingTimes``.
+    working_times: Tuple[WorkTime, ...]
+    #: ``ExceptionTimes``.
+    exception_times: Tuple[WorkTime, ...]
+
+
+@dataclass(frozen=True)
+class ScheduledEvent:
+    """An ``IfcEvent``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``EventTriggerType``, or the user's own when it is ``USERDEFINED``.
+    trigger: Optional[str]
+    #: ``EventOccurenceTime.ActualDate``.
+    actual: Optional[str]
+    #: ``EarlyDate``.
+    early: Optional[str]
+    #: ``LateDate``.
+    late: Optional[str]
+    #: ``ScheduleDate``.
+    scheduled: Optional[str]
+
+
+@dataclass(frozen=True)
+class Schedule:
+    """What the file states about its schedules."""
+
+    #: ``IfcWorkPlan``s and ``IfcWorkSchedule``s, in id order.
+    controls: Tuple[WorkControl, ...]
+    #: ``IfcTask``s, in file order.
+    tasks: Tuple[ScheduledTask, ...]
+    #: ``IfcRelSequence``s, in file order.
+    sequences: Tuple[TaskSequence, ...]
+    #: ``IfcWorkCalendar``s, in file order; none in IFC2X3.
+    calendars: Tuple[WorkCalendar, ...]
+    #: ``IfcEvent``s, in file order; none in IFC2X3.
+    events: Tuple[ScheduledEvent, ...]
+
+
+@dataclass(frozen=True)
+class WorkingDay:
+    """A day something is worked on, by a calendar."""
+
+    #: ``YYYY-MM-DD``.
+    date: str
+    #: The seconds worked.
+    seconds: float
+    #: The stretches worked, ascending: start and end in seconds since midnight,
+    #: one after the other.
+    periods: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class PlannedTask:
+    """When one task can and must be done; the dates are days worked."""
+
+    #: The ``IfcTask``.
+    task: int
+    #: The calendar it was planned on.
+    calendar: Optional[int]
+    #: The days it takes.
+    duration: int
+    #: The first day it can start.
+    early_start: str
+    #: Its last day when it does.
+    early_finish: str
+    #: The last day it can start without moving the finish.
+    late_start: str
+    #: Its last day when it does.
+    late_finish: str
+    #: The days it can slip without moving the finish.
+    total_float: int
+    #: The same without moving a successor.
+    free_float: int
+    #: Whether it has no total float.
+    is_critical: bool
+
+
+@dataclass(frozen=True)
+class CriticalPath:
+    """The plan of a schedule, in whole days."""
+
+    #: The last day worked.
+    finish: str
+    #: The tasks without subtasks, a predecessor before its successors.
+    tasks: Tuple[PlannedTask, ...]
 
 
 @dataclass(frozen=True)
@@ -1201,6 +1488,19 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        WorkControl,
+        TaskTime,
+        ScheduledTask,
+        TaskSequence,
+        TimePeriod,
+        RecurrencePattern,
+        WorkTime,
+        WorkCalendar,
+        ScheduledEvent,
+        Schedule,
+        WorkingDay,
+        PlannedTask,
+        CriticalPath,
         ProjectedCrs,
         LengthUnit,
         MapConversion,

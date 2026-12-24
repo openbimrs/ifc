@@ -275,6 +275,12 @@ view reads the model as it is at the call; edit the model and call again.
 - **Systems.** `systems()` lists every `IfcSystem` subtype the release has,
   with members and served structures, and reports memberships it could
   not honour.
+- **Schedules.** `schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `workingDays(calendar, from, to)` and
+  `offsetWorkingDays(calendar, date, days)` evaluate an `IfcWorkCalendar`, and
+  `criticalPath(start, schedule?)` gives each task its early and late dates and
+  float. See [below](#schedules).
 - **Cost.** `cost()` lists cost schedules and items with their nesting,
   values (`appliedValue` tagged, `IFCMONETARYMEASURE` included), unit bases
   and component trees; operators are reported, never evaluated.
@@ -290,7 +296,7 @@ with `budget-exceeded`, a construct a view does not interpret with
 `unsupported`, and a query on an entity of the wrong kind with
 `wrong-entity-type`. Each domain is a cargo feature of
 `openbim-ifc-wasm` (`properties`, `spatial`, `classification`,
-`material`, `systems`, `cost`, `georef`), on by default; a left-out
+`material`, `systems`, `cost`, `schedule`, `georef`), on by default; a left-out
 domain's methods throw `feature-disabled`. Measured after `wasm-bindgen`,
 without `wasm-opt`, over a build with every release and capability: the
 seven add 446 KB together (1.89 MB to 2.34 MB, 143 KB under `gzip -9`);
@@ -1079,6 +1085,20 @@ conversion cannot carry refuses the whole conversion with `unsupported`,
 naming each. The
 [cookbook](/cookbook/javascript#convert-units-and-a-model-s-length-unit) has
 a recipe.
+
+## Schedules
+
+Early and late dates, float and the critical path, from the tasks' durations,
+their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
+
+<!-- SNIPPET:js-schedule -->
+<!-- /SNIPPET -->
+
+Everything is planned in whole days; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named: without
+it, a task that has none of its own works every day. A task or sequence that
+cannot be planned (a loop, no duration, or one that is not whole days) refuses the
+plan with `invalid-model` and is named in the message.
 
 ## Undo and redo
 

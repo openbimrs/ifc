@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- Feature `schedule`, on by default: `IfcModel::schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+Semver: minor (additive).
+
 ### Added (#700)
 
 - `IfcModel::product_layer_meshes`: the Body of each layered wall, slab or plate as one mesh per material layer, gross or net, one position and one index array per product and a range per layer (`ProductLayers`, `LayerMesh`). Feature `mesh` with `material`.

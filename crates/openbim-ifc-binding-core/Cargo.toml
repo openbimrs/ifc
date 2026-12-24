@@ -53,7 +53,7 @@ default = [
     "ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3",
     "ifcxml", "zip", "validate", "validate-express", "unreachable",
     "properties", "properties-write", "property-catalog",
-    "spatial", "classification", "material", "systems", "cost", "georef",
+    "spatial", "classification", "material", "systems", "cost", "schedule", "georef",
     "author", "placements", "sheet-xlsx",
 ]
 ifc2x3 = ["openbim-ifc/ifc2x3"]
@@ -113,6 +113,9 @@ material = ["openbim-ifc/material"]
 systems = ["openbim-ifc/systems"]
 # Cost schedules, items and values.
 cost = ["openbim-ifc/cost"]
+# Work schedules, tasks, sequences, calendars and events, with working days
+# and the critical path (#491).
+schedule = ["openbim-ifc/schedule"]
 # Schema-checked entity creation (#330): entities by type and named
 # attributes, the spatial, product, type and placement builders, and
 # removal with relationships, as one checked batch. Checks against the

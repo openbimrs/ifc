@@ -124,6 +124,83 @@ fn every_other_domain_crosses_as_the_core_records() {
 }
 
 #[test]
+fn schedules_and_working_days_cross_as_the_core_records() {
+    let bytes = fixture("synthetic-schedule/schedule_ifc4.ifc");
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    // SAFETY (closures): the helper's buffers; the texts and `count` outlive
+    // every call.
+    let schedule = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_schedule(model, n, nc, nr, s, sc, sr)
+    });
+    let expected = core.schedule().unwrap().to_record().to_tagged();
+    assert_eq!(schedule.unwrap(), expected);
+
+    let (from, to) = ("2027-01-04", "2027-01-11");
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    let days = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_working_days(
+            model,
+            50,
+            from.as_ptr(),
+            from.len(),
+            to.as_ptr(),
+            to.len(),
+            count_out,
+            n,
+            nc,
+            nr,
+            s,
+            sc,
+            sr,
+        )
+    });
+    assert_eq!(count, 5);
+    let expected = core.working_days(50, from, to).unwrap();
+    assert_eq!(days.unwrap(), list(to_records(&expected)));
+
+    for schedule in [0, 10] {
+        let plan = tape(|n, nc, nr, s, sc, sr| unsafe {
+            openbim_ifc_v0_1_model_critical_path(
+                model,
+                from.as_ptr(),
+                from.len(),
+                schedule,
+                n,
+                nc,
+                nr,
+                s,
+                sc,
+                sr,
+            )
+        });
+        let expected = core.critical_path(from, (schedule != 0).then_some(schedule));
+        assert_eq!(plan.unwrap(), expected.unwrap().to_record().to_tagged());
+    }
+
+    let mut buffer = [0u8; 16];
+    let mut need = 0;
+    // SAFETY: the buffer has the capacity passed.
+    let mut offset = |date: &str, days| unsafe {
+        openbim_ifc_v0_1_model_offset_working_days(
+            model,
+            50,
+            date.as_ptr(),
+            date.len(),
+            days,
+            buffer.as_mut_ptr(),
+            buffer.len(),
+            &mut need,
+        )
+    };
+    assert_eq!(offset("soon", 1), OpenbimIfcStatus::InvalidValue);
+    assert_eq!(offset(from, -5), OpenbimIfcStatus::OutOfRange);
+    assert_eq!(offset("2027-01-05", 1), OpenbimIfcStatus::Ok);
+    assert_eq!(&buffer[..11], b"2027-01-07\0");
+}
+
+#[test]
 fn classification_and_material_cross_and_no_material_is_null() {
     let core = IfcModel::parse(CLASSIFIED).unwrap();
     let model = parse(CLASSIFIED);

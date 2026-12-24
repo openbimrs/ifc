@@ -371,6 +371,9 @@ query runs the read.
 | `openbim_ifc_v0_1_model_material(model, object, ...)` | one `MaterialAssignment`, or `NULL` when there is none |
 | `openbim_ifc_v0_1_model_systems(model, ...)` | one `Systems` |
 | `openbim_ifc_v0_1_model_cost(model, ...)` | one `Cost` |
+| `openbim_ifc_v0_1_model_schedule(model, ...)` | one `Schedule` |
+| `openbim_ifc_v0_1_model_working_days(model, calendar, from, from_len, to, to_len, &count, ...)` | `LIST` of `WorkingDay` |
+| `openbim_ifc_v0_1_model_critical_path(model, start, start_len, schedule, ...)` | one `CriticalPath`; `schedule` 0 is every task, and then no schedule's calendar counts |
 | `openbim_ifc_v0_1_model_georeferencing(model, &count, ...)` | `LIST` of `MapConversion` |
 
 #### Domain record tapes
@@ -396,6 +399,9 @@ query runs the read.
 | `Systems` | systems (`LIST` of `System`), anomalies (`LIST` of `[kind, subject, other, message]`) |
 | `System` | id, global id, type name, name, long name, predefined type, members, serviced buildings, serviced facilities |
 | `Cost` | schedules, items, anomalies (`LIST` of `[item, kept, rejected, relation]`) |
+| `Schedule` | controls (`LIST` of `WorkControl`), tasks (`ScheduledTask`), sequences (`TaskSequence`), calendars (`WorkCalendar`), events (`ScheduledEvent`); their fields are listed at the [call](/api/c#openbim-ifc-v0-1-model-schedule) |
+| `WorkingDay` | date, seconds, periods (`LIST` of `REAL`: start and end in seconds since midnight, in turn) |
+| `CriticalPath` | finish, tasks (`LIST` of `PlannedTask`: task, calendar, duration, early start, early finish, late start, late finish, total float, free float, is critical) |
 | `CostSchedule` | id, global id, name, identification, status, predefined type, items |
 | `CostItem` | id, global id, name, identification, description, predefined type, parent, children, values, quantities, objects |
 | `CostValue` | id, name, description, category, condition, applied value (tagged), operator, unit basis (`[id, value, unit]`), components (`LIST` of `CostValue`) |

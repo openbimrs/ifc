@@ -83,7 +83,9 @@ pub use sequence::{
     downstream_of, find_cycle, predecessors_of, sequences, successors_of, Lag, Sequence,
     SequenceType, MAX_SEQUENCE_DEPTH,
 };
-pub use task::{tasks, DurationType, ScheduleTimeControl, Task, TaskTime};
+pub use task::{
+    schedule_time_controls, tasks, DurationType, ScheduleTimeControl, Task, TaskTime, TimeControls,
+};
 
 pub mod task;
 pub mod time;

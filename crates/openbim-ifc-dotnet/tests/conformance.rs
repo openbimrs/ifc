@@ -79,6 +79,7 @@ fn csharp_type(c_param: &str) -> String {
         "double" => "double",
         "size_t" => "nuint",
         "uint32_t" => "uint",
+        "int64_t" => "long",
         "uint8_t" => "byte",
         "OpenbimIfcValueNode" => "ValueNode",
         "OpenbimIfcValidationSummary" => "NativeValidationSummary",

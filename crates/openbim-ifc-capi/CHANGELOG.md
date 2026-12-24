@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_schedule`, `_model_working_days`, `_model_offset_working_days` and `_model_critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+Semver: minor (additive).
+
 ### Added (#700)
 
 - `openbim_ifc_v0_1_model_product_layer_meshes` and the `openbim_ifc_v0_1_layers_*` calls: one mesh per material layer of a wall, slab or plate, gross or net of openings. Feature `mesh`.

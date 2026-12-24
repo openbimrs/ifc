@@ -423,6 +423,12 @@ model as it is at the call.
   a set usage's placement, or `None`.
 - **Systems.** `systems()` returns every `System` with members and served
   structures, and the `SystemAnomaly`s it could not honour.
+- **Schedules.** `schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `working_days(calendar, start, end)` and
+  `offset_working_days(calendar, date, days)` evaluate an `IfcWorkCalendar`,
+  and `critical_path(start, schedule)` gives each task its early and late dates
+  and float. See [below](#schedules).
 - **Cost.** `cost()` returns the `CostSchedule`s and `CostItem`s with
   nesting, `CostValue` trees (`applied_value` typed) and unit bases.
 - **Georeferencing.** `georeferencing()` returns a `MapConversion` per
@@ -1097,6 +1103,20 @@ parameter on a curve whose parameter space IFC leaves undefined) refuses
 the whole conversion with `unsupported`, naming each; the model is then
 unchanged. The [cookbook](/cookbook/python#convert-units-and-a-model-s-length-unit)
 has a recipe.
+
+## Schedules
+
+Early and late dates, float and the critical path, from the tasks' durations,
+their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
+
+<!-- SNIPPET:py-schedule -->
+<!-- /SNIPPET -->
+
+Everything is planned in whole days; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named: without
+it, a task that has none of its own works every day. A task or sequence that
+cannot be planned (a loop, no duration, or one that is not whole days) refuses the
+plan with `invalid-model` and is named in the message.
 
 ## Undo and redo
 

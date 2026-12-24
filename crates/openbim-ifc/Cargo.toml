@@ -160,11 +160,11 @@ schema = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
 # named here (#306): each release feature forwards to their crates, and
 # `spatial` and `properties` refuse to compile without one. The other
 # domain features still link every release through their crates.
-ifc2x3 = ["schema-api", "ifc-schema/ifc2x3", "ifc-validate?/ifc2x3", "ifc-spatial?/ifc2x3", "ifc-geometry?/ifc2x3", "ifc-properties?/ifc2x3", "ifc-classification?/ifc2x3", "ifc-material?/ifc2x3", "ifc-systems?/ifc2x3", "ifc-cost?/ifc2x3", "ifc-georef?/ifc2x3"]
-ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc4", "ifc-geometry?/ifc4", "ifc-properties?/ifc4", "ifc-classification?/ifc4", "ifc-material?/ifc4", "ifc-systems?/ifc4", "ifc-cost?/ifc4", "ifc-georef?/ifc4"]
-ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-georef?/ifc4x1"]
-ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-georef?/ifc4x2"]
-ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-georef?/ifc4x3"]
+ifc2x3 = ["schema-api", "ifc-schema/ifc2x3", "ifc-validate?/ifc2x3", "ifc-spatial?/ifc2x3", "ifc-geometry?/ifc2x3", "ifc-properties?/ifc2x3", "ifc-classification?/ifc2x3", "ifc-material?/ifc2x3", "ifc-systems?/ifc2x3", "ifc-cost?/ifc2x3", "ifc-schedule?/ifc2x3", "ifc-georef?/ifc2x3"]
+ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc4", "ifc-geometry?/ifc4", "ifc-properties?/ifc4", "ifc-classification?/ifc4", "ifc-material?/ifc4", "ifc-systems?/ifc4", "ifc-cost?/ifc4", "ifc-schedule?/ifc4", "ifc-georef?/ifc4"]
+ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-schedule?/ifc4x1", "ifc-georef?/ifc4x1"]
+ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-schedule?/ifc4x2", "ifc-georef?/ifc4x2"]
+ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-schedule?/ifc4x3", "ifc-georef?/ifc4x3"]
 # The schema API (`Schema`, `SchemaVersion`, `schema::for_version`) without
 # choosing a release; every release feature implies it.
 schema-api = ["dep:ifc-schema", "ifc-template-catalog?/schema"]
