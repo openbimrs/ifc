@@ -40,11 +40,11 @@
 //! The whole cascade is one step of the batch, so it commits with the
 //! batch's one transaction and its preflight, or not at all.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use ifc_model::{EntityId, Value};
+use ifc_model::{Entity, EntityId, Value};
 
-use super::kinds::{detach, loses_an_end, Kind, Kinds};
+use super::kinds::{detach, loses_an_end, Ends, Kind, Kinds};
 use super::plan::Planner;
 use super::rebase::Transform;
 use super::report::{KeepReason, KeptEntity, RemovalReport, RemovedEntity};
@@ -68,6 +68,12 @@ struct Cascade {
     keep: BTreeSet<EntityId>,
     /// Whether solely owned material definitions go too (#569).
     materials: bool,
+    /// Which relationships still have their ends.
+    ends: Ends,
+    /// Per entity asked about, its referrers and how many from the front no
+    /// longer count for good. Without it, every product removed would count
+    /// all users of the points and directions the model shares (#473).
+    users: HashMap<EntityId, (Vec<EntityId>, usize)>,
 }
 
 impl Cascade {
@@ -78,6 +84,12 @@ impl Cascade {
         }
     }
 
+    /// Forget what was read from records that have changed since.
+    fn reread(&mut self) {
+        self.ends = Ends::default();
+        self.users.clear();
+    }
+
     fn reach(&mut self, id: EntityId, reason: KeepReason) {
         if !self.removed.contains(&id) {
             self.reached.entry(id).or_insert(reason);
@@ -86,12 +98,28 @@ impl Cascade {
 }
 
 impl Planner<'_, '_> {
-    pub(super) fn remove_product(
+    pub(super) fn remove_products(
         &mut self,
-        target: EntityId,
+        targets: &[EntityId],
         options: RemoveProductOptions,
     ) -> Result<RemovalReport, F> {
         let kinds = Kinds::new(self.schema);
+        let going: BTreeSet<EntityId> = targets.iter().copied().collect();
+        for target in targets {
+            self.removable(&kinds, *target, &going, options)?;
+        }
+        self.cascade(targets, BTreeSet::new(), options)
+    }
+
+    /// Refuse a target that is no product or type, and a type that still types
+    /// an object which stays.
+    fn removable(
+        &self,
+        kinds: &Kinds<'_>,
+        target: EntityId,
+        going: &BTreeSet<EntityId>,
+        options: RemoveProductOptions,
+    ) -> Result<(), F> {
         let type_name = self
             .view
             .get(target)
@@ -106,7 +134,8 @@ impl Planner<'_, '_> {
             });
         }
         if is_type && !options.untype_occurrences {
-            let occurrences = self.occurrences(&kinds, target);
+            let mut occurrences = self.occurrences(kinds, target);
+            occurrences.retain(|occurrence| !going.contains(occurrence));
             if !occurrences.is_empty() {
                 return Err(F::TypeHasOccurrences {
                     type_object: target,
@@ -114,7 +143,7 @@ impl Planner<'_, '_> {
                 });
             }
         }
-        self.cascade(&[target], BTreeSet::new(), options)
+        Ok(())
     }
 
     /// Remove `roots` with everything they solely own, never `keep`, and
@@ -196,9 +225,7 @@ impl Planner<'_, '_> {
                     continue;
                 };
                 let goes = match kinds.of(&by.type_name) {
-                    Kind::Relationship => {
-                        loses_an_end(by, &|other| cascade.removed.contains(&other))
-                    }
+                    Kind::Relationship => cascade.ends.lost(referrer, by, &cascade.removed, None),
                     Kind::StyledItem => kinds.reference(by, "Item") == Some(id),
                     Kind::ShapeAspect => {
                         kinds.reference(by, "PartOfProductDefinitionShape") == Some(id)
@@ -309,10 +336,10 @@ impl Planner<'_, '_> {
                 cascade.reach(id, KeepReason::RelatedObject);
             }
             Kind::Definition if cascade.materials && kinds.is_material(&entity.type_name) => {
-                if self.users(kinds, &cascade.removed, id).is_empty() {
-                    cascade.add(id);
-                } else {
+                if self.is_needed(kinds, cascade, id) {
                     cascade.reach(id, KeepReason::Shared);
+                } else {
+                    cascade.add(id);
                 }
             }
             Kind::Definition | Kind::OwnerChain | Kind::Context => {
@@ -323,12 +350,73 @@ impl Planner<'_, '_> {
             | Kind::LayerAssignment
             | Kind::StyledItem
             | Kind::ShapeAspect => {
-                if self.users(kinds, &cascade.removed, id).is_empty() {
-                    cascade.add(id);
-                } else {
+                if self.is_needed(kinds, cascade, id) {
                     cascade.reach(id, KeepReason::Shared);
+                } else {
+                    cascade.add(id);
                 }
             }
+        }
+    }
+
+    /// [`Self::count_needed`], checked against the full count in debug builds.
+    fn is_needed(&self, kinds: &Kinds<'_>, cascade: &mut Cascade, id: EntityId) -> bool {
+        let needed = self.count_needed(kinds, cascade, id);
+        debug_assert_eq!(
+            needed,
+            !self.users(kinds, &cascade.removed, id).is_empty(),
+            "the running count of what needs {id} differs from a full one"
+        );
+        needed
+    }
+
+    /// Whether [`Self::users`] would name anyone, without counting again those
+    /// that never will be: the removed, and the kinds that let go of anything.
+    /// A relationship is asked each time, since one that can spare `id` now
+    /// may be left without an end by a later removal.
+    fn count_needed(&self, kinds: &Kinds<'_>, cascade: &mut Cascade, id: EntityId) -> bool {
+        let Cascade {
+            users,
+            ends,
+            removed,
+            ..
+        } = cascade;
+        let (referrers, passed) = users
+            .entry(id)
+            .or_insert_with(|| (self.view.referrers(id), 0));
+        let mut settled = true;
+        let start = *passed;
+        for (index, &referrer) in referrers.iter().enumerate().skip(start) {
+            let by = self
+                .view
+                .get(referrer)
+                .filter(|_| !removed.contains(&referrer));
+            let relationship = by.filter(|by| kinds.of(&by.type_name) == Kind::Relationship);
+            let needs = match (relationship, by) {
+                (Some(by), _) => {
+                    settled = false;
+                    ends.lost(referrer, by, removed, Some(id))
+                }
+                (None, Some(by)) => self.needs(kinds, by, id),
+                (None, None) => false,
+            };
+            if needs {
+                return true;
+            }
+            if settled {
+                *passed = index + 1;
+            }
+        }
+        false
+    }
+
+    /// Whether `by`, which stays and is no relationship, still needs `id`.
+    fn needs(&self, kinds: &Kinds<'_>, by: &Entity, id: EntityId) -> bool {
+        match kinds.of(&by.type_name) {
+            Kind::LayerAssignment => false,
+            Kind::StyledItem => kinds.reference(by, "Item") != Some(id),
+            Kind::ShapeAspect => kinds.reference(by, "PartOfProductDefinitionShape") != Some(id),
+            _ => !kinds.describes_material(by, id),
         }
     }
 
@@ -362,15 +450,10 @@ impl Planner<'_, '_> {
                 continue;
             };
             let needs = match kinds.of(&by.type_name) {
-                Kind::LayerAssignment => false,
-                Kind::StyledItem => kinds.reference(by, "Item") != Some(id),
-                Kind::ShapeAspect => {
-                    kinds.reference(by, "PartOfProductDefinitionShape") != Some(id)
-                }
                 Kind::Relationship => {
                     loses_an_end(by, &|other| other == id || removed.contains(&other))
                 }
-                _ => !kinds.describes_material(by, id),
+                _ => self.needs(kinds, by, id),
             };
             if needs {
                 users.push(referrer);
@@ -466,6 +549,7 @@ impl Planner<'_, '_> {
             freed.extend(self.rebase(kinds, dependent, &doomed)?);
             cascade.rebased.push(dependent);
         }
+        cascade.reread();
         for placement in doomed {
             cascade.add(placement);
         }

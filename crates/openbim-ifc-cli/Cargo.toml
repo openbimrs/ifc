@@ -58,7 +58,8 @@ mesh = ["openbim-ifc/mesh"]
 # `export-table` and `import-table` (#474), XLSX included; `property-catalog`
 # checks the `Pset_` and `Qto_` writes of `edit` and `import-table` against
 # the PSD/QTO catalog, which refuses them without it. `cost` and `schedule`
-# are the views of the commands of those names (#472).
+# are the views of the commands of those names (#472). `authoring` is the
+# checked removal behind `convert --include` and `--exclude` (#473).
 openbim-ifc = { workspace = true, features = [
     "step",
     "ifcxml",
@@ -72,6 +73,7 @@ openbim-ifc = { workspace = true, features = [
     "cost",
     "schedule",
     "geometry-select",
+    "authoring",
     "selector",
     "sheet-xlsx",
 ] }

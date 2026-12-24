@@ -172,6 +172,27 @@ pub(crate) enum OutputLayout {
     Xsd,
 }
 
+/// How `convert` and `export` write to standard error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum LogFormat {
+    /// Readable lines.
+    Text,
+    /// One JSON object per line.
+    Json,
+}
+
+/// Which products `convert` and `export` work on.
+#[derive(Debug, Clone, Args)]
+pub(crate) struct FilterArgs {
+    /// Only what this selector selects: a class (`IfcWall`), a `GlobalId`, or
+    /// any other selector. Repeat it to add more.
+    #[arg(long, value_name = "QUERY")]
+    pub(crate) include: Vec<String>,
+    /// All but what this selector selects. Repeat it to leave out more.
+    #[arg(long, value_name = "QUERY")]
+    pub(crate) exclude: Vec<String>,
+}
+
 /// `convert`.
 #[derive(Debug, Args)]
 pub(crate) struct ConvertArgs {
@@ -192,6 +213,11 @@ pub(crate) struct ConvertArgs {
     /// Replace the output file if it exists.
     #[arg(long)]
     pub(crate) force: bool,
+    #[command(flatten)]
+    pub(crate) filter: FilterArgs,
+    /// How to write messages to standard error.
+    #[arg(long, value_enum, default_value_t = LogFormat::Text)]
+    pub(crate) log_format: LogFormat,
     #[command(flatten)]
     pub(crate) input_options: InputArgs,
 }
@@ -220,10 +246,10 @@ pub(crate) struct ExportArgs {
     /// `.glb` or `.obj`).
     #[arg(long, value_enum)]
     pub(crate) to: Option<MeshFormat>,
-    /// Export what this selector selects. By default every product with a
-    /// shape except openings and spatial elements such as spaces.
-    #[arg(long, value_name = "QUERY")]
-    pub(crate) select: Option<String>,
+    /// By default every product with a shape except openings and spatial
+    /// elements such as spaces.
+    #[command(flatten)]
+    pub(crate) filter: FilterArgs,
     /// Leave openings in place instead of subtracting them.
     #[arg(long)]
     pub(crate) gross: bool,
@@ -233,6 +259,35 @@ pub(crate) struct ExportArgs {
     /// first Body each product has].
     #[arg(long = "context", value_name = "CONTEXT")]
     pub(crate) contexts: Vec<String>,
+    /// Turn the model this many degrees about the vertical axis through the
+    /// origin, counter-clockwise seen from above, before any offset.
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        default_value_t = 0.0,
+        allow_negative_numbers = true
+    )]
+    pub(crate) rotate: f64,
+    /// Move the model by these metres.
+    #[arg(
+        long,
+        value_name = "X,Y,Z",
+        value_delimiter = ',',
+        num_args = 1,
+        allow_hyphen_values = true,
+        conflicts_with = "center"
+    )]
+    pub(crate) offset: Vec<f64>,
+    /// Move the model so that the middle of its bounds is the origin; the
+    /// offset used is reported.
+    #[arg(long)]
+    pub(crate) center: bool,
+    /// How many threads mesh the products [default: one per processor].
+    #[arg(short = 'j', long, value_name = "N")]
+    pub(crate) threads: Option<std::num::NonZeroUsize>,
+    /// How to write messages to standard error.
+    #[arg(long, value_enum, default_value_t = LogFormat::Text)]
+    pub(crate) log_format: LogFormat,
     /// Replace the output file if it exists.
     #[arg(long)]
     pub(crate) force: bool,
@@ -532,6 +587,17 @@ pub(crate) struct CostArgs {
     pub(crate) format: TextFormat,
     #[command(flatten)]
     pub(crate) input: InputArgs,
+}
+
+impl Command {
+    /// How the command writes to standard error.
+    pub(crate) fn log_format(&self) -> LogFormat {
+        match self {
+            Self::Convert(args) => args.log_format,
+            Self::Export(args) => args.log_format,
+            _ => LogFormat::Text,
+        }
+    }
 }
 
 #[cfg(test)]

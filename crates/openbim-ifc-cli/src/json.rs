@@ -67,14 +67,12 @@ impl Json {
     }
 
     /// The value on one line, without a final newline.
-    #[cfg(feature = "mesh")]
     pub(crate) fn compact(&self) -> String {
         let mut out = String::new();
         self.write_compact(&mut out).expect("writing to a String");
         out
     }
 
-    #[cfg(feature = "mesh")]
     fn write_compact(&self, out: &mut String) -> fmt::Result {
         match self {
             Self::Array(items) => {

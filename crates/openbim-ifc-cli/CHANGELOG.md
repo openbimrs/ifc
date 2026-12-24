@@ -11,9 +11,14 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#473)
+
+- `convert` and `export` take `--include` and `--exclude` selectors, repeatable, and `--log-format json`. `convert` removes the other elements with what only they use.
+- `export` takes `--rotate`, `--offset`, `--center` and `--threads`. The thread count never changes the output.
+
 ### Added (#460, #457)
 
-- `export IN OUT`: each product's mesh as glTF, GLB or OBJ, with its placement, name, `GlobalId` and colour. `--select` chooses products, `--gross` keeps openings, `--context` takes shapes from named representation contexts. A product that cannot be meshed is reported and the run exits 1.
+- `export IN OUT`: each product's mesh as glTF, GLB or OBJ, with its placement, name, `GlobalId` and colour. `--include` and `--exclude` choose products, `--gross` keeps openings, `--context` takes shapes from named representation contexts. A product that cannot be meshed is reported and the run exits 1.
 - Feature `mesh`, off by default, links the geometry backend `export` needs. A build without it refuses the command with `unsupported`.
 
 Semver: minor (additive).

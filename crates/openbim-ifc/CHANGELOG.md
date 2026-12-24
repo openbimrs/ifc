@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#473)
+
+- `AuthorOp::RemoveProducts`: `RemoveProduct` for many products as one step. It costs the products and what they own; as many single removals copy the storey's containment each time (removing 2,000 of 4,000 products through the CLI: 22 s before, 0.16 s now). A type object may go together with all its occurrences.
+
+Semver: minor (additive).
+
 ### Added (#457)
 
 - `product_meshes_in_contexts`, `product_measures_in_contexts` and `ColourResolver::with_contexts`: meshes, measures and colours of the Body in the representation contexts a `ContextSelector` asks for.

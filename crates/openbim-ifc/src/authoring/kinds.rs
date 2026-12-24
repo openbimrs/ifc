@@ -5,7 +5,7 @@
 //! name.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use ifc_model::{Entity, EntityId, Value};
@@ -284,14 +284,52 @@ pub(super) fn references_any(value: &Value, gone: &impl Fn(EntityId) -> bool) ->
 pub(super) fn loses_an_end(entity: &Entity, gone: &impl Fn(EntityId) -> bool) -> bool {
     entity.attributes.iter().any(|value| match value {
         Value::List(items) => {
-            let removed = items
-                .iter()
-                .filter(|item| references_any(item, gone))
-                .count();
-            removed > 0 && removed == items.len()
+            !items.is_empty() && items.iter().all(|item| references_any(item, gone))
         }
         other => references_any(other, gone),
     })
+}
+
+/// [`loses_an_end`] for a cascade that asks again as it removes more: per
+/// relationship and slot, how many members from the front are gone. Removed
+/// entities stay removed, so each member is passed once however often a long
+/// containment list is asked about.
+#[derive(Default)]
+pub(super) struct Ends(HashMap<EntityId, Vec<usize>>);
+
+impl Ends {
+    /// Whether the relationship `id`, `entity`, is left without an end once
+    /// `removed` and, when given, `without` too are gone.
+    pub(super) fn lost(
+        &mut self,
+        id: EntityId,
+        entity: &Entity,
+        removed: &BTreeSet<EntityId>,
+        without: Option<EntityId>,
+    ) -> bool {
+        let passed = self.0.entry(id).or_default();
+        passed.resize(entity.attributes.len(), 0);
+        let gone = |other| removed.contains(&other) || without == Some(other);
+        let mut lost = false;
+        for (value, passed) in entity.attributes.iter().zip(passed) {
+            lost |= match value {
+                Value::List(items) => {
+                    while items
+                        .get(*passed)
+                        .is_some_and(|item| references_any(item, &|other| removed.contains(&other)))
+                    {
+                        *passed += 1;
+                    }
+                    !items.is_empty()
+                        && items[*passed..]
+                            .iter()
+                            .all(|item| references_any(item, &gone))
+                }
+                other => references_any(other, &gone),
+            };
+        }
+        lost
+    }
 }
 
 /// `entity` with every list member that references an entity `gone`
