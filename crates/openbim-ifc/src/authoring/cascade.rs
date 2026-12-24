@@ -24,8 +24,9 @@
 //! - resource entities (representations, items, profiles, points,
 //!   properties, material usages, styles): when solely owned;
 //! - property and quantity sets: when solely owned;
-//! - openings voiding a removed element, and ports nested in or connected
-//!   to one: always, each with the same cascade;
+//! - openings voiding a removed element, projections and surface features on
+//!   it (#535), and ports nested in or connected to one: always, each with the
+//!   same cascade;
 //! - the product's `ObjectPlacement`: when no other placement that stays is
 //!   relative to it; otherwise refused, or, by option, each such placement
 //!   is re-based onto the removed placement's parent with the composed
@@ -33,7 +34,9 @@
 //! - material definitions: when solely owned and
 //!   [`RemoveProductOptions::material_definitions`] asks (#569), with the
 //!   representations and properties that describe them;
-//! - other `IfcRoot`s (types, containers, fillings, groups) and
+//! - a group whose last member goes: in IFC2X3, which has no group without
+//!   an `IfcRelAssignsToGroup` (#535);
+//! - other `IfcRoot`s (types, containers, fillings, groups otherwise) and
 //!   definitions (materials otherwise, classification references, units,
 //!   contexts, the owner history): never; they are reported as kept.
 //!
@@ -68,6 +71,10 @@ struct Cascade {
     keep: BTreeSet<EntityId>,
     /// Whether solely owned material definitions go too (#569).
     materials: bool,
+    /// Whether a group left without members goes where the release allows
+    /// none (#535): when products are removed, not when owned parts are asked
+    /// for.
+    groups: bool,
     /// Which relationships still have their ends.
     ends: Ends,
     /// Per entity asked about, its referrers and how many from the front no
@@ -158,6 +165,7 @@ impl Planner<'_, '_> {
         let mut cascade = Cascade {
             keep,
             materials: options.material_definitions,
+            groups: true,
             ..Cascade::default()
         };
         for root in roots {
@@ -300,6 +308,10 @@ impl Planner<'_, '_> {
             && gone(cascade, kinds.reference(entity, "RelatedElement"))
         {
             owned.extend(kinds.reference(entity, "RelatingPort"));
+        }
+        owned.extend(self.hosted_features(kinds, &cascade.removed, entity));
+        if cascade.groups {
+            owned.extend(self.emptied_group(kinds, &cascade.removed, entity));
         }
         for part in owned {
             if self.view.get(part).is_some() {
