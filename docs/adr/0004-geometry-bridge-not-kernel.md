@@ -84,6 +84,12 @@ arguments, never defaults invented by the bridge. Tolerance is the exception:
 lowering converts every length to metres, so the bridge is the one participant
 that knows the file's true scale.
 
+**Measurement (2026-12-24, [#470](https://github.com/openbimrs/ifc/issues/470)).**
+The non-default feature `measure` admits Axiolid's measurement, projection and
+planar union under the same three conditions. `compile::measure_product` calls
+them on the compiled Body and reports which boundary, exact or tessellated,
+each measure came from.
+
 ## Consequences
 
 **Positive**

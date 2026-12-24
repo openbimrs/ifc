@@ -10,7 +10,7 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#470)
 
-- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product.
+- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product. It adds 1.2 MB (0.43 MB gzip) to that entry; the default entry is unchanged.
 
 ### Changed (breaking) (#574)
 

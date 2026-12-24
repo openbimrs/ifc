@@ -89,6 +89,8 @@ pub fn compiled_features() -> Vec<&'static str> {
     features.push("geometry-wire");
     #[cfg(feature = "mesh")]
     features.push("mesh");
+    #[cfg(feature = "measure")]
+    features.push("measure");
     #[cfg(feature = "georef")]
     features.push("georef");
     #[cfg(feature = "alignment")]
