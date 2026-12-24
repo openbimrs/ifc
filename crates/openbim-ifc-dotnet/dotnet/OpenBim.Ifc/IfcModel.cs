@@ -1384,7 +1384,7 @@ public sealed unsafe class IfcModel : IDisposable
         using var lease = handle.Acquire();
         var m = lease.Model;
         return Ids(m, (buffer, capacity, required) =>
-            NativeMethods.openbim_ifc_v0_1_entity_referenced_entities(m, id, maxDepth is { } depth ? (nuint)depth : nuint.MaxValue, buffer, capacity, required));
+            NativeMethods.openbim_ifc_v0_1_entity_referenced_entities(m, id, maxDepth is { } depth ? (nuint)depth : UIntPtr.Size == 8 ? unchecked((nuint)ulong.MaxValue) : uint.MaxValue, buffer, capacity, required));
     }
 
     /// <summary>Entity type <paramref name="typeName"/> (any case) in the declared release: its supertypes, subtypes and attributes.</summary>
