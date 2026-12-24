@@ -11,6 +11,13 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#460, #457)
+
+- `export IN OUT`: each product's mesh as glTF, GLB or OBJ, with its placement, name, `GlobalId` and colour. `--select` chooses products, `--gross` keeps openings, `--context` takes shapes from named representation contexts. A product that cannot be meshed is reported and the run exits 1.
+- Feature `mesh`, off by default, links the geometry backend `export` needs. A build without it refuses the command with `unsupported`.
+
+Semver: minor (additive).
+
 ### Changed (#600)
 
 - Relationship listings build the reverse index once per run instead of once per object.

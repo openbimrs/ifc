@@ -66,6 +66,45 @@ impl Json {
         out
     }
 
+    /// The value on one line, without a final newline.
+    #[cfg(feature = "mesh")]
+    pub(crate) fn compact(&self) -> String {
+        let mut out = String::new();
+        self.write_compact(&mut out).expect("writing to a String");
+        out
+    }
+
+    #[cfg(feature = "mesh")]
+    fn write_compact(&self, out: &mut String) -> fmt::Result {
+        match self {
+            Self::Array(items) => {
+                out.push('[');
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        out.push(',');
+                    }
+                    item.write_compact(out)?;
+                }
+                out.push(']');
+                Ok(())
+            }
+            Self::Object(fields) => {
+                out.push('{');
+                for (index, (key, value)) in fields.iter().enumerate() {
+                    if index > 0 {
+                        out.push(',');
+                    }
+                    write_string(out, key)?;
+                    out.push(':');
+                    value.write_compact(out)?;
+                }
+                out.push('}');
+                Ok(())
+            }
+            scalar => scalar.write(out, 0),
+        }
+    }
+
     fn write(&self, out: &mut String, depth: usize) -> fmt::Result {
         match self {
             Self::Null => out.write_str("null"),

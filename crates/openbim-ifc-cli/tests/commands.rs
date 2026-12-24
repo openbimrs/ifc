@@ -668,3 +668,12 @@ fn convert_units_rescales_the_model_and_refuses_what_it_cannot_carry() {
     );
     assert!(refused.stdout.is_empty(), "nothing written on refusal");
 }
+
+/// Without the `mesh` feature `export` exists and says what it needs.
+#[cfg(not(feature = "mesh"))]
+#[test]
+fn export_refuses_without_a_geometry_backend() {
+    let out = run(&["export", "in.ifc", "out.glb"]);
+    assert_eq!(out.code, 2);
+    assert!(out.stderr.contains("--features mesh"), "{}", out.stderr);
+}

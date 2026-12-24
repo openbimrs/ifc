@@ -43,6 +43,13 @@ pkg-fmt = "zip"
 name = "openbim-ifc"
 path = "src/main.rs"
 
+[features]
+default = []
+# `export` (#460): links the reference compile backend, which no default build
+# does (ADR 0004). Without it the command exists and refuses, as the bindings'
+# mesh calls do (ADR 0021).
+mesh = ["openbim-ifc/mesh"]
+
 [dependencies]
 # The facade only, never an `ifc-*` crate (package_architecture.rs pins
 # this). Every bundled release, both codecs, and the domains the commands
@@ -69,6 +76,10 @@ openbim-ifc = { workspace = true, features = [
     "sheet-xlsx",
 ] }
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+
+[[test]]
+name = "export"
+required-features = ["mesh"]
 
 [dev-dependencies]
 # Parses the JSON and SARIF the binary writes; the binary writes its own.

@@ -11,7 +11,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
 ///
-/// Exit codes: 0 success, 1 findings (validate, lint), 2 usage error,
+/// Exit codes: 0 success, 1 findings (validate, lint) or products left out
+/// (export), 2 usage error,
 /// unreadable input or a refusal, 3 an edit refused (edit, import-table;
 /// nothing written).
 #[derive(Debug, Parser)]
@@ -20,7 +21,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
     version,
     about,
     long_about = None,
-    after_help = "Exit codes: 0 success, 1 findings (validate, lint), 2 usage error, \
+    after_help = "Exit codes: 0 success, 1 findings (validate, lint) or products left out \
+                  (export), 2 usage error, \
                   unreadable input or a refusal, 3 an edit refused (edit, import-table; \
                   nothing written).\nGuide: https://openbimrs.github.io/ifc/guide/cli"
 )]
@@ -36,6 +38,9 @@ pub(crate) enum Command {
     Validate(ValidateArgs),
     /// Convert between STEP, ifcXML (native or XSD layout) and ifcZIP.
     Convert(ConvertArgs),
+    /// Write each product's mesh as glTF, GLB or OBJ (exit 1 when a product
+    /// had to be left out). Needs a build with the `mesh` feature.
+    Export(ExportArgs),
     /// Show the header, the declared schema and entity counts.
     Info(InfoArgs),
     /// Show the property and quantity sets of one entity or type object.
@@ -184,6 +189,50 @@ pub(crate) struct ConvertArgs {
     /// The ifcXML layout to write [default: native].
     #[arg(long, value_enum)]
     pub(crate) layout: Option<OutputLayout>,
+    /// Replace the output file if it exists.
+    #[arg(long)]
+    pub(crate) force: bool,
+    #[command(flatten)]
+    pub(crate) input_options: InputArgs,
+}
+
+/// Output formats of `export`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum MeshFormat {
+    /// glTF 2.0 as one JSON file, its buffer inside.
+    Gltf,
+    /// glTF 2.0 binary.
+    Glb,
+    /// Wavefront OBJ, with an `.mtl` beside it.
+    Obj,
+}
+
+/// `export`.
+#[derive(Debug, Args)]
+#[cfg_attr(not(feature = "mesh"), allow(dead_code))]
+pub(crate) struct ExportArgs {
+    /// The file to read (STEP, ifcXML or ifcZIP).
+    pub(crate) input: PathBuf,
+    /// The file to write, or `-` for standard output (needs `--to gltf` or
+    /// `--to glb`).
+    pub(crate) output: PathBuf,
+    /// The mesh format; by default from the output extension (`.gltf`,
+    /// `.glb` or `.obj`).
+    #[arg(long, value_enum)]
+    pub(crate) to: Option<MeshFormat>,
+    /// Export what this selector selects. By default every product with a
+    /// shape except openings and spatial elements such as spaces.
+    #[arg(long, value_name = "QUERY")]
+    pub(crate) select: Option<String>,
+    /// Leave openings in place instead of subtracting them.
+    #[arg(long)]
+    pub(crate) gross: bool,
+    /// Take shapes from this representation context; repeat it, best first.
+    /// `#12`, `ContextType/ContextIdentifier/TargetView` with parts left
+    /// empty or off (`Model/Body`, `/Fine`), or `*` for any [default: the
+    /// first Body each product has].
+    #[arg(long = "context", value_name = "CONTEXT")]
+    pub(crate) contexts: Vec<String>,
     /// Replace the output file if it exists.
     #[arg(long)]
     pub(crate) force: bool,

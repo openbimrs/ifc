@@ -66,6 +66,14 @@ gate_lint() {
       echo "docs build skipped (no node_modules)"
     fi
 
+    # What `openbim-ifc export` writes passes the Khronos glTF validator
+    # (#460), a pinned npm package like the docs toolchain.
+    if [ -d node_modules/gltf-validator ]; then
+      crates/openbim-ifc-cli/scripts/check-gltf.sh
+    else
+      echo "glTF validation skipped (no node_modules/gltf-validator)"
+    fi
+
     # Public API docs. Library crates enforce missing_docs through
     # [workspace.lints]; this fails for one that neither opts in nor carries a
     # measured budget, and for a budget that grew or shrank without being
@@ -197,6 +205,9 @@ gate_features() {
     # needs one the CLI does not ask for.
     cargo clippy -p openbim-ifc-cli --all-targets -- -D warnings
     cargo test -p openbim-ifc-cli
+    # And with `export` (#460), which only the opt-in `mesh` feature links.
+    cargo clippy -p openbim-ifc-cli --all-targets --features mesh -- -D warnings
+    cargo test -p openbim-ifc-cli --features mesh
 
     # The unreachable-product lint spans two sibling domains, so it exists
     # only when both are on. `--all-features` would hide a break in that exact

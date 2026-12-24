@@ -129,6 +129,7 @@ and `.github/workflows/nix.yml` builds the flake.
 | --- | --- | --- |
 | `validate FILE...` | Is each file legal against the schema its header declares? | `human`, `json`, `sarif` |
 | `convert IN OUT` | The model in STEP, ifcXML (native or XSD layout) or ifcZIP | from the extension, or `--to` |
+| `export IN OUT` | Each product's mesh, with its placement, name, GlobalId and colour | `gltf`, `glb`, `obj`: from the extension, or `--to` |
 | `info FILE` | Header, declared schema, entity and type counts | `human`, `json` |
 | `psets FILE ENTITY` | Property and quantity sets of one object or type object | `table`, `json`, `csv` |
 | `tree FILE` | Project, site, building, storey and space, with their elements | `human`, `json` |
@@ -226,6 +227,38 @@ encrypted entry or a compression method other than Stored and Deflate as
 times its compressed size once larger than 1 MiB, as `budget-exceeded`,
 before it is held in memory. `info` names the format as, for example,
 `STEP in ifcZIP (model.ifc)`.
+
+### export
+
+```bash
+openbim-ifc export model.ifc model.glb
+openbim-ifc export model.ifc walls.gltf --select 'IfcWall, Pset_WallCommon.IsExternal=TRUE'
+openbim-ifc export model.ifc fine.glb --context /Fine --context Model/Body
+openbim-ifc export model.ifc model.obj --gross
+```
+
+`export` needs a build with the geometry backend, which the default one leaves
+out; others refuse with `unsupported`:
+
+```bash
+cargo install openbim-ifc-cli --features mesh
+```
+
+Meshes are compiled within a millimetre. Every product with a shape is
+written except openings and spatial elements such as spaces; `--select` writes
+exactly what a [selector](/guide/selectors) selects instead. Openings are
+subtracted from their hosts unless `--gross` is given. `--context` takes shapes
+from a representation context, best first: `#12`,
+`ContextType/ContextIdentifier/TargetView` with parts left empty or off, or `*`
+for any.
+
+In glTF each product is a node named after it, with its placement as the matrix
+and its STEP id, class and `globalId` in `extras`. OBJ has no placements, so its
+vertices are world coordinates in metres, Z up; its colours go into an `.mtl`
+beside it.
+
+A product that cannot be meshed is named on stderr and left out. The file is
+still written and the run exits 1.
 
 ### info, psets, tree
 
@@ -397,8 +430,8 @@ written.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success; for `validate` and `lint`, nothing that fails the run |
-| 1 | `validate` or `lint` found something that fails the run |
+| 0 | Success; for `validate` and `lint`, nothing that fails the run; for `export`, every product written |
+| 1 | `validate` or `lint` found something that fails the run, or `export` left out a product it could not mesh |
 | 2 | A usage error, an unreadable or unparseable file, or a refusal |
 | 3 | `edit` or `import-table` refused a planned change; nothing was written |
 
