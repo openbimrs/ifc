@@ -1,7 +1,9 @@
 //! Geometry records as dicts, their arrays beside them as native-endian bytes
 //! and a graph's payload as text or bytes.
 
-use openbim_ifc_binding_core::{ProductCurves, ProductGeometry, ProductMesh, ToRecord};
+use openbim_ifc_binding_core::{
+    ProductCurves, ProductGeometry, ProductLayers, ProductMesh, ToRecord,
+};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList, PyString};
 
@@ -53,6 +55,17 @@ pub(crate) fn meshes_to_py<'py>(
     each(py, meshes, |mesh, dict| {
         dict.set_item("positions", bytes(py, &mesh.positions, f32::to_ne_bytes))?;
         dict.set_item("indices", bytes(py, &mesh.indices, u32::to_ne_bytes))
+    })
+}
+
+/// With `positions` (`f32`) and `indices` (`u32`), one of each per product.
+pub(crate) fn layers_to_py<'py>(
+    py: Python<'py>,
+    products: &[ProductLayers],
+) -> PyResult<Bound<'py, PyList>> {
+    each(py, products, |product, dict| {
+        dict.set_item("positions", bytes(py, &product.positions, f32::to_ne_bytes))?;
+        dict.set_item("indices", bytes(py, &product.indices, u32::to_ne_bytes))
     })
 }
 

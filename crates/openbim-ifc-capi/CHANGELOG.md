@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `openbim_ifc_v0_1_model_product_layer_meshes` and the `openbim_ifc_v0_1_layers_*` calls: one mesh per material layer of a wall, slab or plate, gross or net of openings. Feature `mesh`.
+
+Semver: minor (additive; no `v0_1` symbol changed).
+
 ### Changed (#535)
 
 - Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.

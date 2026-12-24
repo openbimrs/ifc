@@ -73,8 +73,8 @@ fn csharp_type(c_param: &str) -> String {
         .unwrap_or_default()
         .to_owned();
     let mapped = match base.as_str() {
-        "OpenbimIfcModel" | "OpenbimIfcMeshes" | "OpenbimIfcCurves" | "OpenbimIfcGraphs"
-        | "uint64_t" => "ulong",
+        "OpenbimIfcModel" | "OpenbimIfcMeshes" | "OpenbimIfcCurves" | "OpenbimIfcLayers"
+        | "OpenbimIfcGraphs" | "uint64_t" => "ulong",
         "float" => "float",
         "double" => "double",
         "size_t" => "nuint",

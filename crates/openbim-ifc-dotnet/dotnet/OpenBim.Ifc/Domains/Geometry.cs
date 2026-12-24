@@ -173,3 +173,53 @@ public sealed record ProductCurves(
     EquatableList<ProductPolyline> Polylines,
     GeometryRefusal? Refusal,
     EquatableList<ulong> Skipped);
+
+/// <summary>One material layer of a <see cref="ProductLayers"/>, as a range of its arrays (#700).</summary>
+/// <param name="Index">Its place in <c>IfcMaterialLayerSet.MaterialLayers</c>.</param>
+/// <param name="Layer">The <c>IfcMaterialLayer</c>.</param>
+/// <param name="Material">Its <c>IfcMaterial</c>; null for an air gap.</param>
+/// <param name="Thickness">Its thickness, metres.</param>
+/// <param name="FirstVertex">Its first vertex in the product's positions.</param>
+/// <param name="VertexCount">How many vertices it has.</param>
+/// <param name="FirstIndex">Its first entry in the product's indices.</param>
+/// <param name="IndexCount">How many entries it has, three per triangle.</param>
+/// <param name="Closure"><c>solid</c>, <c>surface</c>, or <c>unknown</c> for a layer of no thickness, whose ranges are empty.</param>
+public sealed record LayerMesh(
+    long Index,
+    ulong Layer,
+    ulong? Material,
+    double Thickness,
+    long FirstVertex,
+    long VertexCount,
+    long FirstIndex,
+    long IndexCount,
+    string Closure);
+
+/// <summary>One product's Body split by material layer, without its arrays (<see cref="LayeredProduct"/> carries them).</summary>
+/// <param name="Id">The product's entity id.</param>
+/// <param name="GlobalId">Its <c>GlobalId</c>.</param>
+/// <param name="TypeName">Its entity type, upper-case.</param>
+/// <param name="Transform">The world transform, a column-major 4x4 in metres, of the frame the positions, the normal and the boundaries are in. Null when refused.</param>
+/// <param name="Usage">The <c>IfcMaterialLayerSetUsage</c>.</param>
+/// <param name="LayerSet">The <c>IfcMaterialLayerSet</c>.</param>
+/// <param name="Normal">The unit normal of the planes between the layers.</param>
+/// <param name="Boundaries">The signed distances of those planes along the normal, metres, one more than there are layers.</param>
+/// <param name="Layers">The layers, in the order of the set. Empty with no refusal: a product without a layer set usage, or without a Body.</param>
+/// <param name="Openings">The openings subtracted; empty for a gross Body.</param>
+/// <param name="TakenAsApplied">The openings the Body is taken to carry already.</param>
+/// <param name="Refusal">Why there are no layers.</param>
+/// <param name="RefusedLayer">The index of the layer that could not be split off, when that is why.</param>
+public sealed record ProductLayers(
+    ulong Id,
+    string? GlobalId,
+    string TypeName,
+    EquatableList<double>? Transform,
+    ulong? Usage,
+    ulong? LayerSet,
+    EquatableList<double>? Normal,
+    EquatableList<double> Boundaries,
+    EquatableList<LayerMesh> Layers,
+    EquatableList<ulong> Openings,
+    EquatableList<ulong> TakenAsApplied,
+    GeometryRefusal? Refusal,
+    long? RefusedLayer);

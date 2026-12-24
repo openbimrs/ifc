@@ -487,6 +487,87 @@ public sealed unsafe class IfcModel : IDisposable
         }
     }
 
+    /// <summary>The Body of each layered wall, slab or plate as one mesh per material layer (#700), for <paramref name="ids"/> or, when null, every product with a layer set usage and a shape, in id order.</summary>
+    /// <param name="ids">The products, or null.</param>
+    /// <param name="net">Whether the openings that void each product are left out.</param>
+    /// <param name="referenceOnlyApplied">With <paramref name="net"/>, take the Body to carry an opening that states only a <c>Reference</c> shape already, instead of refusing the product. Throws <c>invalid-value</c> without <paramref name="net"/>.</param>
+    /// <remarks>A product that cannot be split has a typed <see cref="OpenBim.Ifc.ProductLayers.Refusal"/> and, when one layer is why, its index in <see cref="OpenBim.Ifc.ProductLayers.RefusedLayer"/>. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    public IReadOnlyList<LayeredProduct> ProductLayerMeshes(IReadOnlyList<ulong>? ids = null, bool net = false, bool referenceOnlyApplied = false)
+    {
+        var flags = (net ? 1u : 0u) | (referenceOnlyApplied ? 2u : 0u);
+        var selection = ids?.ToArray();
+        if (selection is { Length: 0 })
+        {
+            return Array.Empty<LayeredProduct>();
+        }
+        ulong layers;
+        using (var lease = handle.Acquire())
+        {
+            var m = lease.Model;
+            fixed (ulong* p = selection)
+            {
+                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_layer_meshes(m, p, (nuint)(selection?.Length ?? 0), flags, &layers));
+            }
+        }
+        // A copy for the lambda: a captured local cannot have its address taken.
+        var set = layers;
+        try
+        {
+            var status = Calls.Tape((n, nc, nr, s, sc, sr) =>
+            {
+                nuint count;
+                return NativeMethods.openbim_ifc_v0_1_layers_records(set, &count, n, nc, nr, s, sc, sr);
+            }, out var tape);
+            if (status != IfcStatus.Ok)
+            {
+                throw Calls.Error(status, null);
+            }
+            var records = RecordDecoder.DecodeList<ProductLayers>(tape.One());
+            var result = new LayeredProduct[records.Count];
+            for (var i = 0; i < records.Count; i++)
+            {
+                result[i] = new LayeredProduct(records[i], LayerPositions(set, i), LayerIndices(set, i));
+            }
+            return result;
+        }
+        finally
+        {
+            NativeMethods.openbim_ifc_v0_1_layers_destroy(set);
+        }
+    }
+
+    private static float[] LayerPositions(ulong layers, int index)
+    {
+        nuint need;
+        var status = NativeMethods.openbim_ifc_v0_1_layers_positions(layers, (nuint)index, null, 0, &need);
+        if (status != IfcStatus.Ok && status != IfcStatus.BufferTooSmall)
+        {
+            throw Calls.Error(status, null);
+        }
+        var buffer = new float[checked((int)need)];
+        fixed (float* p = buffer)
+        {
+            status = NativeMethods.openbim_ifc_v0_1_layers_positions(layers, (nuint)index, p, (nuint)buffer.Length, &need);
+        }
+        return status == IfcStatus.Ok ? buffer : throw Calls.Error(status, null);
+    }
+
+    private static uint[] LayerIndices(ulong layers, int index)
+    {
+        nuint need;
+        var status = NativeMethods.openbim_ifc_v0_1_layers_indices(layers, (nuint)index, null, 0, &need);
+        if (status != IfcStatus.Ok && status != IfcStatus.BufferTooSmall)
+        {
+            throw Calls.Error(status, null);
+        }
+        var buffer = new uint[checked((int)need)];
+        fixed (uint* p = buffer)
+        {
+            status = NativeMethods.openbim_ifc_v0_1_layers_indices(layers, (nuint)index, p, (nuint)buffer.Length, &need);
+        }
+        return status == IfcStatus.Ok ? buffer : throw Calls.Error(status, null);
+    }
+
     private static float[] CurvePositions(ulong curves, int index)
     {
         nuint need;

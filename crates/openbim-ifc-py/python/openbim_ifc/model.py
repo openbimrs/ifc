@@ -42,6 +42,7 @@ from .entity import (
 from .geometry import (
     ProductCurves,
     ProductGeometry,
+    ProductLayers,
     ProductMeasures,
     ProductMesh,
     ProductPlacement,
@@ -364,6 +365,26 @@ class IfcModel(ModelAccess):
         feature; another raises ``feature-disabled``."""
         wire = self._native.product_measures(None if ids is None else list(ids), net)
         return [geometry._measures(row) for row in wire]
+
+    def product_layer_meshes(
+        self,
+        ids: Optional[Iterable[int]] = None,
+        net: bool = False,
+        reference_only_applied: bool = False,
+    ) -> List[ProductLayers]:
+        """The Body of each layered wall, slab or plate as one mesh per material
+        layer (#700), for ``ids`` or every product with a layer set usage and a
+        shape. A product has one ``positions`` and one ``indices`` array, and
+        each of its ``layers`` names its range of both. ``net`` leaves out the
+        openings; one that states only a ``Reference`` shape refuses the
+        product, unless ``reference_only_applied`` takes the Body to carry it
+        already. A product that cannot be split carries a typed ``refusal`` and,
+        when one layer is why, its index in ``refused_layer``. Needs a wheel
+        built with the ``mesh`` feature; another raises ``feature-disabled``."""
+        wire = self._native.product_layer_meshes(
+            None if ids is None else list(ids), net, reference_only_applied
+        )
+        return [geometry._layers(row) for row in wire]
 
     def product_curves(
         self, ids: Optional[Iterable[int]] = None, representation: str = "Plan"

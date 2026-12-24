@@ -48,7 +48,10 @@ pub use instances::{
     SharedTriangles,
 };
 #[cfg(all(feature = "material", feature = "mesh"))]
-pub use layer_meshes::{material_layer_meshes, MaterialLayerMesh, MaterialLayerMeshes};
+pub use layer_meshes::{
+    material_layer_meshes, product_layer_meshes, MaterialLayerMesh, MaterialLayerMeshes,
+    ProductLayerMeshes,
+};
 #[cfg(feature = "material")]
 pub use layers::{material_layer_bounds, BoundedLayer, LayerBounds, LayerBoundsError};
 #[cfg(feature = "measure")]
