@@ -9,6 +9,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#801)
+
+- `IfcModel.RunTool`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+
+Semver: minor (additive).
+
 ### Added (#491)
 
 - `IfcModel.EntityInfo`, `TypeInfo` and `ReferencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others

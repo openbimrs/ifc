@@ -504,6 +504,28 @@ npm package leaves XLSX out (`feature-disabled`); a build of the crate with
 [cookbook](/cookbook/javascript#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.runTool(name, args, data)` runs a [tool](/guide/tools) and returns `{
+report, files }`, each file a `name` and its `data`. `model.runToolWith(name,
+other, args)` takes another model: the one `merge` joins, or the reference of
+`doctor`. The arguments are in camelCase, and `ToolArguments` types them:
+
+```js
+import { IfcModel } from "@openbim/ifc/mesh";
+
+const { report } = model.runTool("migrate", { to: "ifc2x3" });
+for (const note of report.notes) console.log(note.code, note.message);
+
+const [book] = model.runTool("export-cobie", { format: "xlsx" }).files;
+model.runTool("import-costs", { name: "Estimate" }, csvBytes);
+model.runToolWith("merge", structure);
+```
+
+The tools are in the `@openbim/ifc/mesh` entry; the default one throws
+`feature-disabled`, so that a page that only reads files does not load them
+([sizes](#module-size)).
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):
@@ -1290,6 +1312,25 @@ grows by 1.64 MB) and the serde encoders of the wire format. That is why
 it is opt-in. Beside `mesh`, which links the lowering already, it adds
 286 KB (88 KB under `gzip -9`, 46 KB under brotli), so the mesh entry
 carries both.
+
+The tools ([#801](https://github.com/openbimrs/ifc/issues/801)), measured on
+2026-12-24 the same way (`gzip` level 9):
+
+| Features | Raw | gzip -9 |
+| --- | ---: | ---: |
+| default | 5,307,458 | 1,840,956 |
+| default + `recipes` | 5,606,772 | 1,949,367 |
+| default + `doctor` (brings the recipes it applies) | 5,404,920 | 1,876,887 |
+| default + `costing` | 5,352,813 | 1,858,262 |
+| default + `cost-sheet` (brings `costing`) | 5,420,141 | 1,883,754 |
+| default + `plan-exchange` | 5,469,057 | 1,898,995 |
+| default + `cobie` | 5,609,266 | 1,939,318 |
+| default + `tools` (all of them and `sheet-xlsx`) | 7,147,096 | 2,507,837 |
+| default + `mesh,graph` | 11,669,691 | 4,194,352 |
+| default + `mesh,graph,tools` (the mesh entry) | 13,486,053 | 4,848,636 |
+
+With XLSX they add 1.8 MB to a module (0.67 MB under `gzip -9`), a third of the
+default entry, so only the mesh entry carries them.
 
 EXPRESS rules ([#538](https://github.com/openbimrs/ifc/issues/538)),
 measured on 2026-10-26 the same way (`gzip -9` from the `gzip` command,

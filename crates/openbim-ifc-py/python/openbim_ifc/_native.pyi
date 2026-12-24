@@ -207,6 +207,13 @@ class NativeModel:
         null: str = ...,
         dry_run: bool = ...,
     ) -> Dict[str, Any]: ...
+    def run_tool(
+        self,
+        name: str,
+        arguments: Dict[str, Any],
+        data: Optional[bytes] = ...,
+        other: Optional["NativeModel"] = ...,
+    ) -> Tuple[Dict[str, Any], List[bytes]]: ...
     @staticmethod
     def handle(index: int) -> int: ...
     def dangling_references(self) -> List[Tuple[int, int]]: ...

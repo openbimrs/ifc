@@ -149,7 +149,7 @@ fn options(key: Option<&str>, null: &str) -> Result<SheetOptions, BindingError> 
     Ok(options)
 }
 
-fn format_error(error: SheetFormatError) -> BindingError {
+pub(crate) fn format_error(error: SheetFormatError) -> BindingError {
     match error {
         SheetFormatError::FeatureDisabled(feature) => BindingError::FeatureDisabled(feature),
         SheetFormatError::TooLarge(detail) => BindingError::Unsupported(detail),

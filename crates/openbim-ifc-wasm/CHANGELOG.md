@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#801)
+
+- `IfcModel.runTool` and `runToolWith`, in the `@openbim/ifc/mesh` entry: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+
+Semver: minor (additive).
+
 ### Added (#491)
 
 - `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.

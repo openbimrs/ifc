@@ -11,7 +11,7 @@
 #   <out>/web/        --target web      ES module for a browser, no bundler
 #
 # from the default features (`@openbim/ifc`), and the same three under
-# <out>/mesh/ from the default features plus `mesh` and `graph`
+# <out>/mesh/ from the default features plus `mesh`, `graph` and `tools`
 # (`@openbim/ifc/mesh`, #369, #367), whose `productMeshes` links the
 # reference geometry backend and whose `productGeometry` the lowering
 # (ADR 0021). A consumer who never imports the mesh entry never downloads
@@ -151,7 +151,7 @@ bind "$out" ./catalog.mjs ../catalog.mjs
 # graph per product, which costs little once `mesh` links the lowering.
 # Built after the default entry is bound, since both builds write the same
 # module path.
-(cd "$root" && cargo build -p openbim-ifc-wasm --target wasm32-unknown-unknown --release --features mesh,graph)
+(cd "$root" && cargo build -p openbim-ifc-wasm --target wasm32-unknown-unknown --release --features mesh,graph,tools)
 bind "$out/mesh" ../catalog.mjs ../../catalog.mjs
 
 # The nodejs glue is CommonJS. Without its own package.json, Node resolves
@@ -174,8 +174,10 @@ if [[ -n "${IFC_NPM_BUILD_ONLY:-}" ]]; then
 fi
 
 IFC_WASM_PKG="$out" node --test "$crate_dir/tests/js/smoke.mjs" "$crate_dir/tests/js/corpus.mjs" \
-    "$crate_dir/tests/js/geometry.mjs" "$crate_dir/tests/js/cookbook.mjs"
+    "$crate_dir/tests/js/geometry.mjs" "$crate_dir/tests/js/tools.mjs" \
+    "$crate_dir/tests/js/cookbook.mjs"
 # The mesh entry's graphs, meshes, refusals and the viewer example's scene code; the
 # packaged smoke below covers the rest of its surface and its catalog.
-IFC_WASM_PKG="$out/mesh" IFC_WASM_MESH=1 node --test "$crate_dir/tests/js/geometry.mjs"
+IFC_WASM_PKG="$out/mesh" IFC_WASM_MESH=1 node --test "$crate_dir/tests/js/geometry.mjs" \
+    "$crate_dir/tests/js/tools.mjs"
 node "$crate_dir/tools/check-package.mjs" "$out"

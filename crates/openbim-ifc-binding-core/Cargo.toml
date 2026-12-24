@@ -55,6 +55,7 @@ default = [
     "properties", "properties-write", "property-catalog",
     "spatial", "classification", "material", "systems", "cost", "schedule", "alignments", "styles", "structural", "resources", "governance", "georef",
     "author", "placements", "sheet-xlsx",
+    "recipes", "doctor", "costing", "cost-sheet", "plan-exchange", "cobie",
 ]
 ifc2x3 = ["openbim-ifc/ifc2x3"]
 ifc4 = ["openbim-ifc/ifc4"]
@@ -156,6 +157,19 @@ js-random = ["openbim-ifc/js-random"]
 # Native hosts carry it; the browser package leaves it out, and XLSX there
 # refuses with `feature-disabled` while CSV and TSV work.
 sheet-xlsx = ["openbim-ifc/sheet-xlsx"]
+# The tools of `run_tool` (#801), each a facade feature of that name.
+# Changes to a whole model.
+recipes = ["openbim-ifc/recipe", "openbim-ifc/selector"]
+# What is wrong with a valid model, and its fixes.
+doctor = ["openbim-ifc/doctor"]
+# Costs from quantities, work from productivity.
+costing = ["openbim-ifc/costing"]
+# Cost schedules as tables.
+cost-sheet = ["costing", "openbim-ifc/cost-sheet"]
+# Work schedules from and to Microsoft Project and Primavera P6.
+plan-exchange = ["openbim-ifc/plan-exchange"]
+# COBie 2.4 handover sheets.
+cobie = ["openbim-ifc/cobie"]
 # Map conversions and projected CRSs. The project length unit that scales
 # them is resolved by the property domain, so this implies `properties`.
 georef = ["properties", "openbim-ifc/georef"]

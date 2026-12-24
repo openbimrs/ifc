@@ -142,6 +142,7 @@ export default defineConfig({
             { text: 'Command line', link: '/guide/cli' },
             { text: 'Selectors', link: '/guide/selectors' },
             { text: 'Tables', link: '/guide/tables' },
+            { text: 'Tools for a whole model', link: '/guide/tools' },
             { text: 'Construction resources', link: '/guide/resources' },
             { text: 'Approvals and constraints', link: '/guide/approvals-constraints' },
             { text: 'Contributing', link: '/guide/contributing' },

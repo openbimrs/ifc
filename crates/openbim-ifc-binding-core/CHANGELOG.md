@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#801)
+
+- `IfcModel::run_tool` and the features `recipes`, `doctor`, `costing`, `cost-sheet`, `plan-exchange` and `cobie`.
+
+Semver: minor (additive).
+
 ### Added (#491)
 
 - `IfcModel::entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others

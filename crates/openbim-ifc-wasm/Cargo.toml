@@ -122,6 +122,16 @@ georef = ["openbim-ifc-binding-core/georef"]
 # workbook writer and reader add to the module; without it XLSX throws
 # `feature-disabled` while CSV and TSV work.
 sheet-xlsx = ["openbim-ifc-binding-core/sheet-xlsx"]
+# The tools of `runTool` (#801): opt-in, and in the npm package's mesh entry.
+# Without them `runTool` throws `feature-disabled`.
+recipes = ["openbim-ifc-binding-core/recipes"]
+doctor = ["openbim-ifc-binding-core/doctor"]
+costing = ["openbim-ifc-binding-core/costing"]
+cost-sheet = ["openbim-ifc-binding-core/cost-sheet"]
+plan-exchange = ["openbim-ifc-binding-core/plan-exchange"]
+cobie = ["openbim-ifc-binding-core/cobie"]
+# All of them, with XLSX.
+tools = ["recipes", "doctor", "costing", "cost-sheet", "plan-exchange", "cobie", "sheet-xlsx"]
 
 [lints]
 workspace = true

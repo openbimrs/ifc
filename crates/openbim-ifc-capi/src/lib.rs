@@ -69,6 +69,7 @@ mod structural;
 mod styles;
 mod table;
 pub mod tape;
+mod tools;
 mod units;
 mod xml;
 
@@ -104,6 +105,7 @@ pub use structural::*;
 pub use styles::*;
 pub use table::*;
 pub use tape::OpenbimIfcValueNode;
+pub use tools::*;
 pub use units::*;
 pub use xml::*;
 
@@ -137,6 +139,8 @@ mod removal_tests;
 mod selector_tests;
 #[cfg(test)]
 mod table_tests;
+#[cfg(test)]
+mod tools_tests;
 #[cfg(test)]
 mod units_tests;
 

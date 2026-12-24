@@ -569,6 +569,24 @@ as does `dry_run`. An unchanged table changes nothing. The
 [cookbook](/cookbook/python#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.run_tool(name, **arguments)` runs a [tool](/guide/tools) and returns its
+`ToolReport` and the files it wrote as a `dict` of names and `bytes`:
+
+```python
+report, _ = model.run_tool("migrate", to="ifc2x3")
+for note in report.notes:
+    print(note.code, note.entities, note.message)
+
+_, files = model.run_tool("export-cobie", format="xlsx")
+model.run_tool("import-costs", data=open("costs.csv", "rb").read(), name="Estimate")
+model.run_tool("merge", other=openbim_ifc.open("structure.ifc"))
+```
+
+`data` is the table or schedule an import reads, `other` the model `merge`
+joins or the reference of `doctor`.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):

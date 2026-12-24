@@ -395,6 +395,24 @@ as does `dryRun`. The
 [cookbook](/cookbook/dotnet#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.RunTool(name, arguments, data, other)` runs a [tool](/guide/tools) and
+returns a `ToolOutcome`: its `Report` and the `Files` it wrote by name.
+
+```csharp
+var done = model.RunTool("migrate", new Dictionary<string, object?> { ["to"] = "ifc2x3" });
+foreach (var note in done.Report.Notes)
+    Console.WriteLine($"{note.Code}: {note.Message}");
+
+var sheets = model.RunTool("export-cobie").Files["cobie.xlsx"];
+model.RunTool("import-costs", data: File.ReadAllBytes("costs.csv"));
+model.RunTool("merge", other: structure);
+```
+
+`data` is the table or schedule an import reads, `other` the model `merge`
+joins or the reference of `doctor`.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):

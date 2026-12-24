@@ -1,7 +1,7 @@
 //! The native model class, wrapped by `openbim_ifc.IfcModel` in Python.
 
 use openbim_ifc_binding_core::record::to_records;
-use openbim_ifc_binding_core::{GeometryEncoding, IfcModel, ToRecord};
+use openbim_ifc_binding_core::{GeometryEncoding, IfcModel, ToRecord, ToolInput};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
@@ -696,6 +696,30 @@ impl NativeModel {
             .import_table(data, format, key, null, dry_run)
             .map_err(py_err)?;
         records::record_to_py(py, &report.to_record())
+    }
+
+    /// Run a tool by name (#801): its report and its files.
+    #[pyo3(signature = (name, arguments, data = None, other = None))]
+    fn run_tool<'py>(
+        &mut self,
+        py: Python<'py>,
+        name: &str,
+        arguments: &Bound<'py, PyDict>,
+        data: Option<&[u8]>,
+        other: Option<PyRef<'_, NativeModel>>,
+    ) -> PyResult<(Bound<'py, PyDict>, Vec<Bound<'py, PyBytes>>)> {
+        let mut parsed = Vec::with_capacity(arguments.len());
+        for (name, value) in arguments {
+            let value = plain_from_py(&value).map_err(py_err)?;
+            parsed.push((name.extract::<String>()?, value));
+        }
+        let other = other.as_ref().map(|other| &other.inner);
+        let input = ToolInput { data, other };
+        let outcome = self.inner.run_tool(name, parsed, input).map_err(py_err)?;
+        let files = outcome.files.iter();
+        let files = files.map(|file| PyBytes::new(py, &file.data)).collect();
+        let report = records::record_to_py(py, &outcome.report.to_record())?;
+        Ok((report, files))
     }
 
     /// Remove a product with what it solely owns; the report.

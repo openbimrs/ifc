@@ -625,6 +625,11 @@ typedef struct {
 } OpenbimIfcHistoryState;
 
 /**
+ * Opaque handle to what a tool did. Zero is never a valid handle.
+ */
+typedef uint64_t OpenbimIfcToolOutcome;
+
+/**
  * Counts from one validation run.
  */
 typedef struct {
@@ -2808,6 +2813,52 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_resources(OpenbimIfcModel model,
                                                   size_t *out_strings_required);
 
 /**
+ * Run the tool `name` (UTF-8) on the model and write the handle of its
+ * outcome to `out_outcome`. Read that with
+ * `openbim_ifc_v0_1_tool_outcome_report` and `_file`; destroy it with
+ * `openbim_ifc_v0_1_tool_outcome_destroy`.
+ *
+ * The tape holds the arguments: one `LIST` of `LIST(TEXT name, value)`
+ * pairs of plain values, as for
+ * `openbim_ifc_v0_1_entity_set_attribute_by_name_plain` (an empty `LIST`
+ * for none). `data` (`data_len` bytes, may be null) is the table or schedule
+ * an import reads. `other` is another model, the one `merge` joins or the
+ * reference of `doctor`, or 0.
+ *
+ * The tools and their arguments: `global-ids` (`all`), `move` (`by`,
+ * `turn`), `origin` (`at`), `context-origin` (`keep`),
+ * `absolute-coordinates` (`beyond`), `migrate` (`to`), `extract`
+ * (`include`, `exclude`), `merge` (`separate`), `split`, `doctor` (`fix`),
+ * `cost` (`item`, `quantity`, `on`), `work` (`resource`), `export-costs`
+ * (`schedule`, `format`, `quantity`, `on`), `import-costs` (`name`,
+ * `format`, `predefined_type`, `decimal_comma`), `export-plan`
+ * (`schedule`, `format`), `import-plan` (`created`), `export-cobie`
+ * (`format`, `phase`, `include`, `attribute_category`). Every one takes
+ * `dry_run`. A refused call leaves the model unchanged.
+ *
+ * `InvalidValue` for an unknown tool or argument or one of another kind;
+ * `InvalidArgument` when `other` is the model itself; `FeatureDisabled`;
+ * `MissingEntity`, `WrongEntityType`, `InvalidSelector`, `Parse`,
+ * `UnsupportedSchema`, `InvalidModel` and `Unsupported` as the tool refuses.
+ *
+ * # Safety
+ * `name` valid for `name_len` reads, `data` for `data_len` when non-null,
+ * `nodes` and `strings` as for `openbim_ifc_v0_1_model_author`,
+ * `out_outcome` for one write.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_run_tool(OpenbimIfcModel model,
+                                                 const uint8_t *name,
+                                                 size_t name_len,
+                                                 const OpenbimIfcValueNode *nodes,
+                                                 size_t node_count,
+                                                 const uint8_t *strings,
+                                                 size_t string_len,
+                                                 const uint8_t *data,
+                                                 size_t data_len,
+                                                 OpenbimIfcModel other,
+                                                 OpenbimIfcToolOutcome *out_outcome);
+
+/**
  * Every work plan and schedule, task, sequence, calendar and event as one
  * `Schedule` record: controls, tasks, sequences, calendars and events, each a
  * `LIST`. Dates and durations are as authored: ISO 8601 `TEXT` in IFC4 and
@@ -3319,6 +3370,44 @@ OpenbimIfcStatus openbim_ifc_v0_1_name_based_guid(const uint8_t *const *parts,
  * `out_required` valid for one write.
  */
 OpenbimIfcStatus openbim_ifc_v0_1_new_guid(uint8_t *buffer, size_t capacity, size_t *out_required);
+
+/**
+ * Destroy an outcome. A stale or repeated handle is `InvalidHandle`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_destroy(OpenbimIfcToolOutcome outcome);
+
+/**
+ * Copy the bytes of file `index` of the outcome, in the order of the
+ * report's file names, into `buffer` after writing the size needed to
+ * `out_required`. `OutOfRange` for an index past them.
+ *
+ * # Safety
+ * `buffer` valid for `capacity` writes when non-null, `out_required` for one.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_file(OpenbimIfcToolOutcome outcome,
+                                                    size_t index,
+                                                    uint8_t *buffer,
+                                                    size_t capacity,
+                                                    size_t *out_required);
+
+/**
+ * The outcome's `ToolReport` record as a tape: tool (`TEXT`), applied
+ * (`BOOL`), entity (`REF` or `NULL`), changes (`LIST` of `ToolChange`: what
+ * `TEXT`, entities `LIST` of `REF`), notes (`LIST` of `ToolNote`: code
+ * `TEXT`, entities `LIST` of `REF`, message `TEXT`, fixes `LIST` of `TEXT`),
+ * values (`LIST` of `ToolValue`: name `TEXT`, entity `REF` or `NULL`, amount
+ * `REAL` or `NULL`), files (`LIST` of `TEXT`, their names).
+ *
+ * # Safety
+ * The buffers as for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_report(OpenbimIfcToolOutcome outcome,
+                                                      OpenbimIfcValueNode *nodes,
+                                                      size_t node_capacity,
+                                                      size_t *out_nodes_required,
+                                                      uint8_t *strings,
+                                                      size_t string_capacity,
+                                                      size_t *out_strings_required);
 
 /**
  * Write the ABI and crate versions.
