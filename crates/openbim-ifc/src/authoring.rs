@@ -39,7 +39,8 @@
 //!
 //! - **Converted:** the attribute values of `Create`, `Edit`, `ReassignClass`,
 //!   `Project`, `Spatial`, `Product` and `TypeObject`, a `Placement`'s
-//!   location (its axes are directions) and a `CopyProduct`'s
+//!   location (its axes are directions), the origin of a `PlaceProduct`'s
+//!   matrix and a `CopyProduct`'s
 //!   [`CopyPlacement::Offset`]. Each goes into the unit that applies: the
 //!   explicit unit of the property, quantity or `IfcMeasureWithUnit` the
 //!   number belongs to, else the project unit of its measure. Numbers the
@@ -143,6 +144,7 @@ mod options;
 mod overlay;
 mod owner;
 mod place;
+mod place_product;
 mod plan;
 mod propagate;
 mod purge;
@@ -165,8 +167,8 @@ pub use error::{AuthoringError, AuthoringFailure};
 pub use op::{AuthorOp, NamedValues};
 pub use options::{
     AppendOptions, AssignTypeOptions, CopyPlacement, CopyPolicy, CopyProductOptions, GlobalIdMode,
-    LayerAxis, OwnerHistoryOp, PredefinedTypeMode, PurgeOptions, ReassignClassOptions,
-    RelateOptions, RemoveProductOptions, ReuseOptions,
+    LayerAxis, OwnerHistoryOp, PlacementChildren, PlacementFrame, PredefinedTypeMode, PurgeOptions,
+    ReassignClassOptions, RelateOptions, RemoveProductOptions, ReuseOptions,
 };
 pub use report::{
     CopiedEntity, CopyReport, KeepReason, KeptEntity, ReassignReport, RelationshipConflict,
@@ -176,6 +178,7 @@ pub use report::{
 #[cfg(feature = "properties")]
 use crate::input_units::{AuthoringOptions, InputUnits};
 use overlay::Overlay;
+use owner::OwnerPolicy;
 use plan::Planner;
 
 /// The SI input items the crate root re-exports by glob (#638), so the root
@@ -261,7 +264,7 @@ pub fn stage_authoring(
     ops: &[AuthorOp],
     seed: u128,
 ) -> Result<StagedAuthoring, AuthoringError> {
-    stage(model, schema, ops, seed, &mut |_, op| Ok(op))
+    stage(model, schema, ops, seed, None, &mut |_, op| Ok(op))
 }
 
 /// [`stage_authoring`] reading the batch's numbers as `options` say (#638).
@@ -283,15 +286,16 @@ pub fn stage_authoring_with(
     seed: u128,
     options: &AuthoringOptions,
 ) -> Result<StagedAuthoring, AuthoringError> {
+    let owner = options.owner.as_ref();
     match options.input_units {
         InputUnits::Si => {
             let mut si = si::SiInput::new(model, schema)
                 .map_err(|failure| AuthoringError::at(None, failure))?;
-            stage(model, schema, ops, seed, &mut |view, op| {
+            stage(model, schema, ops, seed, owner, &mut |view, op| {
                 si.convert(view, op)
             })
         }
-        InputUnits::Raw => stage_authoring(model, schema, ops, seed),
+        InputUnits::Raw => stage(model, schema, ops, seed, owner, &mut |_, op| Ok(op)),
     }
 }
 
@@ -303,6 +307,7 @@ fn stage(
     schema: &Schema,
     ops: &[AuthorOp],
     seed: u128,
+    owner: Option<&OwnerHistoryOp>,
     convert: &mut Convert<'_>,
 ) -> Result<StagedAuthoring, AuthoringError> {
     let next_id = model.next_id().0;
@@ -313,6 +318,7 @@ fn stage(
         ));
     }
     let mut planner = Planner::new(schema, Overlay::new(model), seed);
+    planner.owner = owner.map(OwnerPolicy::new);
     for (index, op) in ops.iter().enumerate() {
         let op = resolve(op.clone(), index, &planner.ids)
             .and_then(|op| convert(&planner.view, op))
@@ -322,6 +328,9 @@ fn stage(
             .map_err(|failure| AuthoringError::at(Some(index), failure))?;
         planner.ids.push(id);
     }
+    planner
+        .settle_owner()
+        .map_err(|failure| AuthoringError::at(None, failure))?;
     Ok(StagedAuthoring {
         ids: planner.ids,
         reports: planner.reports,

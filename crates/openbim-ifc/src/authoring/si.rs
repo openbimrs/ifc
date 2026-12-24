@@ -154,6 +154,11 @@ impl<'m> SiInput<'m> {
                     *coordinate = self.length(*coordinate)?;
                 }
             }
+            AuthorOp::PlaceProduct { matrix, .. } => {
+                for row in matrix.iter_mut().take(3) {
+                    row[3] = self.length(row[3])?;
+                }
+            }
             AuthorOp::CopyProduct { options, .. } => {
                 if let CopyPlacement::Offset(offset) = &mut options.placement {
                     for coordinate in offset.iter_mut() {
