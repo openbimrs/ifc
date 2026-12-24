@@ -84,6 +84,28 @@ class Representation(unittest.TestCase):
                 model.author(ops)
             self.assertEqual(raised.exception.code, code)
 
+    def test_reassign_class_and_remove_relationship(self) -> None:
+        model = fixture("cascade_ifc4.ifc")
+        op = AuthorOp.reassign_class(
+            20,
+            "IfcBuildingElementProxy",
+            attributes={"PredefinedType": Enum("NOTDEFINED")},
+        )
+        with self.assertRaises(IfcError) as raised:
+            model.author([op])  # its IfcWallType types no proxy
+        self.assertEqual(raised.exception.code, "invalid-model")
+        op = AuthorOp.reassign_class(
+            20,
+            "IfcBuildingElementProxy",
+            attributes={"PredefinedType": Enum("NOTDEFINED")},
+            remove_relationships=True,
+        )
+        fills = model.ids_of_type("IfcRelFillsElement")[0]
+        result = model.author([op, AuthorOp.remove_relationship(fills)])
+        self.assertEqual(result.ids[0], 20)
+        self.assertEqual(model.type_of(20), "IFCBUILDINGELEMENTPROXY")
+        self.assertIn(fills, result.removed)
+
     def test_remove_representation_reports(self) -> None:
         for name in RELEASES:
             with self.subTest(name):

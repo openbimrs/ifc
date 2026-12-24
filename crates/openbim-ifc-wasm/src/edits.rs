@@ -6,7 +6,7 @@
 //! an `invalid-value` error naming its position.
 
 use js_sys::{Array, Reflect};
-use openbim_ifc_binding_core::property_edit::{EditAction, PropertyEdit};
+use openbim_ifc_binding_core::property_edit::{EditAction, PropertyEdit, PropertyEditOptions};
 use openbim_ifc_binding_core::BindingError;
 use wasm_bindgen::JsValue;
 
@@ -87,4 +87,9 @@ fn edit_from_js(edit: &JsValue) -> Result<PropertyEdit, BindingError> {
         name,
         action,
     })
+}
+
+/// `PropertyEditOptions`: `{ si }`, or `undefined`.
+pub(crate) fn options_from_js(options: &JsValue) -> Result<PropertyEditOptions, BindingError> {
+    Ok(PropertyEditOptions::new().si(crate::records::flag(options, "si")?))
 }

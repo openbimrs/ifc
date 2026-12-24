@@ -240,7 +240,7 @@ class IfcModel(ModelAccess):
         unit), otherwise the project default, resolved exactly to SI."""
         return domains._from_wire(self._native.resolve_unit(measure_type, unit))
 
-    def set_properties(self, edits: Iterable[PropertyEdit]) -> PropertyEditResult:
+    def set_properties(self, edits: Iterable[PropertyEdit], *, si: bool = False) -> PropertyEditResult:
         """Write and remove property and quantity values as one checked
         transaction: every edit, in order, or none.
 
@@ -251,13 +251,18 @@ class IfcModel(ModelAccess):
         set; pass the type object's id to change that. Values are checked
         against the declared release (IFC2X3, IFC4 or IFC4X3) and, for a
         ``Pset_``/``Qto_`` set, its PSD/QTO catalog template.
+
+        With ``si=True`` every number is an SI value (metre, square metre,
+        kilogram, kelvin, radian) and is converted into the unit that
+        applies: the property's own, else the project's. One that cannot be
+        converted refuses the batch.
         """
         wire = []
         for edit in edits:
             if not isinstance(edit, PropertyEdit):
                 raise TypeError(f"expected an openbim_ifc.PropertyEdit, got {type(edit).__name__}")
             wire.append(edit._to_wire())
-        return domains._from_wire(self._native.set_properties(wire))
+        return domains._from_wire(self._native.set_properties(wire, si))
 
     def set_property(
         self,
@@ -267,10 +272,11 @@ class IfcModel(ModelAccess):
         value: Value,
         *,
         set_type: Optional[str] = None,
+        si: bool = False,
     ) -> int:
         """Write one value (:meth:`set_properties` with one edit); returns
-        the id of the entity holding it."""
-        return self._native.set_property(object, set, name, to_wire(value), set_type)
+        the id of the entity holding it. ``si`` as there."""
+        return self._native.set_property(object, set, name, to_wire(value), set_type, si)
 
     def remove_property(self, object: int, set: str, name: str) -> None:
         """Remove one property from ``object``'s own set

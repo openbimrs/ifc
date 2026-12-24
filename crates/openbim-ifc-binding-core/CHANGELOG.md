@@ -8,6 +8,13 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#637, #639, #721)
+
+- The authoring tape carries `reassign_class` (`entity`, `type`, `attributes`, `drop_unmapped`, `remove_relationships`, `move_pairs`) and `remove_relationship` (`relationship`). A reassignment the type rules cannot decide is `unsupported`, one that would lose something `invalid-model` or `wrong-entity-type`.
+- `PropertyEditOptions` (`si`, `seed`), `set_properties_with` and `set_property_with`: numbers read in SI and converted into the unit that applies. `property_edit::read_batch` reads the C tape of a batch, whose first element may be a bare `ENUM SI`. A number no unit applies to is `type-mismatch`, `unsupported` or `invalid-model` by its cause.
+
+Semver: minor (additive).
+
 ### Changed (#600)
 
 - Inverse lookups read the reverse index the model keeps current instead of a copy rebuilt after every edit.

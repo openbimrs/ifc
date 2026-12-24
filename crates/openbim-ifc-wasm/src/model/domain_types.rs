@@ -120,6 +120,12 @@ export type PropertyEdit =
     }
   | { object: bigint; set: string; name: string; remove: true };
 
+/** Options of `IfcModel.setProperties` and `setProperty`. */
+export interface PropertyEditOptions {
+  /** Read every number as an SI value (metre, square metre, kilogram, kelvin, radian) and convert it into the unit that applies: the property's own, else the project's. Default `false`: numbers are written as given. */
+  si?: boolean;
+}
+
 /** What a committed `setProperties` batch did. */
 export interface PropertyEditResult {
   /** Per edit: the entity holding the property afterwards, if any. */
@@ -191,6 +197,18 @@ export type AuthorOp =
       layerSetDirection?: "AXIS1" | "AXIS2" | "AXIS3";
       predefinedType?: "ignore" | "validate" | "sync";
       replace?: boolean;
+    }
+  /** Remove one `IfcRelationship` and leave what it relates; another relationship's optional reference to it is unset. */
+  | { op: "removeRelationship"; relationship: bigint }
+  /** Turn an `IfcObject` or a type object into class `type`, keeping its id, `GlobalId`, relationships and the attributes both classes declare, with `attributes` set over those. Refused when an attribute (unless `dropUnmapped`) or a relationship (unless `removeRelationships`) would be lost, or its type object no longer fits (unless `movePairs`, which reassigns that too). */
+  | {
+      op: "reassignClass";
+      entity: bigint;
+      type: string;
+      attributes?: NamedAttributes;
+      dropUnmapped?: boolean;
+      removeRelationships?: boolean;
+      movePairs?: boolean;
     }
   /** `IfcRelContainedInSpatialStructure`; `replace` moves an element out of its previous container. */
   | { op: "contain"; structure: bigint; elements: bigint[]; ownerHistory?: bigint; replace?: boolean }

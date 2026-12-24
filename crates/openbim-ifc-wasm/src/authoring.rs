@@ -8,13 +8,10 @@
 //! directions arrays of three numbers, attributes a plain object of
 //! `IfcValue`s by name. `undefined` and `null` are an absent field.
 //!
-//! The module has entropy through `js-random` (`crypto.getRandomValues`,
-//! used by `newGuid`), but the seed fresh `GlobalId`s derive from is still
-//! drawn here, from `Math.random`: the package supports Node 18, which lacks
-//! `crypto.getRandomValues` (`newGuid` needs Node 19). It covers authoring,
-//! copies and appends, and every property, value and table write (#559).
+//! Fresh `GlobalId`s derive from a seed the core draws from the host's
+//! `crypto.getRandomValues` (#574), which browsers and Node 20 have.
 
-use js_sys::{Array, Math, Object, Reflect};
+use js_sys::{Array, Object, Reflect};
 use openbim_ifc_binding_core::authoring::{op_spec, FieldKind};
 use openbim_ifc_binding_core::value::Tagged;
 use openbim_ifc_binding_core::{AuthorOp, BindingError};
@@ -24,16 +21,6 @@ use crate::value::{big_i64, from_js};
 
 fn invalid(detail: impl Into<String>) -> BindingError {
     BindingError::InvalidValue(detail.into())
-}
-
-/// A seed for fresh `GlobalId`s: 128 bits from four `Math.random` draws.
-pub(crate) fn seed() -> u128 {
-    (0..4).fold(0u128, |seed, _| {
-        // `Math.random` is in [0, 1), so the product fits 32 bits.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let draw = (Math::random() * 4_294_967_296.0) as u32;
-        (seed << 32) | u128::from(draw)
-    })
 }
 
 /// An `AuthorOp[]`.

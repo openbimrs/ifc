@@ -8,6 +8,13 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#637, #639, #721)
+
+- The authoring tape carries `REASSIGN_CLASS` and `REMOVE_RELATIONSHIP`.
+- The tape of `openbim_ifc_v0_1_model_set_properties` may start with a bare `ENUM SI`: its numbers are then SI values. No symbol changed.
+
+Semver: minor (additive).
+
 ## [0.1.21] - 2026-11-09
 
 ### Changed (wire format 1.5)

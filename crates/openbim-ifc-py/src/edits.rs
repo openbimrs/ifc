@@ -5,12 +5,14 @@
 //! write, `value` (a tagged-value dict) and `set_type` (str or None). Every
 //! malformed edit is an `invalid-value` error naming its position.
 
-use openbim_ifc_binding_core::property_edit::{EditAction, PropertyEdit};
-use openbim_ifc_binding_core::BindingError;
+use openbim_ifc_binding_core::property_edit::{EditAction, PropertyEdit, PropertyEditOptions};
+use openbim_ifc_binding_core::{BindingError, IfcModel, ToRecord};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyInt, PyString};
 
 use crate::convert::from_py;
+use crate::error::py_err;
+use crate::records;
 
 fn invalid(detail: impl Into<String>) -> BindingError {
     BindingError::InvalidValue(detail.into())
@@ -90,4 +92,34 @@ fn edit_from_py(item: &Bound<'_, PyAny>) -> Result<PropertyEdit, BindingError> {
         name,
         action,
     })
+}
+
+/// `IfcModel.set_properties`: the `PropertyEditResult` record dict.
+pub fn set_properties<'py>(
+    model: &mut IfcModel,
+    py: Python<'py>,
+    edits: &Bound<'py, PyAny>,
+    si: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    let edits = edits_from_py(edits).map_err(py_err)?;
+    let result = model
+        .set_properties_with(edits, PropertyEditOptions::new().si(si))
+        .map_err(py_err)?;
+    records::record_to_py(py, &result.to_record())
+}
+
+/// `IfcModel.set_property` at `(object, set, name)`: the id of the entity
+/// holding the value.
+pub fn set_property(
+    model: &mut IfcModel,
+    (object, set, name): (u64, &str, &str),
+    value: &Bound<'_, PyAny>,
+    set_type: Option<String>,
+    si: bool,
+) -> PyResult<u64> {
+    let value = from_py(value).map_err(py_err)?;
+    let options = PropertyEditOptions::new().si(si);
+    model
+        .set_property_with(object, set, name, value, set_type, options)
+        .map_err(py_err)
 }

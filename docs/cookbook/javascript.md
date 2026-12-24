@@ -395,8 +395,7 @@ log(IfcModel.nameBasedGuid(["my-exporter", "wall", "42"])); // same every run
 A `GlobalId` that several entities carry throws `IfcError` with `code`
 `invalid-model` naming every holder; `duplicateGlobalIds()` lists them
 all. `IfcModel.newGuid()` draws an RFC 9562 version-4 UUID from the host's
-`crypto.getRandomValues` (browsers, Node 19 and later; `unsupported` on
-Node 18); `IfcModel.nameBasedGuid(parts)` is version 8, the same for the
+`crypto.getRandomValues` (browsers, Node 20 and later); `IfcModel.nameBasedGuid(parts)` is version 8, the same for the
 same parts in every binding. Both are IFC's 22-character form.
 
 ## Select entities and read values by path

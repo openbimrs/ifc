@@ -7,6 +7,7 @@ import os
 import unittest
 
 from openbim_ifc import (
+    Enum,
     IfcError,
     IfcModel,
     List,
@@ -85,6 +86,19 @@ class PropertyEdits(unittest.TestCase):
         self.assertIn(("occurrence", "Custom", "Note", label("checked")), expected)
         self.assertEqual(values(IfcModel.parse(model.write()), 31), expected)
         self.assertEqual(values(IfcModel.parse_ifcxml(model.write_ifcxml()), 31), expected)
+
+    def test_si_numbers_are_converted_into_the_unit_that_applies(self):
+        model = fixture()
+        model.set_attribute(6, 2, Enum("MILLI"))  # the project's length unit
+        length = lambda value: Typed("IFCLENGTHMEASURE", Real(value))
+        model.set_properties([PropertyEdit(30, "Custom", "Reach", length(0.25))], si=True)
+        id = model.set_property(30, "Custom", "Height", length(3.0), si=True)
+        written = {p.name: p.value for s in model.property_sets(30) if s.name == "Custom" for p in s.properties}
+        self.assertEqual(written, {"Reach": length(250.0), "Height": length(3000.0)})
+        self.assertEqual(model.type_of(id), "IFCPROPERTYSINGLEVALUE")
+        with self.assertRaises(IfcError) as caught:
+            model.set_property(30, "Custom", "Load", Typed("IFCPRESSUREMEASURE", Real(1.0)), si=True)
+        self.assertEqual(caught.exception.code, "invalid-model")
 
     def test_single_edits_are_thin_wrappers(self):
         model = fixture()

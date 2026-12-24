@@ -305,6 +305,11 @@ var own = model.PropertySets(3).Single(set => set.Source == "occurrence" && set.
 
 <!-- /SNIPPET -->
 
+`SetProperties(edits, si: true)` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch.
+
 `SetProperties(edits)` writes and removes property and quantity values as
 one checked transaction: every `PropertyEdit`, in order, or, when any is
 refused, none, and the model is unchanged. An edit addresses a property
@@ -544,6 +549,8 @@ from nothing needs a header naming its release first (assign `Header`).
 | `Create` | one entity by `type` and named `attributes` |
 | `Edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `Remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `RemoveRelationship` | removes `relationship` and leaves what it relates |
+| `ReassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `Project` | the model's one `IfcProject` |
 | `Spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
 | `Product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
@@ -836,6 +843,7 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<ObjectPropertySets> PropertySetsMany(IReadOnlyList<ulong>? ids = null)` | `PropertySets` of each of `ids`, in that order, or, when null, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass (#358). |
 | `ResolvedUnit ResolveUnit(string measureType, ulong? unit = null)` | The effective unit of a `measureType` value (`IFCAREAMEASURE`): `unit` when given (a property's stated unit), otherwise the project default, resolved exactly to SI. |
 | `IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits)` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none and the model unchanged. |
+| `IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits, bool si)` | `SetProperties(IEnumerable{PropertyEdit})` with numbers read in SI on request. |
 | `const ulong HandleBase = 4611686018427387904UL { get; }` | The first id of the handle range (2^62): `HandleBase + i` names the entity operation `i` of an `Author` batch produced. |
 | `static ulong Handle(int index) =>` | The handle of the entity operation `index` of an `Author` batch produces, usable wherever a later operation takes an id. |
 | `IReadOnlyList<ulong?> Author(IEnumerable<AuthorOp> ops)` | Apply authoring operations as one checked transaction against the release the header declares: every operation, in order, or none and the model unchanged. |
@@ -855,8 +863,8 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `RemovalReport RemoveRepresentation(ulong id, bool dryRun = false)` | Remove shape representation `id` with what only it uses (#481), as one checked transaction: taken off its product definition shape (which goes when left empty), representation map or shape aspects, then removed with its items down to what nothing else uses. Shared items, profiles, points and styles stay. With `dryRun` nothing changes. |
 | `CopyReport CopyProduct(` | Copy product (or type object) `id` with everything it solely owns, as one checked transaction (#479): what `RemoveProduct` would remove with it is copied -- its placement, representation, own property and quantity sets, material usage, ports and, by option, its openings and the doors and windows filling them -- and what it would keep is shared, the copy joining the relationship: its type, shared property sets, classification and, by option, its container and whole. With `dryRun` nothing changes. |
 | `CopyReport Append(IfcModel source, IEnumerable<ulong> ids, GlobalIdMode globalIds = GlobalIdMode.Keep, ReuseKinds reuse = ReuseKinds.All, bool dryRun = false)` | Copy entities `ids` of `source` into this model with what belongs to them, as one checked transaction (#479): what they reference, their property sets, type, material and classification, their openings, fillings and ports, and what attaches to their geometry. Resources equal to this model's are reused (`reuse`); relationships to objects not copied (a spatial container) are skipped and reported. Refused with `unsupported` when the models' length or plane angle units differ, `unsupported-schema` for an entity this model's release cannot hold, `invalid-value` for a kept `GlobalId` this model holds. |
-| `ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)` | Write one value (`SetProperties` with one edit); returns the id of the entity holding it. |
-| `void RemoveProperty(ulong obj, string set, string name)` | Remove one property from `obj`'s own set (`SetProperties` with one edit). |
+| `ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)` | Write one value (`SetProperties(IEnumerable{PropertyEdit})` with one edit); returns the id of the entity holding it. |
+| `void RemoveProperty(ulong obj, string set, string name)` | Remove one property from `obj`'s own set (`SetProperties(IEnumerable{PropertyEdit})` with one edit). |
 | `SpatialTree SpatialTree()` | The spatial containment tree: every container with its parent, sub-containers and contained elements. |
 | `IReadOnlyList<Classification> Classifications(ulong id)` | The classifications of object `id`: its own, then its type's. |
 | `MaterialAssignment? Material(ulong id)` | The material association of object `id`, its own or its type's, or null. |

@@ -454,6 +454,11 @@ own = next(s for s in model.property_sets(31) if s.source == "occurrence" and s.
 
 <!-- /SNIPPET -->
 
+`set_properties(edits, si=True)` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch; `set_property` takes `si` too.
+
 `set_properties(edits)` writes and removes property and quantity values as
 one checked transaction: every `PropertyEdit`, in order, or, when any is
 refused, none, and the model is unchanged. An edit addresses a property
@@ -769,13 +774,15 @@ from nothing needs a header naming its release first (`set_header`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
-| `project` | the model's one `Ifc_project` |
-| `spatial` | a spatial element of `type` and its `Ifc_rel_aggregates` under `parent` |
-| `product` | a product, its `Ifc_rel_contained_in_spatial_structure` in `container` and its `Ifc_rel_defines_by_type` by `type_object` |
-| `type_object` | a type object (`Ifc_wall_type`, ...) |
+| `remove_relationship` | removes `relationship` and leaves what it relates |
+| `reassign_class` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
+| `project` | the model's one `IfcProject` |
+| `spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
+| `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
+| `type_object` | a type object (`IfcWallType`, ...) |
 | `assign_type`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
-| `placement` | an `Ifc_local_placement` over an `Ifc_axis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
-| `owner_history` | an `Ifc_owner_history` with its person, organization and application |
+| `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
+| `owner_history` | an `IfcOwnerHistory` with its person, organization and application |
 | `shape_representation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |
 | `assign_representation`, `unassign_representation` | a shape representation on or off a product (its `IfcProductDefinitionShape`) or a type (an `IfcRepresentationMap`) |
 | `copy_representation`, `remove_representation` | a copy of a shape representation; its removal with what only it uses |
@@ -1061,8 +1068,8 @@ class, record and function of the package with its docstring and types.
 | `model.property_sets(id: int) -> List[PropertySet]` | The property sets, quantity sets and predefined property sets of object `id`: its own first, then those its type object holds, an occurrence property overriding an inherited one of the same name. |
 | `model.property_sets_many(ids: Optional[Iterable[int]] = None) -> List[ObjectPropertySets]` | :meth:`property_sets` of each of `ids`, in that order, or, with `None`, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass. |
 | `model.resolve_unit(measure_type: str, unit: Optional[int] = None) -> ResolvedUnit` | The effective unit of a `measure_type` value (`"IFCAREAMEASURE"`): `unit` when given (a property's stated unit), otherwise the project default, resolved exactly to SI. |
-| `model.set_properties(edits: Iterable[PropertyEdit]) -> PropertyEditResult` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none. |
-| `model.set_property(object: int, set: str, name: str, value: Value, *, set_type: Optional[str] = None) -> int` | Write one value (:meth:`set_properties` with one edit); returns the id of the entity holding it. |
+| `model.set_properties(edits: Iterable[PropertyEdit], *, si: bool = False) -> PropertyEditResult` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none. |
+| `model.set_property(object: int, set: str, name: str, value: Value, *, set_type: Optional[str] = None, si: bool = False) -> int` | Write one value (:meth:`set_properties` with one edit); returns the id of the entity holding it. `si` as there. |
 | `model.remove_property(object: int, set: str, name: str) -> None` | Remove one property from `object`'s own set (:meth:`set_properties` with one edit). |
 | `model.spatial_tree() -> SpatialTree` | The spatial containment tree: every container with its parent, sub-containers and contained elements. |
 | `model.classifications(id: int) -> List[Classification]` | The classifications of object `id`: its own, then its type's. |

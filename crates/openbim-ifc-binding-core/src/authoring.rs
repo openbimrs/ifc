@@ -5,7 +5,8 @@
 //! declares: every operation, in order, or, when any is refused, none, and
 //! the model is unchanged. The operations: create an entity by type and
 //! named attributes; edit named attributes; remove an entity with its
-//! relationships; the builders -- the project, a spatial element
+//! relationships, or one relationship by itself (#721); reassign an entity
+//! to another class, keeping its id (#637); the builders -- the project, a spatial element
 //! aggregated under its parent, a product placed, contained and typed, a
 //! type object, a type assignment, a containment, an aggregation, a local
 //! placement and an owner history; and the shape representation operations
@@ -41,8 +42,10 @@
 //! representation not assigned where it is unassigned from;
 //! `invalid-value` also for a representation type its items do not fit,
 //! items no type fits, or a missing representation identifier;
+//! `invalid-model` also for a reassignment that would drop an attribute or a
+//! relationship its options do not give up;
 //! `unsupported` for a type check needing a curve dimension that cannot be
-//! derived; `still-referenced` for a removal an entity other than a
+//! derived, or a reassignment the release's type rules cannot decide; `still-referenced` for a removal an entity other than a
 //! relationship still needs; `feature-disabled` without the `author`
 //! feature. The message names the refused operation's
 //! position.

@@ -611,6 +611,40 @@ class AuthorOp:
         return cls._of("remove", entity=entity)
 
     @classmethod
+    def remove_relationship(cls, relationship: int) -> "AuthorOp":
+        """Remove one ``IfcRelationship`` and leave what it relates; another
+        relationship's optional reference to it is unset."""
+        return cls._of("remove_relationship", relationship=relationship)
+
+    @classmethod
+    def reassign_class(
+        cls,
+        entity: int,
+        type_name: str,
+        *,
+        attributes: Optional[Mapping[str, Value]] = None,
+        drop_unmapped: bool = False,
+        remove_relationships: bool = False,
+        move_pairs: bool = False,
+    ) -> "AuthorOp":
+        """Turn an ``IfcObject`` or a type object into class ``type_name``,
+        keeping its id, its ``GlobalId``, its relationships and the
+        attributes both classes declare; ``attributes`` are set over those.
+        Refused when an attribute (unless ``drop_unmapped``) or a
+        relationship (unless ``remove_relationships``) would be lost, or its
+        type object no longer fits (unless ``move_pairs``, which reassigns
+        that too)."""
+        return cls._of(
+            "reassign_class",
+            type=type_name,
+            entity=entity,
+            attributes=attributes,
+            drop_unmapped=True if drop_unmapped else None,
+            remove_relationships=True if remove_relationships else None,
+            move_pairs=True if move_pairs else None,
+        )
+
+    @classmethod
     def project(
         cls,
         attributes: Optional[Mapping[str, Value]] = None,

@@ -238,6 +238,16 @@ crate directly.
   browser. binding-core adds `*_seeded` forms of the property, value and
   table writes; a `GlobalId` the model holds is refused with
   `invalid-value`.
+- *Amended 2026-12-24 (#574, the browser's seed):* the npm package draws the
+  seed from `crypto.getRandomValues` through `js-random`, as `newGuid` does,
+  not from `Math.random`, and requires Node 20, the oldest release with a
+  global `crypto`. Node 18 is past its end of life.
+- *Amended 2026-12-24 (#639, SI input):* a property edit batch may state its
+  numbers in SI: `si=True` in Python, `{ si: true }` in JavaScript, an
+  overload in .NET (an optional parameter would break the binary) and a
+  leading `ENUM SI` in the C tape, so no symbol changes. A number no unit
+  applies to is `type-mismatch`, `unsupported` or `invalid-model` by its
+  cause.
 - *Amended 2026-10-27 (#465, undo and redo):* each host exposes the
   model's history (ADR 0022): `set_history_limit`, `history`, `undo`,
   `redo` and `clear_history` (`setHistoryLimit`, `SetHistoryLimit` and so

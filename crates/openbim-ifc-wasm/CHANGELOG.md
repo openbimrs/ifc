@@ -8,6 +8,17 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Changed (breaking) (#574)
+
+- The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.
+
+### Added (#637, #639, #721)
+
+- `author` operations `reassignClass` and `removeRelationship`.
+- `setProperties(edits, { si: true })` and `setProperty(..., setType, { si: true })` read numbers in SI.
+
+Semver: minor (0.x breaking).
+
 ## [0.16.0] - 2026-11-09
 
 ### Changed (wire format 1.5)

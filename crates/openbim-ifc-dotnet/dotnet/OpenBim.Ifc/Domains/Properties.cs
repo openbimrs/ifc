@@ -130,7 +130,7 @@ public sealed record ResolvedUnit(
     double Offset);
 
 /// <summary>
-/// One edit for <see cref="IfcModel.SetProperties"/>: write <see cref="Value"/>
+/// One edit for <see cref="IfcModel.SetProperties(System.Collections.Generic.IEnumerable{PropertyEdit})"/>: write <see cref="Value"/>
 /// to property <see cref="Name"/> of set <see cref="Set"/> on
 /// <see cref="Object"/>, or, built with <see cref="Removal"/>, remove it.
 /// </summary>

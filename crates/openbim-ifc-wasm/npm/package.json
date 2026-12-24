@@ -67,7 +67,7 @@
     "LICENSES/"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "keywords": ["ifc", "bim", "openbim", "step", "wasm"]
 }

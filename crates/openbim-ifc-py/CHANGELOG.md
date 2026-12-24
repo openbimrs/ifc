@@ -8,6 +8,13 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#637, #639, #721)
+
+- `AuthorOp.reassign_class` and `AuthorOp.remove_relationship`.
+- `set_properties(edits, si=True)` and `set_property(..., si=True)` read numbers in SI and convert them into the unit that applies.
+
+Semver: minor (additive).
+
 ## [0.16.0] - 2026-11-09
 
 ### Changed (wire format 1.5)

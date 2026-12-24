@@ -120,6 +120,33 @@ public sealed class AuthorOp
             ("predefined_type", predefinedType == PredefinedTypeMode.Ignore ? null : predefinedType.ToString().ToLowerInvariant()),
             ("replace", Flag(replace)));
 
+    /// <summary>Remove one <c>IfcRelationship</c> and leave what it relates; another relationship's optional reference to it is unset.</summary>
+    public static AuthorOp RemoveRelationship(ulong relationship) =>
+        new("remove_relationship", ("relationship", relationship));
+
+    /// <summary>Turn an <c>IfcObject</c> or a type object into class <paramref name="type"/>, keeping its id, its <c>GlobalId</c>, its relationships and the attributes both classes declare; <paramref name="attributes"/> are set over those. Refused when something would be lost that the flags do not give up.</summary>
+    /// <param name="entity">The entity to reassign.</param>
+    /// <param name="type">The new class.</param>
+    /// <param name="attributes">Attributes of the new class to set.</param>
+    /// <param name="dropUnmapped">Drop set attributes the new class does not declare.</param>
+    /// <param name="removeRelationships">Take it out of relationships the new class cannot hold.</param>
+    /// <param name="movePairs">Reassign its type object or occurrences too where their type rule needs it.</param>
+    public static AuthorOp ReassignClass(
+        ulong entity,
+        string type,
+        IEnumerable<KeyValuePair<string, Value>>? attributes = null,
+        bool dropUnmapped = false,
+        bool removeRelationships = false,
+        bool movePairs = false) =>
+        new(
+            "reassign_class",
+            ("entity", entity),
+            ("type", type),
+            ("attributes", Pairs(attributes)),
+            ("drop_unmapped", Flag(dropUnmapped)),
+            ("remove_relationships", Flag(removeRelationships)),
+            ("move_pairs", Flag(movePairs)));
+
     /// <summary><c>IfcRelContainedInSpatialStructure</c>; an element already contained is refused unless <paramref name="replace"/>, which moves it out of its previous container.</summary>
     public static AuthorOp Contain(ulong structure, IEnumerable<ulong> elements, ulong? ownerHistory = null, bool replace = false) =>
         new("contain", ("structure", structure), ("elements", Ids(elements)), ("owner_history", ownerHistory), ("replace", Flag(replace)));

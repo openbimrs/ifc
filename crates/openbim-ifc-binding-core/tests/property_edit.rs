@@ -66,6 +66,62 @@ mod with_properties {
             .map(|(source, p)| (source, p.value))
     }
 
+    /// SI input (#639) on a millimetre model, by the options and by the tape
+    /// every host sends, and a number no unit applies to.
+    #[test]
+    fn si_numbers_are_converted_into_the_unit_that_applies() {
+        use openbim_ifc_binding_core::property_edit::{read_batch, PropertyEditOptions};
+
+        let length = |metres| typed("IFCLENGTHMEASURE", Tagged::Real(metres));
+        let mut model = fixture();
+        // The project's length unit, in millimetres now.
+        model
+            .set_attribute(6, 2, Tagged::Enum("MILLI".into()))
+            .expect("a prefix");
+        let edits = vec![PropertyEdit::set(30, "Custom", "Reach", length(0.25))];
+        model
+            .set_properties_with(edits, PropertyEditOptions::new().si(true))
+            .expect("writes");
+        assert_eq!(
+            read(&model, 30, "Custom", "Reach").expect("written").1,
+            length(250.0)
+        );
+
+        let edit = Tagged::List(vec![
+            Tagged::Enum("SET".into()),
+            Tagged::Ref(30),
+            Tagged::Text("Custom".into()),
+            Tagged::Text("Reach".into()),
+            length(0.5),
+        ]);
+        let batch = Tagged::List(vec![Tagged::Enum("SI".into()), edit.clone()]);
+        let (edits, options) = read_batch(&batch).expect("reads");
+        assert!(options.si && edits.len() == 1);
+        model.set_properties_with(edits, options).expect("writes");
+        assert_eq!(
+            read(&model, 30, "Custom", "Reach").expect("written").1,
+            length(500.0)
+        );
+        let (_, raw) = read_batch(&Tagged::List(vec![edit])).expect("reads");
+        assert_eq!(raw, PropertyEditOptions::new());
+
+        // The project states no pressure unit.
+        let before = model.write().expect("writes");
+        let pressure = typed("IFCPRESSUREMEASURE", Tagged::Real(1.0));
+        let error = model
+            .set_property_with(
+                30,
+                "Custom",
+                "Load",
+                pressure,
+                None,
+                PropertyEditOptions::new().si(true),
+            )
+            .expect_err("no unit applies");
+        assert_eq!(error.code(), "invalid-model", "{error}");
+        assert_eq!(model.write().expect("writes"), before);
+    }
+
     /// Custom sets, which no catalog describes: they run in every build
     /// with property sets. Wall B (#31) holds `Pset_Families`; this writes
     /// a set of its own beside it.

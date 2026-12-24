@@ -3,7 +3,8 @@
 
 use ifc::{
     AssignTypeOptions, AuthorOp, AuthoringError, AuthoringFailure as F, CopyPlacement, CopyPolicy,
-    CopyProductOptions, EntityId, LayerAxis, OwnerHistoryOp, PredefinedTypeMode, RelateOptions,
+    CopyProductOptions, EntityId, LayerAxis, OwnerHistoryOp, PredefinedTypeMode,
+    ReassignClassOptions, RelateOptions,
 };
 
 use super::ops::{invalid, Arg, Fields};
@@ -165,6 +166,21 @@ fn structural(name: &str, mut fields: Fields) -> Result<AuthorOp, BindingError> 
         "remove" => AuthorOp::Remove {
             entity: required("entity")?,
         },
+        "remove_relationship" => AuthorOp::RemoveRelationship {
+            relationship: required("relationship")?,
+        },
+        "reassign_class" => {
+            let entity = required("entity")?;
+            AuthorOp::ReassignClass {
+                entity,
+                type_name,
+                attributes,
+                options: ReassignClassOptions::new()
+                    .drop_unmapped(flag(&mut fields, "drop_unmapped"))
+                    .remove_relationships(flag(&mut fields, "remove_relationships"))
+                    .move_pairs(flag(&mut fields, "move_pairs")),
+            }
+        }
         "project" => AuthorOp::Project {
             attributes,
             owner_history,
@@ -311,7 +327,8 @@ pub(super) fn error(error: AuthoringError) -> BindingError {
         F::StillReferenced { .. }
         | F::PlacementHasDependents { .. }
         | F::TypeHasOccurrences { .. } => BindingError::StillReferenced(detail),
-        F::UnsupportedRebase { .. }
+        F::UnsupportedReassignment { .. }
+        | F::UnsupportedRebase { .. }
         | F::UnsupportedCopy { .. }
         | F::UnitMismatch { .. }
         | F::UnsupportedRepresentationMap { .. }
