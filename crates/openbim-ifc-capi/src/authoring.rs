@@ -17,7 +17,9 @@
 //! (`ignore`, `validate`, `sync`); `CONTAIN` and `AGGREGATE` take
 //! `replace` (#480); `REASSIGN_CLASS` takes `entity`, `type`, `attributes`
 //! and the flags `drop_unmapped`, `remove_relationships` and `move_pairs`
-//! (#637). The core reads
+//! (#637); `PLACE_PRODUCT` a `matrix` of sixteen `REAL`s, column-major with
+//! its origin in the model's length unit, and the texts `frame` (`world`,
+//! `parent`) and `children` (`follow`, `stay`) (#491). The core reads
 //! it (`AuthorOp::from_tagged`), so the layout is the one the other hosts'
 //! objects convert to.
 //!

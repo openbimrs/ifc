@@ -10,6 +10,8 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
+
 - `openbim_ifc_v0_1_model_patch_from` and `openbim_ifc_v0_1_model_apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
 
 Semver: minor (additive).

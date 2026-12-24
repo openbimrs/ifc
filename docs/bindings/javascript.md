@@ -844,6 +844,7 @@ its release first (`setHeader`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `removeProducts` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes their materials too |
 | `removeRelationship` | removes `relationship` and leaves what it relates |
 | `reassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `project` | the model's one `IfcProject` |
@@ -851,6 +852,10 @@ its release first (`setHeader`).
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
 | `typeObject` | a type object (`IfcWallType`, ...) |
 | `assignType`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `nest`, `reorderNesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `addMembers` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `surveyPoint` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `placeProduct` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame: "parent"` to its parent placement; what is placed relative to it follows, or with `children: "stay"` keeps its place |
 | `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relativeTo`; `axis` and `refDirection` both or neither |
 | `ownerHistory` | an `IfcOwnerHistory` with its person, organization and application |
 | `shapeRepresentation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |

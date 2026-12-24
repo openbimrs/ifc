@@ -844,6 +844,7 @@ from nothing needs a header naming its release first (`set_header`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `remove_products` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebase_placements`) or a type still types an object (unless `untype_occurrences`); `material_definitions` takes their materials too |
 | `remove_relationship` | removes `relationship` and leaves what it relates |
 | `reassign_class` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
 | `project` | the model's one `IfcProject` |
@@ -851,6 +852,10 @@ from nothing needs a header naming its release first (`set_header`).
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
 | `type_object` | a type object (`IfcWallType`, ...) |
 | `assign_type`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `nest`, `reorder_nesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `add_members` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `survey_point` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `place_product` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame="parent"` to its parent placement; what is placed relative to it follows, or with `children="stay"` keeps its place |
 | `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
 | `owner_history` | an `IfcOwnerHistory` with its person, organization and application |
 | `shape_representation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |

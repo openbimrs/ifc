@@ -3,8 +3,8 @@
 
 use ifc::{
     AssignTypeOptions, AuthorOp, AuthoringError, AuthoringFailure as F, CopyPlacement, CopyPolicy,
-    CopyProductOptions, EntityId, LayerAxis, OwnerHistoryOp, PredefinedTypeMode,
-    ReassignClassOptions, RelateOptions,
+    CopyProductOptions, EntityId, LayerAxis, OwnerHistoryOp, PlacementChildren, PlacementFrame,
+    PredefinedTypeMode, ReassignClassOptions, RelateOptions, RemoveProductOptions,
 };
 
 use super::ops::{invalid, Arg, Fields};
@@ -88,6 +88,10 @@ pub(super) fn op(mut fields: Fields) -> Result<AuthorOp, BindingError> {
             }
         }
         "copy_product" => copy_product(&mut fields)?,
+        "place_product" => {
+            let (frame, children) = (text("frame"), text("children"));
+            place_product(&mut fields, frame.as_deref(), children.as_deref())?
+        }
         "copy_entity" => {
             let texts = |fields: &mut Fields, key: &str| match fields.take(key) {
                 Some(Arg::Texts(texts)) => texts,
@@ -138,6 +142,42 @@ fn copy_product(fields: &mut Fields) -> Result<AuthorOp, BindingError> {
     })
 }
 
+/// `place_product` (#484): the matrix as every host gets one, column-major,
+/// into the facade's rows.
+fn place_product(
+    fields: &mut Fields,
+    frame: Option<&str>,
+    children: Option<&str>,
+) -> Result<AuthorOp, BindingError> {
+    let product =
+        id(fields, "product").ok_or_else(|| invalid("`place_product` needs `product`"))?;
+    let Some(Arg::Matrix(columns)) = fields.take("matrix") else {
+        return Err(invalid("`place_product` needs `matrix`"));
+    };
+    let unknown = |field: &str, name: &str, known: &str| {
+        invalid(format!("`place_product.{field}` `{name}` is not {known}"))
+    };
+    let is = |name: &str, known: &str| name.eq_ignore_ascii_case(known);
+    let frame = match frame {
+        None => PlacementFrame::World,
+        Some(name) if is(name, "world") => PlacementFrame::World,
+        Some(name) if is(name, "parent") => PlacementFrame::Parent,
+        Some(name) => return Err(unknown("frame", name, "world or parent")),
+    };
+    let children = match children {
+        None => PlacementChildren::Follow,
+        Some(name) if is(name, "follow") => PlacementChildren::Follow,
+        Some(name) if is(name, "stay") => PlacementChildren::Stay,
+        Some(name) => return Err(unknown("children", name, "follow or stay")),
+    };
+    Ok(AuthorOp::PlaceProduct {
+        product,
+        matrix: std::array::from_fn(|row| std::array::from_fn(|column| columns[4 * column + row])),
+        frame,
+        children,
+    })
+}
+
 /// The operations made of ids, a type and attributes.
 fn structural(name: &str, mut fields: Fields) -> Result<AuthorOp, BindingError> {
     let type_name = match fields.take("type") {
@@ -165,6 +205,13 @@ fn structural(name: &str, mut fields: Fields) -> Result<AuthorOp, BindingError> 
         },
         "remove" => AuthorOp::Remove {
             entity: required("entity")?,
+        },
+        "remove_products" => AuthorOp::RemoveProducts {
+            products: ids(&mut fields, "products"),
+            options: RemoveProductOptions::new()
+                .rebase_placements(flag(&mut fields, "rebase_placements"))
+                .untype_occurrences(flag(&mut fields, "untype_occurrences"))
+                .material_definitions(flag(&mut fields, "material_definitions")),
         },
         "remove_relationship" => AuthorOp::RemoveRelationship {
             relationship: required("relationship")?,
@@ -230,6 +277,37 @@ fn structural(name: &str, mut fields: Fields) -> Result<AuthorOp, BindingError> 
                 parts: ids(&mut fields, "parts"),
                 owner_history,
                 options: RelateOptions::new().replace(flag(&mut fields, "replace")),
+            }
+        }
+        "nest" => {
+            let parent = required("parent")?;
+            AuthorOp::Nest {
+                parent,
+                parts: ids(&mut fields, "parts"),
+                into: id(&mut fields, "into"),
+                owner_history,
+                options: RelateOptions::new().replace(flag(&mut fields, "replace")),
+            }
+        }
+        "reorder_nesting" => AuthorOp::ReorderNesting {
+            relationship: required("relationship")?,
+            parts: ids(&mut fields, "parts"),
+        },
+        "add_members" => AuthorOp::AddMembers {
+            to: required("to")?,
+            members: ids(&mut fields, "members"),
+        },
+        "survey_point" => {
+            let context = required("context")?;
+            let Some(Arg::Reals(location)) = fields.take("location") else {
+                return Err(invalid("`survey_point` needs `location`"));
+            };
+            AuthorOp::SurveyPoint {
+                context,
+                location,
+                relative_to: id(&mut fields, "relative_to"),
+                attributes,
+                owner_history,
             }
         }
         "assign_representation" => AuthorOp::AssignRepresentation {

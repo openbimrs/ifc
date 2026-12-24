@@ -10,6 +10,8 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- Operations `remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product` in `author`, and `FieldKind::Matrix`: sixteen numbers, column-major.
+
 - `IfcModel::patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
 
 Semver: minor (additive).

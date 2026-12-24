@@ -11,6 +11,8 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.
+
 - `IfcModel.PatchFrom` and `ApplyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
 
 Semver: minor (additive).

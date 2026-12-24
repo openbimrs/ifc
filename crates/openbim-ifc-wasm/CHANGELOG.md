@@ -10,6 +10,8 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
+
 - `IfcModel.patchFrom` and `applyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
 
 Semver: minor (additive).
