@@ -8,6 +8,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product.
+
 ### Changed (breaking) (#574)
 
 - The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.

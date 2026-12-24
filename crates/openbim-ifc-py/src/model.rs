@@ -265,6 +265,22 @@ impl NativeModel {
         Ok(list)
     }
 
+    /// Measures per product (#470), gross or `net` of openings, releasing the
+    /// GIL while they compile: record dicts.
+    #[pyo3(signature = (ids = None, net = false))]
+    fn product_measures<'py>(
+        &self,
+        py: Python<'py>,
+        ids: Option<Vec<u64>>,
+        net: bool,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let inner = &self.inner;
+        let measures = py
+            .detach(|| inner.product_measures(ids.as_deref(), net))
+            .map_err(py_err)?;
+        records::records_to_py(py, &to_records(&measures))
+    }
+
     /// Polylines per product (#458) of the curve `representation` (`Plan`
     /// by default), releasing the GIL while they compile: record dicts with
     /// `positions` (native-endian `f32`) as bytes.

@@ -209,6 +209,42 @@ class ProductCurves:
     positions: "array[float]"
 
 
+@dataclass(frozen=True)
+class Measured:
+    """One measure of a :class:`ProductMeasures`: ``value`` in square or cubic
+    metres, measured on the ``exact`` boundary or a ``tessellated`` one
+    (``source``), and the certified distance in metres within which the authored
+    surface lies of it (``deviation``; ``None`` when none is certified)."""
+
+    value: float
+    source: str
+    deviation: Optional[float]
+
+
+@dataclass(frozen=True)
+class ProductMeasures:
+    """What one product's Body measures (#470), in metres.
+
+    ``volume`` is ``None`` for a shape the file does not declare a solid;
+    ``undeclared_volume`` says what that one encloses when its triangles happen
+    to close. ``footprint_area`` is the area seen from above, along world Z.
+    ``openings`` are those subtracted from a net Body. A product without a Body
+    has no measures and no ``refusal``.
+    """
+
+    id: int
+    global_id: Optional[str]
+    type_name: str
+    volume: Optional[Measured]
+    undeclared_volume: Optional[Measured]
+    surface_area: Optional[Measured]
+    footprint_area: Optional[Measured]
+    bounds_min: Optional[Tuple[float, float, float]]
+    bounds_max: Optional[Tuple[float, float, float]]
+    openings: Tuple[int, ...]
+    refusal: Optional[GeometryRefusal]
+
+
 def _refusal(data: Optional[Dict[str, Any]]) -> Optional[GeometryRefusal]:
     if data is None:
         return None
@@ -237,6 +273,32 @@ def _placement(data: Dict[str, Any]) -> ProductPlacement:
         representation=None
         if body is None
         else SelectedRepresentation(**{k: v for k, v in body.items() if k != "_record"}),
+        refusal=_refusal(data["refusal"]),
+    )
+
+
+def _measured(data: Optional[Dict[str, Any]]) -> Optional[Measured]:
+    if data is None:
+        return None
+    return Measured(data["value"], data["source"], data["deviation"])
+
+
+def _corner(data: Optional[Any]) -> Optional[Tuple[float, float, float]]:
+    return None if data is None else (data[0], data[1], data[2])
+
+
+def _measures(data: Dict[str, Any]) -> ProductMeasures:
+    return ProductMeasures(
+        id=data["id"],
+        global_id=data["global_id"],
+        type_name=data["type_name"],
+        volume=_measured(data["volume"]),
+        undeclared_volume=_measured(data["undeclared_volume"]),
+        surface_area=_measured(data["surface_area"]),
+        footprint_area=_measured(data["footprint_area"]),
+        bounds_min=_corner(data["bounds_min"]),
+        bounds_max=_corner(data["bounds_max"]),
+        openings=tuple(data["openings"]),
         refusal=_refusal(data["refusal"]),
     )
 
@@ -298,8 +360,10 @@ __all__ = [
     "GEOMETRY_FORMAT",
     "GEOMETRY_FORMAT_VERSION",
     "GeometryRefusal",
+    "Measured",
     "ProductCurves",
     "ProductGeometry",
+    "ProductMeasures",
     "ProductMesh",
     "ProductPlacement",
     "ProductPolyline",

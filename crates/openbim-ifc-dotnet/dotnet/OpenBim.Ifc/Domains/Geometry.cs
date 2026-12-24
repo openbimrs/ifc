@@ -47,6 +47,40 @@ public sealed record ProductPlacement(
     SelectedRepresentation? Representation,
     GeometryRefusal? Refusal);
 
+/// <summary>One measure of a <see cref="ProductMeasures"/> (#470).</summary>
+/// <param name="Value">Square or cubic metres.</param>
+/// <param name="Source"><c>exact</c> (the exact boundary) or <c>tessellated</c> (its triangles).</param>
+/// <param name="Deviation">The certified distance in metres within which the authored surface lies of what was measured; null when none is certified.</param>
+public sealed record Measured(
+    double Value,
+    string Source,
+    double? Deviation);
+
+/// <summary>What one product's Body measures (#470), in metres. A product without a Body has no measures and no refusal.</summary>
+/// <param name="Id">The product's entity id.</param>
+/// <param name="GlobalId">Its <c>GlobalId</c>.</param>
+/// <param name="TypeName">Its entity type, upper-case.</param>
+/// <param name="Volume">The enclosed volume; null for a shape that is no declared solid.</param>
+/// <param name="UndeclaredVolume">What such a shape encloses, when its triangles happen to close.</param>
+/// <param name="SurfaceArea">The area of its surface.</param>
+/// <param name="FootprintArea">The area seen from above, along world Z.</param>
+/// <param name="BoundsMin">The lower corner of the world bounds, x, y and z.</param>
+/// <param name="BoundsMax">The upper corner.</param>
+/// <param name="Openings">The openings subtracted; empty for gross measures.</param>
+/// <param name="Refusal">Why there are no measures.</param>
+public sealed record ProductMeasures(
+    ulong Id,
+    string? GlobalId,
+    string TypeName,
+    Measured? Volume,
+    Measured? UndeclaredVolume,
+    Measured? SurfaceArea,
+    Measured? FootprintArea,
+    EquatableList<double>? BoundsMin,
+    EquatableList<double>? BoundsMax,
+    EquatableList<ulong> Openings,
+    GeometryRefusal? Refusal);
+
 /// <summary>One product's geometry graph, without its payload (<see cref="ProductGraph"/> carries it).</summary>
 /// <param name="Id">The product's entity id.</param>
 /// <param name="GlobalId">Its <c>GlobalId</c>.</param>

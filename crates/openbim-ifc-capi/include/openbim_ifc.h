@@ -226,6 +226,12 @@
 #define OPENBIM_IFC_LENGTH_UNIT_KEEP_REPLACED_UNITS 2
 
 /**
+ * `openbim_ifc_v0_1_model_product_measures`: measure the Body less the
+ * openings that void it.
+ */
+#define OPENBIM_IFC_MEASURE_NET 1
+
+/**
  * Read a real written without its decimal point (`1E-05`) as that real,
  * with a diagnostic.
  */
@@ -2048,6 +2054,39 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_geometry(OpenbimIfcModel model,
                                                          size_t id_count,
                                                          uint32_t encoding,
                                                          OpenbimIfcGraphs *out_graphs);
+
+/**
+ * What the Body of each of `ids` (`id_count` of them) or, with `ids` null and
+ * `id_count` 0, of every product with a shape measures, in id order and in
+ * metres. `flags`: `OPENBIM_IFC_MEASURE_NET`; 0 is the gross Body. The tape is a
+ * `LIST` of `ProductMeasures` records; `out_count` gets their number.
+ * `ProductMeasures`: id (`REF`), global id, type name, volume (`Measured`, or
+ * `NULL` for a shape that is no declared solid), undeclared volume (what such
+ * a shape encloses when its triangles happen to close, or `NULL`), surface
+ * area, footprint area (seen from above, along world Z), the lower and the
+ * upper corner of the world bounds (`LIST` of 3 `REAL`s), openings subtracted
+ * (`LIST` of `REF`s), refusal (`GeometryRefusal` or `NULL`). A product
+ * without a Body has no measures and no refusal. `Measured`: value (`REAL`),
+ * source (`exact` or `tessellated`), deviation (`REAL`, or `NULL` when none
+ * is certified).
+ *
+ * `InvalidValue` for an unknown flag; `UnsupportedSchema`; `FeatureDisabled`
+ * in a library built without the `mesh` feature (the default build).
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_product_placements`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_measures(OpenbimIfcModel model,
+                                                         const uint64_t *ids,
+                                                         size_t id_count,
+                                                         uint32_t flags,
+                                                         size_t *out_count,
+                                                         OpenbimIfcValueNode *nodes,
+                                                         size_t node_capacity,
+                                                         size_t *out_nodes_required,
+                                                         uint8_t *strings,
+                                                         size_t string_capacity,
+                                                         size_t *out_strings_required);
 
 /**
  * Compile the Body mesh of each of `ids` (`id_count` of them) or, with

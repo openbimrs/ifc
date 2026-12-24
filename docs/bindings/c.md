@@ -639,6 +639,18 @@ instead of the Body, such as `Surface`, its curves left out; every
 area, no volume) or `unknown`. These exports make the ABI version 0.1.17;
 no `v0_1` symbol changed.
 
+`openbim_ifc_v0_1_model_product_measures(model, ids, id_count, flags, ...)`
+returns a `ProductMeasures` record per product
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
+feature: volume, surface area, footprint area and world bounds in metres, of the
+gross Body or, with `OPENBIM_IFC_MEASURE_NET`, less its openings. Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclared volume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 The exact neutral representation
 ([#367](https://github.com/openbimrs/ifc/issues/367)) is each product's
 Body as Axiolid's geometry graph, serialised in Axiolid's versioned wire

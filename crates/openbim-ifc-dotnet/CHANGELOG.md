@@ -9,6 +9,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- `IfcModel.ProductMeasures(ids, net)` with a native library built with `mesh`: volume, surface area, footprint area and world bounds per product.
+
 ### Added (#637, #639, #721)
 
 - `AuthorOp.ReassignClass` and `AuthorOp.RemoveRelationship`.

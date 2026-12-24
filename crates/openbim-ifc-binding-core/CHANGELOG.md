@@ -8,6 +8,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#470)
+
+- `IfcModel::product_measures` with the `ProductMeasures` and `Measured` records (feature `mesh`).
+
 ### Added (#637, #639, #721)
 
 - The authoring tape carries `reassign_class` (`entity`, `type`, `attributes`, `drop_unmapped`, `remove_relationships`, `move_pairs`) and `remove_relationship` (`relationship`). A reassignment the type rules cannot decide is `unsupported`, one that would lose something `invalid-model` or `wrong-entity-type`.

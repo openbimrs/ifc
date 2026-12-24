@@ -238,6 +238,29 @@ impl IfcModel {
         Ok(geometry::meshes_to_js(&meshes))
     }
 
+    /// What each product's Body measures (#470), for `ids` or, without, every
+    /// product with a shape: `volume`, `surfaceArea` and `footprintArea` (seen
+    /// from above), each with its `source` (`"exact"` or `"tessellated"`) and
+    /// certified `deviation`, and the world bounds, in metres. `net` leaves out
+    /// the openings. Not the `Qto_*` quantities the file states. A shape the
+    /// file does not declare a solid has no `volume`; `undeclaredVolume` says
+    /// what it encloses when it happens to close. Opt-in with the meshes:
+    /// import `@openbim/ifc/mesh`.
+    #[wasm_bindgen(js_name = productMeasures, unchecked_return_type = "ProductMeasures[]")]
+    pub fn product_measures_js(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "bigint[] | BigUint64Array | undefined")]
+        ids: &JsValue,
+        net: Option<bool>,
+    ) -> Result<Array, JsValue> {
+        let ids = geometry::ids(ids).map_err(js_error)?;
+        let measures = self
+            .0
+            .product_measures(ids.as_deref(), net.unwrap_or(false))
+            .map_err(js_error)?;
+        Ok(records::records_to_js(&to_records(&measures)))
+    }
+
     /// Each product's curves as polylines from the reference backend
     /// (#458), for `ids` or, without, every product with a shape:
     /// `positions` (`Float32Array`, metres, relative to `transform`), every

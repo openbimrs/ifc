@@ -39,7 +39,13 @@ from .entity import (
     _plain_wire,
     _selected,
 )
-from .geometry import ProductCurves, ProductGeometry, ProductMesh, ProductPlacement
+from .geometry import (
+    ProductCurves,
+    ProductGeometry,
+    ProductMeasures,
+    ProductMesh,
+    ProductPlacement,
+)
 from .records import (
     DuplicateGlobalId,
     Header,
@@ -335,6 +341,18 @@ class IfcModel(ModelAccess):
         published wheel raises ``feature-disabled``."""
         wire = self._native.product_meshes(None if ids is None else list(ids), representation)
         return [geometry._mesh(row) for row in wire]
+
+    def product_measures(
+        self, ids: Optional[Iterable[int]] = None, net: bool = False
+    ) -> List[ProductMeasures]:
+        """What each product's Body measures (#470): volume, surface area, the
+        area seen from above and the world bounds, in metres, for ``ids`` or
+        every product with a shape; ``net`` leaves out the openings. Not the
+        ``Qto_*`` quantities the file states. A product that cannot be measured
+        carries a typed ``refusal``. Needs a wheel built with the ``mesh``
+        feature; another raises ``feature-disabled``."""
+        wire = self._native.product_measures(None if ids is None else list(ids), net)
+        return [geometry._measures(row) for row in wire]
 
     def product_curves(
         self, ids: Optional[Iterable[int]] = None, representation: str = "Plan"

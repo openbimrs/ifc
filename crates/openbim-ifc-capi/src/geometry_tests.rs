@@ -167,6 +167,43 @@ fn a_mesh_set_hands_out_the_core_arrays() {
     );
 }
 
+/// The core's records with the feature, its refusal without; an unknown flag is
+/// refused either way.
+#[test]
+fn measures_are_the_core_records() {
+    let bytes = fixture();
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    // SAFETY (closure): null ids with count 0 select every product; the
+    // buffers are the helper's; `count` outlives every call.
+    let read = |flags| {
+        tape(|n, nc, nr, s, sc, sr| unsafe {
+            openbim_ifc_v0_1_model_product_measures(
+                model,
+                null(),
+                0,
+                flags,
+                count_out,
+                n,
+                nc,
+                nr,
+                s,
+                sc,
+                sr,
+            )
+        })
+    };
+    for (flags, net) in [(0, false), (OPENBIM_IFC_MEASURE_NET, true)] {
+        match core.product_measures(None, net) {
+            Ok(records) => assert_eq!(read(flags).unwrap(), list(to_records(&records))),
+            Err(_) => assert_eq!(read(flags), Err(OpenbimIfcStatus::FeatureDisabled)),
+        }
+    }
+    assert_eq!(read(2), Err(OpenbimIfcStatus::InvalidValue));
+}
+
 #[cfg(feature = "mesh")]
 #[test]
 fn a_curve_set_hands_out_the_core_polylines() {

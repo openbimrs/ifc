@@ -645,6 +645,21 @@ bounds in `closure`: `"solid"`, `"surface"` (a surface model, a face, a
 rectangular trimmed surface: an area and no volume) or `"unknown"` for an
 empty or refused mesh. Only a Body mesh carries a colour.
 
+`productMeasures(ids?, net?)` measures each Body
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same
+`@openbim/ifc/mesh` entry:
+
+<!-- SNIPPET:js-geometry-measures -->
+<!-- /SNIPPET -->
+
+Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclaredVolume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 `crates/openbim-ifc-wasm/examples/viewer/` draws a file's meshes with
 plain WebGL2 and no build step beyond the module. Its `viewer.mjs` imports
 `@openbim/ifc/mesh/web`, and the page's import map says where that is:

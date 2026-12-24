@@ -674,6 +674,21 @@ bounds in `closure`: `"solid"`, `"surface"` (a surface model, a face, a
 rectangular trimmed surface: an area and no volume) or `"unknown"` for an
 empty or refused mesh. Only a Body mesh carries a colour.
 
+`product_measures(ids, net=False)` measures each Body
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
+feature:
+
+<!-- SNIPPET:py-geometry-measures -->
+<!-- /SNIPPET -->
+
+Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclared_volume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 `model.product_geometry(ids=None, encoding="json")` hands over each
 product's Body as Axiolid's neutral geometry graph instead
 ([#367](https://github.com/openbimrs/ifc/issues/367)): exact extrusions,

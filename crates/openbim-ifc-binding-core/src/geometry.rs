@@ -23,6 +23,8 @@
 //!   one `f32` position array relative to the world placement and one
 //!   `ProductPolyline` record per curve, with its certified chord bound
 //!   ([`curves`]).
+//! - **Measures** (feature `mesh`, #470): per product, volume, surface area,
+//!   footprint area and bounds of its Body, gross or net ([`measures`]).
 //!
 //! A representation is named by a host as `Body` (the meshes' default),
 //! `Plan` (the polylines' default: `Plan`, `Annotation`, `FootPrint` or
@@ -42,6 +44,7 @@ use crate::{BindingError, IfcModel};
 
 pub mod curves;
 pub mod graph;
+pub mod measures;
 
 /// Why one product has no placement, representation, graph or mesh.
 #[derive(Debug, Clone, PartialEq, Eq)]

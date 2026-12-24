@@ -456,6 +456,17 @@ foreach (var product in model.ProductCurves(null, "Axis"))
 
 <!-- /SNIPPET -->
 
+`ProductMeasures(ids, net)` returns what each Body measures
+([#470](https://github.com/openbimrs/ifc/issues/470)): volume, surface area,
+footprint area and world bounds in metres, gross or `net` of openings, from the
+same `mesh` feature. Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `Source` says which, and `Deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`UndeclaredVolume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 `ProductGeometry(ids, encoding)` returns each product's Body as Axiolid's
 neutral geometry graph ([#367](https://github.com/openbimrs/ifc/issues/367)),
 exact, for your own kernel: a `ProductGraph` per product, its

@@ -94,6 +94,29 @@ public class GeometryTests
         }
     }
 
+    [Fact]
+    public void MeasuresAreOptInAndOtherwiseMetres()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Wall));
+        try
+        {
+            var wall = Assert.Single(model.ProductMeasures());
+            Assert.Null(wall.Refusal);
+            Assert.Equal("exact", wall.Volume!.Source);
+            Assert.True(wall.Volume.Value > 0);
+            Assert.Null(wall.UndeclaredVolume);
+            Assert.Equal(3, wall.BoundsMin!.Count);
+            // Nothing voids it, so net is gross.
+            Assert.Equal(wall, Assert.Single(model.ProductMeasures(new ulong[] { wall.Id }, net: true)));
+            Assert.Empty(wall.Openings);
+        }
+        catch (IfcException error)
+        {
+            // The packaged library leaves measures out with the meshes.
+            Assert.Equal("feature-disabled", error.Code);
+        }
+    }
+
     /// <summary>The wall with an <c>Axis</c> beside its Body: an <c>IfcPolyline</c> from (-2000, 0) to (2000, 0) mm (#458).</summary>
     private static readonly string AxisWall = Wall
         .Replace("#16=IFCPRODUCTDEFINITIONSHAPE($,$,(#15));", "#16=IFCPRODUCTDEFINITIONSHAPE($,$,(#18,#15));")

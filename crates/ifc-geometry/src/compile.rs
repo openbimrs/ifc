@@ -52,6 +52,8 @@ mod directrix;
 mod instances;
 mod items;
 mod layers;
+#[cfg(feature = "measure")]
+mod measure;
 mod outline;
 mod output;
 mod window;
@@ -72,6 +74,8 @@ pub use items::{
 #[cfg(feature = "compile-reference-backend")]
 pub use layers::compile_product_layer_meshes;
 pub use layers::{compile_product_layer_meshes_with, LayerMesh, LayerMeshes};
+#[cfg(feature = "measure")]
+pub use measure::{measure_product, MeasureSource, Measured, NoVolume, ProductMeasures};
 #[cfg(feature = "compile-reference-backend")]
 pub use outline::compile_profile_outline;
 pub use outline::{compile_profile_outline_with, SampledArc, SampledProfileOutline, SampledRing};

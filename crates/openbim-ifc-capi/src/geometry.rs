@@ -95,6 +95,68 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_placements(
     }
 }
 
+/// `openbim_ifc_v0_1_model_product_measures`: measure the Body less the
+/// openings that void it.
+pub const OPENBIM_IFC_MEASURE_NET: u32 = 1;
+
+/// What the Body of each of `ids` (`id_count` of them) or, with `ids` null and
+/// `id_count` 0, of every product with a shape measures, in id order and in
+/// metres. `flags`: `OPENBIM_IFC_MEASURE_NET`; 0 is the gross Body. The tape is a
+/// `LIST` of `ProductMeasures` records; `out_count` gets their number.
+/// `ProductMeasures`: id (`REF`), global id, type name, volume (`Measured`, or
+/// `NULL` for a shape that is no declared solid), undeclared volume (what such
+/// a shape encloses when its triangles happen to close, or `NULL`), surface
+/// area, footprint area (seen from above, along world Z), the lower and the
+/// upper corner of the world bounds (`LIST` of 3 `REAL`s), openings subtracted
+/// (`LIST` of `REF`s), refusal (`GeometryRefusal` or `NULL`). A product
+/// without a Body has no measures and no refusal. `Measured`: value (`REAL`),
+/// source (`exact` or `tessellated`), deviation (`REAL`, or `NULL` when none
+/// is certified).
+///
+/// `InvalidValue` for an unknown flag; `UnsupportedSchema`; `FeatureDisabled`
+/// in a library built without the `mesh` feature (the default build).
+///
+/// # Safety
+/// As for `openbim_ifc_v0_1_model_product_placements`.
+#[no_mangle]
+pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_measures(
+    model: OpenbimIfcModel,
+    ids: *const u64,
+    id_count: usize,
+    flags: u32,
+    out_count: *mut usize,
+    nodes: *mut OpenbimIfcValueNode,
+    node_capacity: usize,
+    out_nodes_required: *mut usize,
+    strings: *mut u8,
+    string_capacity: usize,
+    out_strings_required: *mut usize,
+) -> OpenbimIfcStatus {
+    if flags & !OPENBIM_IFC_MEASURE_NET != 0 {
+        return OpenbimIfcStatus::InvalidValue;
+    }
+    // SAFETY: caller contract above.
+    let ids = match unsafe { selection(ids, id_count) } {
+        Ok(ids) => ids,
+        Err(status) => return status,
+    };
+    let out = Out {
+        nodes,
+        node_capacity,
+        out_nodes_required,
+        strings,
+        string_capacity,
+        out_strings_required,
+    };
+    // SAFETY: caller contract above.
+    unsafe {
+        list_export(model, out_count, out, |m| {
+            let net = flags & OPENBIM_IFC_MEASURE_NET != 0;
+            Ok(to_records(&m.product_measures(ids, net)?))
+        })
+    }
+}
+
 /// Compile the Body mesh of each of `ids` (`id_count` of them) or, with
 /// `ids` null and `id_count` 0, of every product with a shape, and write
 /// the new set's handle to `out_meshes`. Read it with

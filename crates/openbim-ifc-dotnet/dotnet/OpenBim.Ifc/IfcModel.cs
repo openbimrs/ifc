@@ -297,6 +297,27 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for <paramref name="ids"/> or, when null, every product with a shape, in id order; <paramref name="net"/> leaves out the openings.</summary>
+    /// <remarks>Not the <c>Qto_*</c> quantities the file states. A product that cannot be measured is a record with a typed <see cref="OpenBim.Ifc.ProductMeasures.Refusal"/>, not an exception. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    public IReadOnlyList<ProductMeasures> ProductMeasures(IReadOnlyList<ulong>? ids = null, bool net = false)
+    {
+        var selection = ids?.ToArray();
+        if (selection is { Length: 0 })
+        {
+            return Array.Empty<ProductMeasures>();
+        }
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<ProductMeasures>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            fixed (ulong* p = selection)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_product_measures(m, p, (nuint)(selection?.Length ?? 0), net ? 1u : 0u, &count, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
     /// <summary>Each product's Body as Axiolid's neutral geometry graph (#367), for <paramref name="ids"/> or, when null, every product with a shape, in id order, encoded as <paramref name="encoding"/> in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface).</summary>
     /// <remarks>Exact (extrusions, sweeps, B-splines, unevaluated booleans), in world coordinates, metres, for a host's own kernel. A product that cannot be lowered has a typed <see cref="OpenBim.Ifc.ProductGeometry.Refusal"/>. Needs a native library built with the <c>graph</c> feature; the packaged one throws <see cref="IfcException"/> with code <c>feature-disabled</c>.</remarks>
     public IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)

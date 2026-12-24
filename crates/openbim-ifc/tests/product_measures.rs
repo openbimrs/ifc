@@ -1,0 +1,224 @@
+//! Measured quantities (#470) against the `Qto_*` values a file states, which
+//! are worked out by hand here.
+#![cfg(all(feature = "measure", feature = "ifc4", feature = "step"))]
+
+use std::f64::consts::PI;
+
+use ifc::{
+    product_measures, Codec, EntityId, LayerBody, MeasureSource, Model, NoVolume, ProductMeasures,
+    StepCodec, Value,
+};
+
+/// In millimetres: a wall 4000 x 300 x 2500 with a 1000 x 1200 window opening,
+/// a round column of radius 200 and height 3000, an L-shaped slab, a tilted
+/// roof plate, a sphere-topped post and an open sheet.
+fn model(site: &str) -> Model {
+    let text = format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
+#1=IFCPROJECT('0YvctVUKr0kugbFTf53O01',$,'P',$,$,$,$,(#3),#2);
+#2=IFCUNITASSIGNMENT((#4,#5,#6));
+#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#8,$);
+#4=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+#5=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#6=IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.);
+#7=IFCCARTESIANPOINT((0.,0.,0.));
+#8=IFCAXIS2PLACEMENT3D(#7,$,$);
+#9=IFCDIRECTION((0.,0.,1.));
+#10=IFCCARTESIANPOINT({site});
+#11=IFCAXIS2PLACEMENT3D(#10,$,$);
+#12=IFCLOCALPLACEMENT($,#11);
+#20=IFCWALL('0YvctVUKr0kugbFTf53O20',$,'Wall',$,$,#12,#21,$,$);
+#21=IFCPRODUCTDEFINITIONSHAPE($,$,(#22));
+#22=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#23));
+#23=IFCEXTRUDEDAREASOLID(#24,#8,#9,2500.);
+#24=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,4000.,300.);
+#25=IFCOPENINGELEMENT('0YvctVUKr0kugbFTf53O25',$,'Window',$,$,#26,#27,$,.OPENING.);
+#26=IFCLOCALPLACEMENT(#12,#29);
+#27=IFCPRODUCTDEFINITIONSHAPE($,$,(#28));
+#28=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#30));
+#29=IFCAXIS2PLACEMENT3D(#32,$,$);
+#30=IFCEXTRUDEDAREASOLID(#31,#8,#9,1200.);
+#31=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,600.);
+#32=IFCCARTESIANPOINT((0.,0.,800.));
+#33=IFCRELVOIDSELEMENT('0YvctVUKr0kugbFTf53O33',$,$,$,#20,#25);
+#40=IFCCOLUMN('0YvctVUKr0kugbFTf53O40',$,'Column',$,$,#12,#41,$,$);
+#41=IFCPRODUCTDEFINITIONSHAPE($,$,(#42));
+#42=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#43));
+#43=IFCEXTRUDEDAREASOLID(#44,#8,#9,3000.);
+#44=IFCCIRCLEPROFILEDEF(.AREA.,$,$,200.);
+#50=IFCSLAB('0YvctVUKr0kugbFTf53O50',$,'Slab',$,$,#12,#51,$,$);
+#51=IFCPRODUCTDEFINITIONSHAPE($,$,(#52));
+#52=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#53));
+#53=IFCEXTRUDEDAREASOLID(#54,#8,#9,200.);
+#54=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#55);
+#55=IFCINDEXEDPOLYCURVE(#56,$,$);
+#56=IFCCARTESIANPOINTLIST2D(((0.,0.),(6000.,0.),(6000.,2000.),(3000.,2000.),(3000.,5000.),(0.,5000.),(0.,0.)));
+#60=IFCROOF('0YvctVUKr0kugbFTf53O60',$,'Roof',$,$,#61,#64,$,$);
+#61=IFCLOCALPLACEMENT(#12,#62);
+#62=IFCAXIS2PLACEMENT3D(#7,#63,#67);
+#63=IFCDIRECTION((0.6,0.,0.8));
+#64=IFCPRODUCTDEFINITIONSHAPE($,$,(#65));
+#65=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#66));
+#66=IFCEXTRUDEDAREASOLID(#24,#8,#9,100.);
+#67=IFCDIRECTION((0.8,0.,-0.6));
+#70=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O70',$,'Ball',$,$,#12,#71,$,$);
+#71=IFCPRODUCTDEFINITIONSHAPE($,$,(#72));
+#72=IFCSHAPEREPRESENTATION(#3,'Body','CSG',(#73));
+#73=IFCSPHERE(#8,500.);
+#80=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O80',$,'Sheet',$,$,#12,#81,$,$);
+#81=IFCPRODUCTDEFINITIONSHAPE($,$,(#82));
+#82=IFCSHAPEREPRESENTATION(#3,'Body','Tessellation',(#83));
+#83=IFCTRIANGULATEDFACESET(#84,$,.F.,((1,2,3),(1,3,4)),$);
+#84=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(2000.,0.,0.),(2000.,0.,1000.),(0.,0.,1000.)));
+#85=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O85',$,'Wedge',$,$,#12,#86,$,$);
+#86=IFCPRODUCTDEFINITIONSHAPE($,$,(#87));
+#87=IFCSHAPEREPRESENTATION(#3,'Body','Tessellation',(#88));
+#88=IFCTRIANGULATEDFACESET(#89,$,$,((1,2,3),(4,5,6),(7,8,9),(10,11,12)),$);
+#89=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(0.,1000.,0.),(1000.,0.,0.),(0.,0.,0.),(1000.,0.,0.),(0.,0.,3000.),(1000.,0.,0.),(0.,1000.,0.),(0.,0.,3000.),(0.,1000.,0.),(0.,0.,0.),(0.,0.,3000.)));
+#90=IFCELEMENTQUANTITY('0YvctVUKr0kugbFTf53O90',$,'Qto_WallBaseQuantities',$,$,(#91,#92,#93));
+#91=IFCQUANTITYVOLUME('GrossVolume',$,$,3.,$);
+#92=IFCQUANTITYVOLUME('NetVolume',$,$,2.64,$);
+#93=IFCQUANTITYAREA('GrossFootprintArea',$,$,1.2,$);
+#94=IFCRELDEFINESBYPROPERTIES('0YvctVUKr0kugbFTf53O94',$,$,$,(#20),#90);
+#95=IFCELEMENTQUANTITY('0YvctVUKr0kugbFTf53O95',$,'Qto_SlabBaseQuantities',$,$,(#96,#97));
+#96=IFCQUANTITYVOLUME('GrossVolume',$,$,4.2,$);
+#97=IFCQUANTITYAREA('GrossArea',$,$,21.,$);
+#98=IFCRELDEFINESBYPROPERTIES('0YvctVUKr0kugbFTf53O98',$,$,$,(#50),#95);
+ENDSEC;\nEND-ISO-10303-21;\n"
+    );
+    StepCodec.read_bytes(text.as_bytes()).expect("parses")
+}
+
+fn measure(model: &Model, product: u64, body: LayerBody) -> ProductMeasures {
+    let mut found = product_measures(model, Some(&[EntityId(product)]), body);
+    let (_, found) = found.remove(0);
+    found.expect("measures").expect("a Body")
+}
+
+/// The value of quantity `id`.
+fn stated(model: &Model, id: u64) -> f64 {
+    let entity = model.get(EntityId(id)).expect("present");
+    entity
+        .attributes
+        .get(3)
+        .and_then(Value::as_f64)
+        .expect("a number")
+}
+
+#[track_caller]
+fn close(found: f64, expected: f64, slack: f64) {
+    assert!((found - expected).abs() <= slack, "{found}, not {expected}");
+}
+
+/// At the origin and on a national grid, where a volume summed about the
+/// world origin loses its digits.
+const SITES: [&str; 2] = ["(0.,0.,0.)", "(691000000.,5334000000.,520000.)"];
+
+#[test]
+fn measures_match_the_stated_quantities() {
+    let net = LayerBody::Net(Default::default());
+    for site in SITES {
+        let model = model(site);
+        let wall = measure(&model, 20, LayerBody::Gross);
+        let volume = wall.volume.expect("a solid");
+        assert_eq!(volume.source, MeasureSource::Exact);
+        close(volume.value, stated(&model, 91), 1e-6);
+        close(wall.footprint_area.value, stated(&model, 93), 1e-6);
+        // 2 x (4 x 0.3 + 4 x 2.5 + 0.3 x 2.5)
+        close(wall.surface_area.value, 23.9, 1e-6);
+        assert!(wall.openings.is_empty());
+
+        let wall = measure(&model, 20, net);
+        close(
+            wall.volume.expect("a solid").value,
+            stated(&model, 92),
+            1e-6,
+        );
+        // Two window faces less, four reveals more.
+        close(wall.surface_area.value, 23.9 - 2.4 + 1.32, 1e-6);
+        // Seen from above the wall over the window still covers it.
+        close(wall.footprint_area.value, stated(&model, 93), 1e-6);
+        assert_eq!(wall.openings, [EntityId(25)]);
+
+        let slab = measure(&model, 50, LayerBody::Gross);
+        close(
+            slab.volume.expect("a solid").value,
+            stated(&model, 96),
+            1e-6,
+        );
+        close(slab.footprint_area.value, stated(&model, 97), 1e-6);
+    }
+}
+
+#[test]
+fn curved_shapes_are_exact_or_say_how_far_off() {
+    for site in SITES {
+        let model = model(site);
+        let column = measure(&model, 40, LayerBody::Gross);
+        let volume = column.volume.expect("a solid");
+        assert_eq!(volume.source, MeasureSource::Exact);
+        close(volume.value, PI * 0.04 * 3.0, 1e-6);
+        close(
+            column.surface_area.value,
+            PI * (2.0 * 0.04 + 0.4 * 3.0),
+            1e-6,
+        );
+        // The footprint is the mesh's: a polygon in the circle.
+        let footprint = column.footprint_area;
+        assert_eq!(footprint.source, MeasureSource::Tessellated);
+        let deviation = footprint.deviation.expect("certified");
+        assert!(footprint.value <= PI * 0.04 + 1e-9);
+        close(footprint.value, PI * 0.04, PI * 0.4 * deviation + 1e-6);
+
+        let ball = measure(&model, 70, LayerBody::Gross);
+        let volume = ball.volume.expect("a solid");
+        let (exact, area) = (PI / 6.0, PI);
+        let slack = match volume.source {
+            MeasureSource::Exact => 1e-6,
+            _ => 1.1 * area * volume.deviation.expect("certified"),
+        };
+        close(volume.value, exact, slack);
+    }
+}
+
+#[test]
+fn a_footprint_is_the_shape_seen_from_above() {
+    let model = model(SITES[0]);
+    // 4 x 0.3 x 0.1 tilted: 4 m seen at 0.8, and the plate's edge at 0.6.
+    let roof = measure(&model, 60, LayerBody::Gross);
+    close(roof.volume.expect("a solid").value, 0.12, 1e-6);
+    close(
+        roof.footprint_area.value,
+        0.3 * (4.0 * 0.8 + 0.1 * 0.6),
+        1e-6,
+    );
+    close(roof.bounds.max.x - roof.bounds.min.x, 3.26, 1e-6);
+}
+
+#[test]
+fn a_surface_model_has_an_area_and_no_volume() {
+    let model = model(SITES[0]);
+    let sheet = measure(&model, 80, LayerBody::Gross);
+    assert_eq!(sheet.volume, Err(NoVolume::NotASolid { enclosed: None }));
+    close(sheet.surface_area.value, 2.0, 1e-9);
+    close(sheet.footprint_area.value, 0.0, 1e-12);
+}
+
+/// A face set that leaves `Closed` unset and repeats each vertex for each
+/// face is no declared solid; what it encloses is offered beside the refusal.
+#[test]
+fn an_undeclared_solid_says_what_it_encloses() {
+    for site in SITES {
+        let model = model(site);
+        let wedge = measure(&model, 85, LayerBody::Gross);
+        let Err(NoVolume::NotASolid {
+            enclosed: Some(volume),
+        }) = wedge.volume
+        else {
+            panic!("{:?}", wedge.volume);
+        };
+        close(volume.value, 0.5, 1e-6);
+        close(wedge.footprint_area.value, 0.5, 1e-6);
+    }
+}
