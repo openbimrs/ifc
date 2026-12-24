@@ -490,6 +490,11 @@ pub mod recipe;
 // (#482); gates itself on `generate`.
 pub mod generate;
 
+// Alignments by points of intersection (#490); gates itself on
+// `alignment-design`.
+pub mod alignment_design;
+mod shape_contexts;
+
 // What is wrong with a valid model beside the others (#734); gates itself on
 // `doctor`.
 pub mod doctor;
