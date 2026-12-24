@@ -1343,6 +1343,14 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them.</summary>
+    public StructuralAnalysis StructuralAnalysis()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<StructuralAnalysis>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_structural_analysis(m, n, nc, nr, s, sc, sr)).One());
+    }
+
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>
     public IReadOnlyList<MapConversion> Georeferencing()
     {

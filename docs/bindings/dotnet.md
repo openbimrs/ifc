@@ -280,6 +280,10 @@ at the call.
 - **Resources.** `Resources()` (crews, labour, equipment, materials, subcontracts)
   with their nesting, usage and what each is assigned to, and `Inventories()` with
   what each lists. Strict as the approvals are.
+- **Structural analysis.** `StructuralAnalysis()` returns the analysis models, load
+  and result groups, members, supports and joints with their conditions, and
+  actions and reactions with their loads. Nothing is computed or converted.
+  Strict as the approvals are.
 - **Schedules.** `Schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `WorkingDays(calendar, from, to)` and
@@ -944,6 +948,7 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<Control> Controls()` | Every permit, project order, action request and performance history, in id order. |
 | `IReadOnlyList<ConstructionResource> Resources()` | Every construction resource, in file order. |
 | `IReadOnlyList<Inventory> Inventories()` | Every inventory, in file order. |
+| `StructuralAnalysis StructuralAnalysis()` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

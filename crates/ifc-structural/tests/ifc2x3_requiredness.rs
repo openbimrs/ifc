@@ -1,5 +1,6 @@
 //! IFC2X3-specific mandatory-attribute coverage where later schema versions
 //! made the same attribute optional.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

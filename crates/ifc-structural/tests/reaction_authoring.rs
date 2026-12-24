@@ -3,6 +3,7 @@
 //!
 //! A reaction is what the analysis returns, as against the action that
 //! was applied. The crate could read all of these and author none.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Entity, EntityId, Model, Transaction, Value};
 use ifc_schema::ifc4x3;

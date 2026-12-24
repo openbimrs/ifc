@@ -41,7 +41,7 @@ ifc-material = { path = "crates/ifc-material", version = "0.6.4", default-featur
 ifc-style = { path = "crates/ifc-style", version = "0.7.0" }
 ifc-element-type = { path = "crates/ifc-element-type", version = "0.4.0" }
 ifc-occurrence = { path = "crates/ifc-occurrence", version = "0.4.0" }
-ifc-structural = { path = "crates/ifc-structural", version = "0.5.0" }
+ifc-structural = { path = "crates/ifc-structural", version = "0.5.0", default-features = false }
 ifc-resource = { path = "crates/ifc-resource", version = "0.5.0", default-features = false }
 ifc-classification = { path = "crates/ifc-classification", version = "0.5.0", default-features = false }
 ifc-approval = { path = "crates/ifc-approval", version = "0.4.0", default-features = false }

@@ -1772,6 +1772,254 @@ class Inventory:
     items: Tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class AnalysisModel:
+    """An ``IfcStructuralAnalysisModel``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``ObjectType``.
+    object_type: Optional[str]
+    #: ``PredefinedType``, such as ``LOADING_3D``.
+    predefined_type: str
+    #: ``OrientationOf2DPlane``.
+    orientation_of_2d_plane: Optional[int]
+    #: ``LoadedBy``: its load groups.
+    loaded_by: Tuple[int, ...]
+    #: ``HasResults``: its result groups.
+    result_groups: Tuple[int, ...]
+    #: ``SharedPlacement``; not in IFC2X3.
+    shared_placement: Optional[int]
+    #: The members and connections grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class LoadGroup:
+    """An ``IfcStructuralLoadGroup`` or ``IfcStructuralLoadCase``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``PredefinedType``, such as ``LOAD_CASE``.
+    predefined_type: str
+    #: ``ActionType``, such as ``PERMANENT_G``.
+    action_type: str
+    #: ``ActionSource``, such as ``SNOW_S``.
+    action_source: str
+    #: ``Coefficient``.
+    coefficient: Optional[float]
+    #: ``Purpose``.
+    purpose: Optional[str]
+    #: The actions or load groups grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ResultGroup:
+    """An ``IfcStructuralResultGroup``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``TheoryType``, such as ``FIRST_ORDER_THEORY``.
+    theory_type: str
+    #: ``ResultForLoadGroup``.
+    result_for_load_group: Optional[int]
+    #: ``IsLinear``.
+    is_linear: bool
+    #: The reactions grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StructuralMember:
+    """An ``IfcStructuralCurveMember`` or ``IfcStructuralSurfaceMember``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``PredefinedType``, such as ``RIGID_JOINED_MEMBER`` or ``SHELL``.
+    predefined_type: str
+    #: A curve member's ``Axis``, the direction of its local z; not in IFC2X3.
+    axis: Optional[int]
+    #: A surface member's ``Thickness``.
+    thickness: Optional[float]
+
+
+@dataclass(frozen=True)
+class BoundaryCondition:
+    """An ``IfcBoundaryCondition``. A stiffness is a real, or from IFC4 on a
+    boolean: true is rigid, false is free."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case: at a node, along an edge or on a face.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Stiffness against moving along X.
+    translational_x: Optional["Value"]
+    #: Along Y.
+    translational_y: Optional["Value"]
+    #: Along Z.
+    translational_z: Optional["Value"]
+    #: Stiffness against turning about X; none on a face.
+    rotational_x: Optional["Value"]
+    #: About Y.
+    rotational_y: Optional["Value"]
+    #: About Z.
+    rotational_z: Optional["Value"]
+    #: ``WarpingStiffness`` of an ``IfcBoundaryNodeConditionWarping``.
+    warping: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class StructuralConnection:
+    """An ``IfcStructuralPointConnection``, ``IfcStructuralCurveConnection`` or
+    ``IfcStructuralSurfaceConnection``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``AppliedCondition``: how it is supported.
+    applied_condition: Optional[BoundaryCondition]
+
+
+@dataclass(frozen=True)
+class MemberConnection:
+    """An ``IfcRelConnectsStructuralMember``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RelatingStructuralMember``.
+    member: int
+    #: ``RelatedStructuralConnection``.
+    connection: int
+    #: ``AppliedCondition``: how the member is held at the connection, such as a
+    #: hinge.
+    applied_condition: Optional[BoundaryCondition]
+    #: ``AdditionalConditions``: an ``IfcStructuralConnectionCondition``.
+    additional_conditions: Optional[int]
+    #: ``SupportedLength``.
+    supported_length: Optional[float]
+    #: ``ConditionCoordinateSystem``.
+    coordinate_system: Optional[int]
+
+
+@dataclass(frozen=True)
+class StructuralActivity:
+    """An ``IfcStructuralAction`` or ``IfcStructuralReaction``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case, such as ``IFCSTRUCTURALPOINTACTION``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Whether it is a reaction, not an action.
+    is_reaction: bool
+    #: The member, connection or element it acts on
+    #: (``IfcRelConnectsStructuralActivity``).
+    target: Optional[int]
+    #: ``AppliedLoad``: one of the loads.
+    load: int
+    #: ``GlobalOrLocal``: ``GLOBAL_COORDS`` or ``LOCAL_COORDS``.
+    coordinate_system: str
+    #: ``PredefinedType``, such as ``CONST``; not of a point activity.
+    predefined_type: Optional[str]
+    #: An action's ``DestabilizingLoad``.
+    destabilizing_load: Optional[bool]
+    #: ``ProjectedOrTrue``, such as ``TRUE_LENGTH``.
+    projected_or_true: Optional[str]
+    #: IFC2X3 ``CausedBy``: the reaction that causes the action.
+    caused_by: Optional[int]
+
+
+@dataclass(frozen=True)
+class LoadComponent:
+    """One number of a load."""
+
+    #: The attribute, such as ``ForceZ``.
+    name: str
+    #: Its value.
+    value: float
+
+
+@dataclass(frozen=True)
+class LoadLocation:
+    """Where one load of a configuration acts."""
+
+    #: One length along a curve, or two on a surface.
+    coordinates: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class StructuralLoad:
+    """An ``IfcStructuralLoad``."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case, such as ``IFCSTRUCTURALLOADSINGLEFORCE``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Its stated numbers, in the order of its attributes; an unset one is not
+    #: listed.
+    components: Tuple[LoadComponent, ...]
+    #: The loads of an ``IfcStructuralLoadConfiguration``, in order.
+    values: Tuple[int, ...]
+    #: Where each of ``values`` acts, when stated.
+    locations: Tuple[LoadLocation, ...]
+
+
+@dataclass(frozen=True)
+class StructuralAnalysis:
+    """Everything the file states for structural analysis, each list in file
+    order."""
+
+    #: ``IfcStructuralAnalysisModel``s.
+    models: Tuple[AnalysisModel, ...]
+    #: ``IfcStructuralLoadGroup``s, load cases included.
+    load_groups: Tuple[LoadGroup, ...]
+    #: ``IfcStructuralResultGroup``s.
+    result_groups: Tuple[ResultGroup, ...]
+    #: ``IfcStructuralMember``s.
+    members: Tuple[StructuralMember, ...]
+    #: ``IfcStructuralConnection``s: supports and joints.
+    connections: Tuple[StructuralConnection, ...]
+    #: ``IfcRelConnectsStructuralMember``s: which connection holds which member.
+    member_connections: Tuple[MemberConnection, ...]
+    #: ``IfcStructuralActivity``s: actions and reactions.
+    activities: Tuple[StructuralActivity, ...]
+    #: ``IfcStructuralLoad``s, which the activities name.
+    loads: Tuple[StructuralLoad, ...]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -1805,6 +2053,18 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        AnalysisModel,
+        LoadGroup,
+        ResultGroup,
+        StructuralMember,
+        BoundaryCondition,
+        StructuralConnection,
+        MemberConnection,
+        StructuralActivity,
+        LoadComponent,
+        LoadLocation,
+        StructuralLoad,
+        StructuralAnalysis,
         ResourceTime,
         ConstructionResource,
         Inventory,

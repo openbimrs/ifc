@@ -372,6 +372,7 @@ query runs the read.
 | `openbim_ifc_v0_1_model_systems(model, ...)` | one `Systems` |
 | `openbim_ifc_v0_1_model_cost(model, ...)` | one `Cost` |
 | `openbim_ifc_v0_1_model_schedule(model, ...)` | one `Schedule` |
+| `openbim_ifc_v0_1_model_structural_analysis(model, ...)` | one `StructuralAnalysis`; fields at the [call](/api/c#openbim-ifc-v0-1-model-structural-analysis) |
 | `openbim_ifc_v0_1_model_resources(model, &count, ...)`, `_model_inventories` | `LIST` of `ConstructionResource` or `Inventory`; fields at the [call](/api/c#openbim-ifc-v0-1-model-resources) |
 | `openbim_ifc_v0_1_model_approvals(model, &count, ...)`, `_model_constraints`, `_model_controls` | `LIST` of `Approval`, `Constraint` or `Control`; fields at the [call](/api/c#openbim-ifc-v0-1-model-approvals) |
 | `openbim_ifc_v0_1_model_working_days(model, calendar, from, from_len, to, to_len, &count, ...)` | `LIST` of `WorkingDay` |

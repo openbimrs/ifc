@@ -20,6 +20,7 @@ mod records;
 mod reports;
 mod resources;
 mod schedule;
+mod structural;
 mod units;
 
 use pyo3::prelude::*;
@@ -57,6 +58,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(name_based_guid, module)?)?;
     module.add_function(wrap_pyfunction!(canonical_selector, module)?)?;
     units::register(module)?;
+    structural::register(module)?;
     resources::register(module)?;
     governance::register(module)?;
     schedule::register(module)?;

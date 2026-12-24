@@ -94,13 +94,19 @@ impl<'a> BoundaryConditionDraft<'a> {
 ///
 /// # Errors
 ///
-/// As [`stage_boundary_condition_in`].
+/// As [`stage_boundary_condition_in`], and [`StructuralError::UnsupportedSchema`]
+/// in a build without the `ifc4` feature.
 pub fn stage_boundary_condition(
     tx: &mut Transaction,
     kind: BoundaryConditionKind,
     draft: BoundaryConditionDraft<'_>,
 ) -> StructuralResult<EntityId> {
-    stage_boundary_condition_in(tx, ifc_schema::ifc4(), kind, draft)
+    let schema = ifc_schema::for_version(ifc_schema::SchemaVersion::Ifc4).map_err(|_| {
+        StructuralError::UnsupportedSchema {
+            token: "IFC4".to_owned(),
+        }
+    })?;
+    stage_boundary_condition_in(tx, schema, kind, draft)
 }
 
 /// Stage a boundary condition of the given family in `schema`'s release.
