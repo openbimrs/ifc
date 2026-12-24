@@ -10,6 +10,18 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.entityInfo`, `typeInfo` and `referencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
 Semver: minor (additive).

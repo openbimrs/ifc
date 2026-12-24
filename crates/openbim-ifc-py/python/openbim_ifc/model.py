@@ -20,6 +20,8 @@ from .domains import (
     RemovalReport,
     Classification,
     Cost,
+    EntityInfo,
+    TypeInfo,
     Alignment,
     Styles,
     StructuralAnalysis,
@@ -446,6 +448,26 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def entity_info(self, type_name: str) -> EntityInfo:
+        """Entity type ``type_name`` (any case) in the declared release: its
+        supertypes, subtypes and attributes."""
+        return domains._from_wire(_native.entity_info(self._native, type_name))
+
+    def type_info(self, type_name: str) -> TypeInfo:
+        """Type ``type_name`` (any case) in the declared release: the values of
+        an enumeration, the members of a select, or what a defined type is."""
+        return domains._from_wire(_native.type_info(self._native, type_name))
+
+    def referenced_entities(
+        self, id: int, max_depth: Optional[int] = None
+    ) -> List[int]:
+        """Every entity that entity ``id`` references, directly or through
+        others, nearest first and each once, without ``id`` itself;
+        ``max_depth=1`` stops at the direct ones. IfcOpenShell's
+        ``file.traverse(entity, max_levels, breadth_first=True)``. Raises
+        ``missing-reference`` when one of them is not in the file."""
+        return _native.referenced_entities(self._native, id, max_depth)
 
     def alignments(self) -> Tuple[Alignment, ...]:
         """Every alignment, in file order, with its layouts and stationing."""

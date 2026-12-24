@@ -112,6 +112,7 @@ pub mod record;
 pub mod relations;
 pub mod resources;
 pub mod schedule;
+pub mod schema_info;
 pub mod selector;
 pub mod spatial;
 pub mod structural;

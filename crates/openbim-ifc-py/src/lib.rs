@@ -21,6 +21,7 @@ mod records;
 mod reports;
 mod resources;
 mod schedule;
+mod schema_info;
 mod structural;
 mod styles;
 mod units;
@@ -60,6 +61,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(name_based_guid, module)?)?;
     module.add_function(wrap_pyfunction!(canonical_selector, module)?)?;
     units::register(module)?;
+    schema_info::register(module)?;
     alignments::register(module)?;
     styles::register(module)?;
     structural::register(module)?;
