@@ -33,6 +33,7 @@ mod indexed;
 mod open;
 mod role;
 mod sections;
+mod spline;
 pub use open::lower_open_profile_node;
 pub(crate) use role::BoundaryRole;
 
@@ -176,6 +177,8 @@ fn build(
         // `Thickness` is the FULL width across the path, which the kernel
         // stores halved so both offset sides are symmetric by construction.
         ProfileParameters::CenterLine { curve, thickness } => {
+            // Straight edges only: the kernel's outline of a curved path is
+            // not a closed solid yet (axiolid/kernel#543).
             let path = open::open_polyline_path(model, *curve, units)?;
             Profile::CenterLine(CenterLineProfile::from_width(path, *thickness))
         }
@@ -241,7 +244,9 @@ fn operator_2d(operator: &ProfileOperator) -> Transform2 {
 /// polylines, trimmed circles and lines, and nested composites (#43); it is
 /// lowered in `composite`, which refuses gaps rather than bridging them.
 /// `IfcIndexedPolyCurve` lines and three-point arcs (#335) are lowered in
-/// `indexed`, which refuses an open curve rather than closing it.
+/// `indexed`, which refuses an open curve rather than closing it. For a
+/// profile, a single circle, ellipse, B-spline or trimmed curve that closes is
+/// a boundary too (#452).
 ///
 /// `role` says who reads the contour: a profile, or a polygonal bounded
 /// half-space boundary (#393, #398), which takes the same composite and
@@ -262,12 +267,15 @@ pub(crate) fn curve_to_contour(
         "IFCPOLYLINE" => {}
         "IFCCOMPOSITECURVE" => return composite::composite_contour(model, id, units, role),
         "IFCINDEXEDPOLYCURVE" => return indexed::indexed_contour(model, id, units, role),
+        _ if role == BoundaryRole::Profile => {
+            return composite::single_curve_contour(model, id, units)
+        }
         _ => {
             return Err(GeometryError::Unsupported {
                 entity: id,
                 type_name,
-                detail: "profile boundaries lower IfcPolyline, IfcCompositeCurve and \
-                         IfcIndexedPolyCurve only",
+                detail: "polygonal half-space boundaries lower IfcPolyline, IfcCompositeCurve \
+                         and IfcIndexedPolyCurve only",
             })
         }
     }

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#452)
+
+- Bodies whose profile is bounded by a circle, an ellipse, a B-spline or a trimmed curve, or by a composite with ellipse or B-spline pieces, mesh instead of being refused.
+
+Semver: minor (additive).
+
 ### Fixed (#747)
 
 - L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.

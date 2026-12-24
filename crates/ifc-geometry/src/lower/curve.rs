@@ -678,7 +678,7 @@ fn bspline(
     )
 }
 
-fn bspline_knot_spec(source: KnotType) -> KnotSpec {
+pub(super) fn bspline_knot_spec(source: KnotType) -> KnotSpec {
     match source {
         KnotType::Uniform => KnotSpec::Uniform,
         KnotType::QuasiUniform => KnotSpec::QuasiUniform,

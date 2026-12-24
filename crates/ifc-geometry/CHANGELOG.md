@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#452)
+
+- Profile boundaries: a whole `IfcCircle` or `IfcEllipse`, a closed `IfcBSplineCurveWithKnots` (rational or not) and an `IfcTrimmedCurve` that closes are the outer or inner curve of an arbitrary profile, and ellipse and B-spline pieces, whole or trimmed, are segments of a composite one. They stay exact curves. A B-spline trimmed by a point alone is refused: its parameter is not stated.
+- `lower_open_profile_node` lowers an `IfcArbitraryOpenProfileDef` along arcs, B-splines and composites, not only an `IfcPolyline`.
+
+Semver: minor (additive).
+
 ### Fixed (#747)
 
 - `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.
