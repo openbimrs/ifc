@@ -397,3 +397,40 @@ fn a_bent_bar_has_a_footprint() {
     }
     assert_eq!(measured, 30);
 }
+
+/// Pipes and bent bars are exact too (`axiolid-mesh-compile` 0.3.67).
+#[test]
+fn pipes_and_bent_bars_are_exact() {
+    let round = |radius: f64| PI * radius * radius;
+    let ring = round(0.1) - round(0.08);
+    // A bar of 1 m, a quarter turn of radius 0.5 m and 2 m more.
+    let bent = 3.0 + PI / 4.0;
+    let shapes = [
+        ("IFCEXTRUDEDAREASOLID(#900,#8,#9,3000.)", ring * 3.0),
+        ("IFCSWEPTDISKSOLID(#901,100.,80.,$,$)", ring * bent),
+        ("IFCSWEPTDISKSOLID(#901,20.,$,$,$)", round(0.02) * bent),
+        ("IFCSWEPTDISKSOLID(#902,100.,80.,$,$)", ring * 3.0),
+    ];
+    for site in SITES {
+        for (shape, volume) in &shapes {
+            let text = StepCodec.write_bytes(&model(site)).expect("writes");
+            let text = String::from_utf8(text).expect("text").replace(
+                "#73=IFCSPHERE(#8,500.);",
+                &format!(
+                    "#73={shape};
+#900=IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,$,$,100.,20.);
+#901=IFCINDEXEDPOLYCURVE(#903,(IFCLINEINDEX((1,2)),IFCARCINDEX((2,3,4)),IFCLINEINDEX((4,5))),$);
+#902=IFCPOLYLINE((#7,#904));
+#903=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(1000.,0.,0.),(1353.5533905932738,146.44660940672625,0.),(1500.,500.,0.),(1500.,2500.,0.)),$);
+#904=IFCCARTESIANPOINT((0.,1800.,2400.));"
+                ),
+            );
+            let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+            let found = measure(&model, 70, LayerBody::Gross)
+                .volume
+                .expect("a volume");
+            assert_eq!(found.source, MeasureSource::Exact, "{shape}");
+            close(found.value, *volume, 1e-6);
+        }
+    }
+}
