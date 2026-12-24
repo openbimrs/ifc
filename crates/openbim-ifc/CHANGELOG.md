@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#708)
+
+- `ModelPatch`, `Model::apply_patch`, `write_patch` and `read_patch`: carry a change to another copy of a model.
+
+Semver: minor (additive).
+
 ### Added (#754)
 
 - `SelectorIndex::plan_text_edits_with` and `TextEditOptions`, and `SheetOptions::si`: numbers of a path edit or an imported sheet read as SI values and converted into the unit that applies to each attribute, property or quantity, in one transaction. `SelectorError::UnitConversion` names a number no unit applies to.
