@@ -400,6 +400,7 @@ pub fn apply_authoring_with(
 
 /// Whether `entity` is a record `schema` admits: its slots, value forms and
 /// required attributes; the reason when it is not.
+#[cfg(feature = "recipe")]
 pub(crate) fn admitted_record(schema: &Schema, entity: &ifc_model::Entity) -> Result<(), String> {
     check::recheck(schema, entity).map_err(|failure| failure.to_string())
 }
