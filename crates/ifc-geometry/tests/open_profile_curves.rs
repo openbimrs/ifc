@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 use axiolid_core::Tolerance;
 use axiolid_curve::Curve2;
 use axiolid_model::{CurveRelation, GeometryNode, TrimSelector};
-use ifc_geometry::compile::compile_product_mesh;
+use ifc_geometry::compile::{compile_product_mesh, compile_product_mesh_reported, MeshClosure};
 use ifc_geometry::lower::{lower_open_profile_node, LoweredGeometry, LoweringSession};
 use ifc_geometry::{units, GeometryError};
 use ifc_model::{Codec, EntityId, Model};
@@ -132,15 +132,66 @@ fn a_closed_path_is_no_open_profile() {
     );
 }
 
-/// The kernel closes no solid along a curved centre line yet
-/// (axiolid/kernel#543), so one is refused rather than meshed open.
+/// A band of 0.2 m along a path, 1 m high, is closed and has the volume of its
+/// length: the sides once faced inwards (axiolid/kernel#543, #749).
 #[test]
-fn a_curved_centre_line_is_refused() {
-    let model = model("#100=IFCCENTERLINEPROFILEDEF(.AREA.,$,#101,0.2);");
+fn a_centre_line_makes_a_closed_band() {
+    let parabola = {
+        // x = 2t, y = 4t(1 - t), by Simpson's rule.
+        let speed = |t: f64| (4.0 + (4.0 - 8.0 * t).powi(2)).sqrt();
+        let n = 1000;
+        let sum: f64 = (0..=n)
+            .map(|i| {
+                let weight = if i == 0 || i == n {
+                    1.0
+                } else {
+                    2.0 + 2.0 * f64::from(i % 2)
+                };
+                weight * speed(f64::from(i) / f64::from(n))
+            })
+            .sum();
+        sum / (3.0 * f64::from(n))
+    };
+    let bars = "#140=IFCPOLYLINE((#130,#141));\n#141=IFCCARTESIANPOINT((1.,0.));
+#142=IFCPOLYLINE((#130,#141,#143));\n#143=IFCCARTESIANPOINT((1.,1.));";
+    for (curve, length) in [
+        (140, 1.0),
+        (142, 2.0),
+        (101, PI),
+        (102, PI + 1.0),
+        (103, PI + 1.0),
+        (104, parabola),
+    ] {
+        let model = model(&format!(
+            "#100=IFCCENTERLINEPROFILEDEF(.AREA.,$,#{curve},0.2);\n{bars}"
+        ));
+        let mesh = compile_product_mesh_reported(&model, EntityId(20), Tolerance::MILLIMETRE)
+            .unwrap_or_else(|error| panic!("#{curve}: {error}"))
+            .expect("a Body");
+        assert_eq!(mesh.closure, MeshClosure::Solid, "#{curve}");
+        let (triangles, _) = mesh.mesh.indices.as_chunks::<3>();
+        let volume: f64 = triangles
+            .iter()
+            .map(|triangle| {
+                let [a, b, c] = triangle.map(|index| mesh.mesh.positions[index as usize]);
+                a.dot(b.cross(c)) / 6.0
+            })
+            .sum();
+        let expected = 0.2 * length;
+        assert!(
+            (volume - expected).abs() < 2e-3,
+            "#{curve}: {volume} is not {expected}"
+        );
+    }
+}
+
+#[test]
+fn a_closed_centre_line_is_refused() {
+    let model = model("#100=IFCCENTERLINEPROFILEDEF(.AREA.,$,#105,0.2);");
     let error =
-        compile_product_mesh(&model, EntityId(20), Tolerance::MILLIMETRE).expect_err("not lowered");
+        compile_product_mesh(&model, EntityId(20), Tolerance::MILLIMETRE).expect_err("a circle");
     assert!(
-        matches!(&error, GeometryError::Unsupported { entity, .. } if *entity == EntityId(101)),
+        matches!(&error, GeometryError::Degenerate { entity, .. } if *entity == EntityId(105)),
         "{error:?}"
     );
 }
