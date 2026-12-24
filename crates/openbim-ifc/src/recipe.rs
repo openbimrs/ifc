@@ -7,6 +7,7 @@
 //! | [`reset_context_origin`] | the `WorldCoordinateSystem` of the contexts |
 //! | [`extract`] | the elements: only those asked for stay |
 //! | [`split_by_storey`] | nothing; it returns a model for each storey |
+//! | [`migrate`] | the release, with everything that needs another form there |
 //! | [`merge`] | the target: everything of the source joins it |
 //!
 //! Two more have their own modules: `AuthorOp::Purge` removes what nothing
@@ -24,6 +25,7 @@ mod frames;
 mod global_ids;
 pub(crate) mod links;
 mod merge;
+mod migrate;
 mod move_model;
 
 use std::fmt;
@@ -41,6 +43,7 @@ pub use extract::{
 };
 pub use global_ids::{regenerate_global_ids, GlobalIdChange, GlobalIdScope};
 pub use merge::{merge, MergeReport};
+pub use migrate::{migrate, MigrationFinding, MigrationLoss, MigrationReport};
 pub use move_model::{move_model, ModelMove, MoveReport};
 
 /// Why a recipe refused. The model is unchanged.

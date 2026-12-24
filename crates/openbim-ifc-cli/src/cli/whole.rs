@@ -118,6 +118,14 @@ pub(crate) enum Recipe {
         #[arg(long)]
         separate: bool,
     },
+    /// Write the model in another release, and list what does not carry over.
+    Migrate {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// The release.
+        #[arg(long, value_enum)]
+        to: Release,
+    },
     /// Write one model for each storey into a directory.
     Split {
         /// The file to read.
@@ -178,6 +186,15 @@ pub(crate) struct ExportCobieArgs {
     pub(crate) format: TextFormat,
     #[command(flatten)]
     pub(crate) input: InputArgs,
+/// The releases `patch migrate` writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum Release {
+    /// IFC2X3 TC1.
+    Ifc2x3,
+    /// IFC4 ADD2 TC1.
+    Ifc4,
+    /// IFC4X3 ADD2.
+    Ifc4x3,
 }
 
 /// What every recipe takes.

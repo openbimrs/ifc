@@ -19,6 +19,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive).
 
+### Added (#466)
+
+- `recipe::migrate` writes a model in IFC2X3, IFC4 or IFC4X3. Every loss, retyped entity and assumed value is a `MigrationFinding`.
+
+Semver: minor (additive).
+
 ### Added (#475)
 
 - Feature `plan-exchange`, module `plan_exchange`: a `Plan` read from and written to Microsoft Project XML and Primavera P6 XML, and into and out of an `IfcWorkSchedule`. What does not carry over is counted by name.

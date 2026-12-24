@@ -3,16 +3,18 @@
 //! Each recipe does all of its work or refuses and nothing is written. The
 //! report lists what changed; `--dry-run` reports and writes nothing.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use ifc::recipe::{
-    merge, move_model, regenerate_global_ids, reset_context_origin, split_by_storey, GlobalIdScope,
-    KeepOnReset, Leftovers, ModelMove, MoveReport, RecipeError,
+    merge, migrate, move_model, regenerate_global_ids, reset_context_origin, split_by_storey,
+    GlobalIdScope, KeepOnReset, Leftovers, MigrationFinding, MigrationLoss, ModelMove, MoveReport,
+    RecipeError,
 };
-use ifc::{AuthorOp, EntityId, GlobalIdMode, Model, PurgeOptions};
+use ifc::{AuthorOp, EntityId, GlobalIdMode, Model, PurgeOptions, SchemaVersion};
 
-use crate::cli::{Keep, PatchArgs, PatchCommon, Recipe, TextFormat};
+use crate::cli::{Keep, PatchArgs, PatchCommon, Recipe, Release, TextFormat};
 use crate::error::{CliError, CliResult, Outcome};
 use crate::filter::{self, Filter};
 use crate::input::Loaded;
@@ -86,6 +88,15 @@ pub(crate) fn run(args: &PatchArgs, out: &mut impl Write) -> CliResult<Outcome> 
         } => apply("merge", common, out, |model| {
             joined(model, common, with, *separate)
         }),
+        Recipe::Migrate { common, to } => apply("migrate", common, out, |model| {
+            let to = match to {
+                Release::Ifc2x3 => SchemaVersion::Ifc2x3,
+                Release::Ifc4 => SchemaVersion::Ifc4,
+                Release::Ifc4x3 => SchemaVersion::Ifc4x3,
+            };
+            let report = migrate(model, to).map_err(refusal)?;
+            Ok(migrated(&report.findings))
+        }),
         Recipe::Split {
             file,
             output,
@@ -98,6 +109,34 @@ pub(crate) fn run(args: &PatchArgs, out: &mut impl Write) -> CliResult<Outcome> 
             split(&loaded, output, (*dry_run, *force), *format, out)
         }
     }
+}
+
+/// The findings of a migration by kind. Each goes to standard error in words,
+/// the same words once with the number of entities.
+fn migrated(findings: &[MigrationFinding]) -> Changes {
+    let kind = |finding: &MigrationFinding| match finding.loss {
+        MigrationLoss::Dropped { .. } => 0,
+        MigrationLoss::Retyped { .. } => 1,
+        MigrationLoss::Assumed { .. } => 3,
+        _ => 2,
+    };
+    let mut changes: Changes = vec![
+        ("entities left out", Vec::new()),
+        ("entities of another type", Vec::new()),
+        ("attributes left out", Vec::new()),
+        ("values assumed", Vec::new()),
+    ];
+    let mut words: BTreeMap<String, usize> = BTreeMap::new();
+    for finding in findings {
+        changes[kind(finding)].1.push(finding.entity);
+        let text = finding.to_string();
+        let without_id = text.split_once(' ').map_or(&*text, |(_, rest)| rest);
+        *words.entry(without_id.to_owned()).or_default() += 1;
+    }
+    for (text, count) in words {
+        eprintln!("openbim-ifc: note: {text} ({count})");
+    }
+    changes
 }
 
 /// Join every model of `with`, in order.
