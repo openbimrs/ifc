@@ -1,5 +1,5 @@
 //! The options of the commands that work on a whole model: `doctor`, `patch`,
-//! `export-costs` and `import-costs`.
+//! `export-costs`, `import-costs`, `export-plan` and `import-plan`.
 
 use std::path::PathBuf;
 
@@ -221,6 +221,52 @@ pub(crate) struct ImportCostsArgs {
     /// Numbers are written 1234,5.
     #[arg(long)]
     pub(crate) decimal_comma: bool,
+    #[command(flatten)]
+    pub(crate) output: OutputArgs,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
+/// The schedule formats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum PlanFormat {
+    /// Microsoft Project XML.
+    Msproject,
+    /// Primavera P6 XML.
+    P6,
+}
+
+/// `export-plan`.
+#[derive(Debug, Args)]
+pub(crate) struct ExportPlanArgs {
+    /// The model to read.
+    pub(crate) file: PathBuf,
+    /// The XML file to write, or `-` for standard output.
+    pub(crate) output: PathBuf,
+    /// The format to write.
+    #[arg(long, value_enum)]
+    pub(crate) to: PlanFormat,
+    /// The `IfcWorkSchedule`, `#12` or its `GlobalId`; needed when the model
+    /// has several.
+    #[arg(long, value_name = "ID")]
+    pub(crate) schedule: Option<String>,
+    /// Replace an existing output file.
+    #[arg(long)]
+    pub(crate) force: bool,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
+/// `import-plan`.
+#[derive(Debug, Args)]
+pub(crate) struct ImportPlanArgs {
+    /// The model to add the schedule to.
+    pub(crate) file: PathBuf,
+    /// The XML file. Its root element tells the format.
+    pub(crate) plan: PathBuf,
+    /// The schedule's `CreationDate` [default: now, UTC].
+    #[arg(long, value_name = "YYYY-MM-DDThh:mm:ss")]
+    pub(crate) created: Option<String>,
     #[command(flatten)]
     pub(crate) output: OutputArgs,
     #[command(flatten)]

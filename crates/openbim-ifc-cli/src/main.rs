@@ -35,6 +35,7 @@
 //! | `export` | Meshes through `gltf` and `obj`, one writer each |
 //! | `filter`, `log` | `--include`, `--exclude` and `--log-format` of `convert` and `export` |
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
+//! | `plan` | `export-plan` and `import-plan` |
 //! | `cost_table` | `export-costs` and `import-costs` |
 //! | `table` | `export-table` and `import-table` |
 
@@ -61,6 +62,7 @@ mod materials;
 mod obj;
 mod output;
 mod patch;
+mod plan;
 mod psets;
 mod relations;
 mod report;
@@ -106,6 +108,8 @@ fn main() -> ExitCode {
         cli::Command::Relations(args) => relations::run(&args, &mut out),
         cli::Command::Materials(args) => materials::run(&args, &mut out),
         cli::Command::Cost(args) => cost::run(&args, &mut out),
+        cli::Command::ExportPlan(args) => plan::run_export(&args, &mut out),
+        cli::Command::ImportPlan(args) => plan::run_import(&args, &mut out),
         cli::Command::ExportCosts(args) => cost_table::run_export(&args, &mut out),
         cli::Command::ImportCosts(args) => cost_table::run_import(&args, &mut out),
         cli::Command::Schedule(args) => schedule::run(&args, &mut out),

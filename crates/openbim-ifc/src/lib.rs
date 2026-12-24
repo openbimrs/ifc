@@ -473,6 +473,9 @@ pub mod sheet;
 // `costing`.
 pub mod costing;
 
+// Schedules from and to Microsoft Project and Primavera P6 (#475); gates
+// itself on `plan-exchange`.
+pub mod plan_exchange;
 // Cost schedules as tables (#476); gates itself on `cost-sheet`.
 pub mod cost_sheet;
 

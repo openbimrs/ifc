@@ -146,6 +146,8 @@ and `.github/workflows/nix.yml` builds the flake.
 | `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, measured from another origin, extracted from, split or merged | STEP, ifcXML, ifcZIP; report `human`, `json` |
 | `export-costs FILE TABLE` | A cost schedule worked out, one row for each item | CSV, TSV, XLSX |
 | `import-costs FILE TABLE` | A cost schedule from such a table, with quantities linked to elements | STEP, ifcXML, ifcZIP |
+| `export-plan FILE XML --to FORMAT` | A work schedule for another program | Microsoft Project XML, Primavera P6 XML |
+| `import-plan FILE XML` | A work schedule from such a file | STEP, ifcXML, ifcZIP |
 | `convert-units IN OUT --unit UNIT` | The model in another length unit, every length, area and volume rescaled | STEP; report `human`, `json` |
 
 `openbim-ifc <command> --help` lists every option. Each command reads STEP or
@@ -577,6 +579,26 @@ refuses the run with its row and column. `--decimal-comma` reads `1234,5`.
 `export-costs` needs `--schedule` when the model has several, and `--on` when
 costs have dates. `--quantity NetSideArea` sums that quantity for items that are
 assigned to elements but state no quantity. IFC4 and IFC4X3 only.
+
+### export-plan and import-plan
+
+```bash
+openbim-ifc import-plan model.ifc plan.xml -o scheduled.ifc
+openbim-ifc export-plan scheduled.ifc plan.xml --to p6
+```
+
+Exchanges a work schedule with Microsoft Project (its XML format) and Primavera
+P6 (its XML export, not XER). `import-plan` tells the format from the file. It
+adds an `IfcWorkSchedule` with its tree of tasks, their dates, durations and
+progress, the links between them with their lags, and the calendars with their
+exceptions.
+
+Nothing is scheduled anew: the dates are those of the source. What does not
+carry over is counted on standard error by its name, such as resources, costs
+or custom fields. P6 has fewer places than Microsoft Project: notes,
+priorities, names of holidays and the dates of summary tasks do not reach it.
+`export-plan` needs `--schedule` when the model has several. IFC4 and IFC4X3
+only.
 
 ## Exit codes
 
