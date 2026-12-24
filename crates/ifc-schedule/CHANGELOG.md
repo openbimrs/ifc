@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#468)
+
+- `time`: `Date`, `TimeOfDay`, `DateTime` and `Duration`, parsed from and written as the `IfcDate`, `IfcTime`, `IfcDateTime` and `IfcDuration` text forms, and `IfcTimeStamp` to and from `DateTime`. Any other text is a `TimeError`.
+- `WorkingDays`: an `IfcWorkCalendar` evaluated from its working times, exceptions and recurrence patterns: the working periods of a day, whether it is worked, the working days between two dates and the date a number of working days on or back. What has no stated meaning is a `CalendarError` naming the entity, `BY_DAY_COUNT` and `BY_WEEKDAY_COUNT` included.
+
+Semver: minor (additive).
+
 ## [0.5.2] - 2026-10-28
 
 ### Changed
