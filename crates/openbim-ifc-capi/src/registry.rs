@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
 use openbim_ifc_binding_core::{
-    BindingError, IfcModel, ProductCurves, ProductGeometry, ProductMesh,
+    BindingError, IfcModel, ProductCurves, ProductGeometry, ProductLayers, ProductMesh,
 };
 
 /// One live model plus the last error raised against it.
@@ -33,6 +33,11 @@ static MESHES: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductMesh>>>>> =
 /// Compiled polyline sets (#458), as the mesh sets: immutable, handles
 /// from the same counter.
 static CURVES: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductCurves>>>>> =
+    LazyLock::new(Default::default);
+
+/// Compiled layer sets (#700), as the mesh sets: immutable, handles from the
+/// same counter.
+static LAYERS: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductLayers>>>>> =
     LazyLock::new(Default::default);
 
 /// Encoded graph sets (#367), as the mesh sets: immutable, handles from the
@@ -106,6 +111,23 @@ pub(crate) fn curves(handle: u64) -> Option<Arc<Vec<ProductCurves>>> {
 /// Remove polyline set `handle`; `false` if it was not live.
 pub(crate) fn remove_curves(handle: u64) -> bool {
     lock(&CURVES).remove(&handle).is_some()
+}
+
+/// Register a compiled layer set, returning its new handle.
+pub(crate) fn insert_layers(layers: Vec<ProductLayers>) -> u64 {
+    let handle = NEXT.fetch_add(1, Ordering::Relaxed);
+    lock(&LAYERS).insert(handle, Arc::new(layers));
+    handle
+}
+
+/// The layer set behind `handle`, if it is live.
+pub(crate) fn layers(handle: u64) -> Option<Arc<Vec<ProductLayers>>> {
+    lock(&LAYERS).get(&handle).cloned()
+}
+
+/// Remove layer set `handle`; `false` if it was not live.
+pub(crate) fn remove_layers(handle: u64) -> bool {
+    lock(&LAYERS).remove(&handle).is_some()
 }
 
 /// Register an encoded graph set, returning its new handle.

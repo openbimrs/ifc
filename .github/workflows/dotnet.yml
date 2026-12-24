@@ -78,3 +78,8 @@ jobs:
           python-version: "3.12"
       - name: Build, pack, and test the package from a fresh project
         run: python crates/openbim-ifc-dotnet/scripts/check-dotnet.py
+      - name: Test the opt-in meshes and graphs too
+        # The package leaves them out; a library a user builds with them must
+        # still work through the same assembly. One platform is enough.
+        if: matrix.os == 'ubuntu-latest'
+        run: python crates/openbim-ifc-dotnet/scripts/check-dotnet.py --features mesh,graph

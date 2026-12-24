@@ -27,7 +27,9 @@ use ifc_geometry::compile::{
     compile_product_layer_meshes_with, default_backend, MeshClosure, Tolerance,
 };
 use ifc_geometry::lower::LayerCut;
-use ifc_geometry::{product_representation_frame, units, RepresentationPurpose, Transform};
+use ifc_geometry::{
+    geometric_products, product_representation_frame, units, RepresentationPurpose, Transform,
+};
 use ifc_model::{EntityId, Model};
 
 use ifc_geometry::lower::LayerBody;
@@ -142,4 +144,25 @@ pub fn material_layer_meshes(
         openings: split.openings,
         taken_as_applied: split.taken_as_applied,
     }))
+}
+
+/// One product's answer of [`product_layer_meshes`].
+pub type ProductLayerMeshes = (
+    EntityId,
+    Result<Option<MaterialLayerMeshes>, LayerBoundsError>,
+);
+
+/// [`material_layer_meshes`] of each of `products`, or, with `None`, of every
+/// product that has a shape, in id order: a refusal is that product's alone.
+#[must_use]
+pub fn product_layer_meshes(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    body: LayerBody,
+) -> Vec<ProductLayerMeshes> {
+    let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
+    products
+        .into_iter()
+        .map(|product| (product, material_layer_meshes(model, product, body)))
+        .collect()
 }

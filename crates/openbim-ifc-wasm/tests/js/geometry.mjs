@@ -28,6 +28,10 @@ const FIXTURE = path.resolve(
   "../../../../test/fixtures/synthetic-bindings/binding_geometry.ifc",
 );
 const bytes = readFileSync(FIXTURE);
+// Layered walls and slabs (#455): CavityWall (#36) is 5 m x 2.8 m.
+const layered = readFileSync(
+  path.resolve(here, "../../../../test/fixtures/synthetic-layers/material_layers.ifc"),
+);
 
 function near(actual, expected, what) {
   assert.equal(actual.length, expected.length, what);
@@ -207,6 +211,14 @@ if (!mesh) {
     assert.throws(
       () => model.productMeasures(),
       (error) => error.name === "IfcError" && error.code === "feature-disabled",
+    );
+  });
+
+  test("layers are opt-in with the meshes: this build refuses them", () => {
+    const model = IfcModel.parse(layered);
+    assert.throws(
+      () => model.productLayerMeshes(),
+      (error) => error.code === "feature-disabled",
     );
   });
 
@@ -394,6 +406,62 @@ if (!mesh) {
     assert.deepEqual([wall.openings, wall.refusal, wall.undeclaredVolume], [[], undefined, undefined]);
     assert.equal(wall.boundsMin.length, 3);
     near([wall.boundsMax[2] - wall.boundsMin[2]], [2.8], "height");
+  });
+
+  test("a layered wall has a range per material layer (#700)", () => {
+    const log = [];
+    const console = { log: (...args) => log.push(args) };
+    const bytes = layered;
+    // docs:snippet js-geometry-layers
+    const model = IfcModel.parse(bytes);
+    for (const product of model.productLayerMeshes()) {
+      if (product.refusal) continue; // refusedLayer when one layer is why
+      // One positions and one indices array per product. In three.js:
+      // geometry.addGroup(layer.firstIndex, layer.indexCount, materialIndex)
+      for (const layer of product.layers) {
+        console.log(product.id, layer.material, layer.thickness, layer.indexCount / 3);
+      }
+    }
+    // docs:end
+    const rows = log.filter(([id]) => id === 36n);
+    assert.deepEqual(rows.map((row) => row[1]), [10n, 12n, undefined, 10n]);
+    near(rows.map((row) => row[2]), [0.115, 0.1, 0.04, 0.115], "thickness");
+
+    const opening = `#1000=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53O01',$,'Opening',$,$,#1001,#1004,$,.OPENING.);
+#1001=IFCLOCALPLACEMENT(#34,#1002);
+#1002=IFCAXIS2PLACEMENT3D(#1003,$,$);
+#1003=IFCCARTESIANPOINT((1500.,0.,0.));
+#1004=IFCPRODUCTDEFINITIONSHAPE($,$,(#1005));
+#1005=IFCSHAPEREPRESENTATION(#7,'Body','SweptSolid',(#1006));
+#1006=IFCEXTRUDEDAREASOLID(#1007,#1008,#1010,2100.);
+#1007=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,500.);
+#1008=IFCAXIS2PLACEMENT3D(#1009,$,$);
+#1009=IFCCARTESIANPOINT((0.,0.,0.));
+#1010=IFCDIRECTION((0.,0.,1.));
+#1011=IFCRELVOIDSELEMENT('3YvctVUKr0kugbFTf53O02',$,$,$,#36,#1000);
+`;
+    const text = layered.toString("utf8").replace("ENDSEC;\nEND-ISO", () => `${opening}ENDSEC;\nEND-ISO`);
+    const voided = IfcModel.parse(Buffer.from(text));
+    for (const [net, area] of [[false, 14], [true, 14 - 2.1]]) {
+      const [wall] = voided.productLayerMeshes([36n], net);
+      assert.ok(wall.positions instanceof Float32Array && wall.indices instanceof Uint32Array);
+      assert.deepEqual(wall.openings, net ? [1000n] : []);
+      for (const layer of wall.layers) {
+        let volume = 0;
+        const at = (k) => wall.positions.subarray(3 * wall.indices[k], 3 * wall.indices[k] + 3);
+        for (let k = layer.firstIndex; k < layer.firstIndex + layer.indexCount; k += 3) {
+          const [a, b, c] = [at(k), at(k + 1), at(k + 2)];
+          volume += a[0] * (b[1] * c[2] - b[2] * c[1]);
+          volume -= a[1] * (b[0] * c[2] - b[2] * c[0]);
+          volume += a[2] * (b[0] * c[1] - b[1] * c[0]);
+        }
+        assert.ok(Math.abs(volume / 6 - area * layer.thickness) < 1e-4, `${volume / 6}`);
+      }
+    }
+    assert.throws(
+      () => voided.productLayerMeshes(undefined, false, true),
+      (error) => error.code === "invalid-value",
+    );
   });
 
   test("axis curves come as polylines relative to each product (#458)", () => {

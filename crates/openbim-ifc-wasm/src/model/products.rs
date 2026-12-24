@@ -90,4 +90,33 @@ impl IfcModel {
             .map_err(js_error)?;
         Ok(geometry::meshes_to_js(&meshes))
     }
+
+    /// The Body of each layered wall, slab or plate as one mesh per material
+    /// layer (#700), for `ids` or, without, every product with a layer set
+    /// usage and a shape. A product has one `positions` (`Float32Array`, metres,
+    /// relative to `transform`) and one `indices` (`Uint32Array`), and each of
+    /// its `layers` names its range of both, ready for a draw group per
+    /// material. `net` leaves out the openings; one that states only a
+    /// `Reference` shape refuses the product, unless `referenceOnlyApplied`
+    /// takes the Body to carry it already. A product that cannot be split has a
+    /// typed `refusal` and, when one layer is why, its index in `refusedLayer`.
+    /// Opt-in with the meshes: import `@openbim/ifc/mesh`.
+    #[wasm_bindgen(js_name = productLayerMeshes, unchecked_return_type = "ProductLayers[]")]
+    pub fn product_layer_meshes_js(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "bigint[] | BigUint64Array | undefined")]
+        ids: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] net: &JsValue,
+        #[wasm_bindgen(js_name = referenceOnlyApplied, unchecked_param_type = "boolean | undefined")]
+        reference_only_applied: &JsValue,
+    ) -> Result<Array, JsValue> {
+        let ids = geometry::ids(ids).map_err(js_error)?;
+        let net = geometry::flag(net, "net").map_err(js_error)?;
+        let applied = geometry::flag(reference_only_applied, "referenceOnlyApplied");
+        let products = self
+            .0
+            .product_layer_meshes(ids.as_deref(), net, applied.map_err(js_error)?)
+            .map_err(js_error)?;
+        Ok(geometry::layers_to_js(&products))
+    }
 }

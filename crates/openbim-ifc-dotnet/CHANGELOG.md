@@ -13,6 +13,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.
 
+### Added (#700)
+
+- `IfcModel.ProductLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges of one `LayeredProduct` mesh. Needs a native library built with `mesh`.
+
 Semver: minor (additive).
 
 ### Changed (#535)

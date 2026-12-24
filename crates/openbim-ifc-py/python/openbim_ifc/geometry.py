@@ -245,6 +245,56 @@ class ProductMeasures:
     refusal: Optional[GeometryRefusal]
 
 
+@dataclass(frozen=True)
+class LayerMesh:
+    """One material layer of a :class:`ProductLayers`, as a range of its arrays:
+    vertices ``first_vertex`` to ``first_vertex + vertex_count`` and ``indices``
+    ``first_index`` to ``first_index + index_count``. ``index`` is its place in
+    ``IfcMaterialLayerSet.MaterialLayers``, ``material`` its ``IfcMaterial``
+    (``None`` for an air gap), ``thickness`` in metres. A layer of no thickness,
+    or one the Body does not reach, has an empty range."""
+
+    index: int
+    layer: int
+    material: Optional[int]
+    thickness: float
+    first_vertex: int
+    vertex_count: int
+    first_index: int
+    index_count: int
+    closure: str
+
+
+@dataclass(frozen=True)
+class ProductLayers:
+    """One layered product's Body, split by material layer (#700).
+
+    ``positions`` holds ``x, y, z`` per vertex (``array('f')``, metres, relative
+    to ``transform``) and ``indices`` three vertex indices per triangle
+    (``array('I')``), every layer's in turn. ``boundaries`` are the signed
+    distances along ``normal`` of the planes between the layers, one more than
+    there are layers. ``openings`` were subtracted; ``taken_as_applied`` the Body
+    already carries. No layers and no refusal: a product without a layer set
+    usage, or without a Body.
+    """
+
+    id: int
+    global_id: Optional[str]
+    type_name: str
+    transform: Optional[Matrix4]
+    usage: Optional[int]
+    layer_set: Optional[int]
+    normal: Optional[Tuple[float, float, float]]
+    boundaries: Tuple[float, ...]
+    layers: Tuple[LayerMesh, ...]
+    openings: Tuple[int, ...]
+    taken_as_applied: Tuple[int, ...]
+    refusal: Optional[GeometryRefusal]
+    refused_layer: Optional[int]
+    positions: "array[float]"
+    indices: "array[int]"
+
+
 def _refusal(data: Optional[Dict[str, Any]]) -> Optional[GeometryRefusal]:
     if data is None:
         return None
@@ -337,6 +387,33 @@ def _mesh(data: Dict[str, Any]) -> ProductMesh:
     )
 
 
+def _layers(data: Dict[str, Any]) -> ProductLayers:
+    positions = array("f")
+    positions.frombytes(data["positions"])
+    indices = array("I")
+    indices.frombytes(data["indices"])
+    return ProductLayers(
+        id=data["id"],
+        global_id=data["global_id"],
+        type_name=data["type_name"],
+        transform=_matrix(data["transform"]),
+        usage=data["usage"],
+        layer_set=data["layer_set"],
+        normal=_corner(data["normal"]),
+        boundaries=tuple(data["boundaries"]),
+        layers=tuple(
+            LayerMesh(**{k: v for k, v in row.items() if k != "_record"})
+            for row in data["layers"]
+        ),
+        openings=tuple(data["openings"]),
+        taken_as_applied=tuple(data["taken_as_applied"]),
+        refusal=_refusal(data["refusal"]),
+        refused_layer=data["refused_layer"],
+        positions=positions,
+        indices=indices,
+    )
+
+
 def _curves(data: Dict[str, Any]) -> ProductCurves:
     positions = array("f")
     positions.frombytes(data["positions"])
@@ -360,9 +437,11 @@ __all__ = [
     "GEOMETRY_FORMAT",
     "GEOMETRY_FORMAT_VERSION",
     "GeometryRefusal",
+    "LayerMesh",
     "Measured",
     "ProductCurves",
     "ProductGeometry",
+    "ProductLayers",
     "ProductMeasures",
     "ProductMesh",
     "ProductPlacement",

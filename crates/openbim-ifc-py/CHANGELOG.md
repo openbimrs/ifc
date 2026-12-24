@@ -12,6 +12,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `AuthorOp.remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product`.
 
+### Added (#700)
+
+- `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
+
 Semver: minor (additive).
 
 ### Changed (#535)

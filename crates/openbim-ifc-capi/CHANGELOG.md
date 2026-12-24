@@ -12,6 +12,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
 
+### Added (#700)
+
+- `openbim_ifc_v0_1_model_product_layer_meshes` and the `openbim_ifc_v0_1_layers_*` calls: one mesh per material layer of a wall, slab or plate, gross or net of openings. Feature `mesh`.
+
 Semver: minor (additive; no `v0_1` symbol changed).
 
 ### Changed (#535)

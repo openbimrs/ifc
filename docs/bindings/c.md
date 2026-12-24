@@ -639,6 +639,20 @@ instead of the Body, such as `Surface`, its curves left out; every
 area, no volume) or `unknown`. These exports make the ABI version 0.1.17;
 no `v0_1` symbol changed.
 
+`openbim_ifc_v0_1_model_product_layer_meshes(model, ids, id_count, flags,
+out_layers)` splits the Body of each layered wall, slab or plate into one mesh
+per material layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same `mesh`
+feature, once into an `OpenbimIfcLayers` set. `flags` is 0 for the gross Body,
+`OPENBIM_IFC_LAYERS_NET` to leave out the openings, and with it
+`OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED` to take the Body to carry an opening
+that states only a `Reference` shape already, which otherwise refuses the
+product. `openbim_ifc_v0_1_layers_records` returns a `ProductLayers` record per
+product, its fields listed at the call; each of its `LayerMesh` records names a
+range of the product's one position and one index array, which
+`openbim_ifc_v0_1_layers_positions` and `_layers_indices` copy.
+`openbim_ifc_v0_1_layers_destroy` frees the set.
+
 `openbim_ifc_v0_1_model_product_meshes_in` takes the representation from the contexts
 named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
 file authors several Bodies: `#12` is one context,

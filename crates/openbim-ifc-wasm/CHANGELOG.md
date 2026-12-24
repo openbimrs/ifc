@@ -12,6 +12,10 @@ a release here does not imply a release of any other crate in the family.
 
 - `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
 
+### Added (#700)
+
+- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
+
 Semver: minor (additive).
 
 ### Changed (#535)
