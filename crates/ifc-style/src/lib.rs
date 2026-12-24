@@ -58,7 +58,7 @@ pub use authoring::{
     TextLiteralWithExtentDraft, TextModelDraft, PREDEFINED_COLOUR_NAMES,
     PREDEFINED_CURVE_FONT_NAMES,
 };
-pub use colour::{ColourOrFactor, ColourRgb};
+pub use colour::{draughting_rgb, ColourOrFactor, ColourRgb};
 pub use coverage::{
     AppearanceDeclaration, AppearanceKind, AppearanceSupport, APPEARANCE_DECLARATIONS,
 };

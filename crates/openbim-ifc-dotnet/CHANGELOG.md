@@ -11,6 +11,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.Styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.StructuralAnalysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
 
 Semver: minor (additive).

@@ -11,7 +11,8 @@ use crate::StyleView;
 /// (1, 0, 0), green (0, 1, 0), blue (0, 0, 1), yellow (1, 1, 0), magenta
 /// (1, 0, 1), cyan (0, 1, 1) and white (1, 1, 1). The names are
 /// case-sensitive (`PreDefinedColourNames`); `'by layer'` has no RGB.
-pub(crate) fn draughting_rgb(name: &str) -> Option<[f64; 3]> {
+#[must_use]
+pub fn draughting_rgb(name: &str) -> Option<[f64; 3]> {
     Some(match name {
         "black" => [0.0, 0.0, 0.0],
         "red" => [1.0, 0.0, 0.0],

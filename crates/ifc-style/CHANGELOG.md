@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `draughting_rgb`, the numbers of a predefined colour, and `SurfaceSide::as_ifc` are public.
+
+Semver: minor (additive).
+
 ## [0.7.0] - 2026-11-09
 
 ### Changed (#603)

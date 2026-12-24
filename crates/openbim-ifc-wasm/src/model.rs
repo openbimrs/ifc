@@ -30,6 +30,7 @@ mod resources;
 mod schedule;
 mod selector;
 mod structural;
+mod styles;
 mod table;
 mod types;
 mod units;

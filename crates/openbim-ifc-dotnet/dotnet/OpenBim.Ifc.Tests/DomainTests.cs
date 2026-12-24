@@ -393,4 +393,61 @@ public class DomainTests
         var wheels = found.Loads.Single(load => load.Id == 32);
         Assert.Equal(new[] { 1.0, 3.5 }, wheels.Locations.Select(at => at.Coordinates[0]));
     }
+
+    /// <summary>test/fixtures/synthetic-styles/styles_ifc4.ifc (#491).</summary>
+    private const string StylesIfc4 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic styles and layers fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('styles_ifc4.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Style0000000000000001',$,'Styles',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#7=IFCLOCALPLACEMENT($,#5);\n"
+        + "#8=IFCDIRECTION((0.,0.,1.));\n"
+        + "#10=IFCWALL('3Style0000000000000010',$,'W',$,$,#7,#11,$,$);\n"
+        + "#11=IFCPRODUCTDEFINITIONSHAPE($,$,(#12));\n"
+        + "#12=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#13));\n"
+        + "#13=IFCEXTRUDEDAREASOLID(#14,#5,#8,3.);\n"
+        + "#14=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,4.,0.3);\n"
+        + "#20=IFCSTYLEDITEM(#13,(#21,#30),'Painted');\n"
+        + "#21=IFCPRESENTATIONSTYLEASSIGNMENT((#22));\n"
+        + "#22=IFCSURFACESTYLE('Glass',.BOTH.,(#23));\n"
+        + "#23=IFCSURFACESTYLERENDERING(#24,0.6,IFCNORMALISEDRATIOMEASURE(0.8),$,$,$,#25,IFCSPECULAREXPONENT(64.),.PHONG.);\n"
+        + "#24=IFCCOLOURRGB('Sky',0.5,0.75,1.);\n"
+        + "#25=IFCCOLOURRGB($,1.,1.,1.);\n"
+        + "#26=IFCSURFACESTYLE('Render',.POSITIVE.,(#27));\n"
+        + "#27=IFCSURFACESTYLESHADING(#24,$);\n"
+        + "#30=IFCCURVESTYLE('Outline',$,IFCPOSITIVELENGTHMEASURE(0.0005),#31,.F.);\n"
+        + "#31=IFCDRAUGHTINGPREDEFINEDCOLOUR('red');\n"
+        + "#32=IFCFILLAREASTYLE('Hatched',(#33,#34),$);\n"
+        + "#33=IFCFILLAREASTYLEHATCHING(#30,IFCPOSITIVELENGTHMEASURE(0.01),$,$,45.);\n"
+        + "#34=IFCDRAUGHTINGPREDEFINEDCOLOUR('by layer');\n"
+        + "#35=IFCTEXTSTYLE('Notes',$,$,#36,$);\n"
+        + "#36=IFCTEXTSTYLEFONTMODEL('Notes',('Arial','sans-serif'),'italic',$,'700',IFCPOSITIVELENGTHMEASURE(0.0035));\n"
+        + "#40=IFCPRESENTATIONLAYERASSIGNMENT('A-WALL','Walls',(#12),'L1');\n"
+        + "#41=IFCPRESENTATIONLAYERWITHSTYLE('A-GLAZ',$,(#13),$,.T.,.F.,.F.,(#26));\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void StylesAndLayers()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(StylesIfc4));
+        var styles = model.Styles();
+        Assert.Equal(new ulong[] { 22, 30 }, styles.StyledItems[0].Styles);
+        var glass = styles.SurfaceStyles[0];
+        Assert.Equal(new[] { 0.5, 0.75, 1.0 }, glass.Colour!.Rgb);
+        Assert.Equal((0.6, 0.8), (glass.Transparency, glass.Rendering!.Diffuse!.Factor));
+        Assert.Null(glass.Rendering.Reflection);
+        Assert.Equal("red", styles.CurveStyles[0].Colour!.Name);
+        Assert.Equal(new[] { "Arial", "sans-serif" }, styles.TextStyles[0].FontFamily);
+        Assert.Equal(new bool?[] { null, true }, styles.Layers.Select(layer => layer.IsOn));
+    }
 }

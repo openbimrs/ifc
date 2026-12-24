@@ -2961,6 +2961,37 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_structural_analysis(OpenbimIfcModel mode
                                                             size_t *out_strings_required);
 
 /**
+ * Every presentation layer, styled item and surface, curve, fill and text
+ * style, as the file states them. One `Styles` record.
+ *
+ * `Styles`: layers (`LIST`), styled items (`LIST`), surface styles (`LIST`),
+ * curve styles (`LIST`), fill styles (`LIST`), text styles (`LIST`).
+ * `TextStyle`: id, name, font, font family (`LIST`), font style, font variant,
+ * font weight, font size. `FillStyle`: id, name, colour, fills (`LIST`), model
+ * or draughting. `CurveStyle`: id, name, colour, width, font, model or
+ * draughting. `SurfaceStyle`: id, name, side, colour, transparency, rendering,
+ * textures (`LIST`), elements (`LIST`). `SurfaceRendering`: id, reflectance
+ * method, diffuse, transmission, diffuse transmission, reflection, specular,
+ * specular highlight. `ColourOrFactor`: colour, factor. `StyleColour`: id,
+ * name, rgb (`LIST`). `StyledItem`: id, name, item, styles (`LIST`).
+ * `PresentationLayer`: id, name, description, identifier, items (`LIST`), is
+ * on, is frozen, is blocked, styles (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_styles(OpenbimIfcModel model,
+                                               OpenbimIfcValueNode *nodes,
+                                               size_t node_capacity,
+                                               size_t *out_nodes_required,
+                                               uint8_t *strings,
+                                               size_t string_capacity,
+                                               size_t *out_strings_required);
+
+/**
  * Every system as one `Systems` record: systems (`LIST` of `System`: id,
  * global id, type name, name, long name, predefined type, members,
  * serviced buildings, serviced facilities) and anomalies (`LIST` of

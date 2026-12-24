@@ -545,6 +545,18 @@ test("structural analysis crosses as one record (#491)", () => {
   assert.deepEqual(load(crane.load).locations.map((at) => at.coordinates), [[1], [3.5]]);
 });
 
+test("styles and layers cross as one record (#491)", () => {
+  const styles = openFixture("synthetic-styles/styles_ifc4.ifc").styles();
+  assert.deepEqual(styles.styledItems[0].styles, [22n, 30n]);
+  const [glass] = styles.surfaceStyles;
+  assert.deepEqual([glass.colour.rgb, glass.transparency], [[0.5, 0.75, 1], 0.6]);
+  assert.equal(glass.rendering.diffuse.factor, 0.8);
+  assert.equal(glass.rendering.reflection, undefined);
+  assert.equal(styles.curveStyles[0].colour.name, "red");
+  assert.deepEqual(styles.textStyles[0].fontFamily, ["Arial", "sans-serif"]);
+  assert.deepEqual(styles.layers.map((layer) => layer.isOn), [undefined, true]);
+});
+
 test("schedules, working days and the critical path (#491)", () => {
   const file = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

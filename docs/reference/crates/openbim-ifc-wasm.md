@@ -62,6 +62,7 @@ suites here cover only the JS conversion itself.
 | `sheet-xlsx` |  | `openbim-ifc-binding-core/sheet-xlsx` |
 | `spatial` | yes | `openbim-ifc-binding-core/spatial` |
 | `structural` | yes | `openbim-ifc-binding-core/structural` |
+| `styles` | yes | `openbim-ifc-binding-core/styles` |
 | `systems` | yes | `openbim-ifc-binding-core/systems` |
 | `unreachable` | yes | `openbim-ifc-binding-core/unreachable` |
 | `validate` | yes | `openbim-ifc-binding-core/validate` |

@@ -53,7 +53,9 @@ pub enum SurfaceSide {
 }
 
 impl SurfaceSide {
-    pub(crate) fn as_ifc(self) -> &'static str {
+    /// The token IFC writes for it.
+    #[must_use]
+    pub fn as_ifc(self) -> &'static str {
         match self {
             Self::Positive => "POSITIVE",
             Self::Negative => "NEGATIVE",
