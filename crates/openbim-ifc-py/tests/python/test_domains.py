@@ -147,6 +147,18 @@ class Domains(unittest.TestCase):
         )
         self.assertEqual([at.coordinates for at in loads[crane.load].locations], [(1.0,), (3.5,)])
 
+    def test_styles_and_layers(self):
+        styles = fixture("synthetic-styles/styles_ifc4.ifc").styles()
+        self.assertEqual(styles.styled_items[0].styles, (22, 30))
+        glass = styles.surface_styles[0]
+        self.assertEqual((glass.colour.rgb, glass.transparency), ((0.5, 0.75, 1.0), 0.6))
+        self.assertEqual(glass.rendering.diffuse.factor, 0.8)
+        self.assertIsNone(glass.rendering.reflection)
+        self.assertEqual(styles.curve_styles[0].colour.name, "red")
+        self.assertEqual(styles.fill_styles[0].colour.rgb, ())
+        self.assertEqual(styles.text_styles[0].font_family, ("Arial", "sans-serif"))
+        self.assertEqual([layer.is_on for layer in styles.layers], [None, True])
+
     def test_schedules_working_days_and_the_critical_path(self):
         printed = []
         print = printed.append  # noqa: A001

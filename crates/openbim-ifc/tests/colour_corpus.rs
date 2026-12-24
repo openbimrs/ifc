@@ -287,6 +287,7 @@ const EXPECTED: &[(&str, u64)] = &[
         "synthetic-structural/structural_ifc4.ifc",
         0x4aa10e4807ebfc3d,
     ),
+    ("synthetic-styles/styles_ifc4.ifc", 0x87a32d50ea40de40),
     (
         "synthetic-surfaces/advanced_brep_3d_edges_ifc4.ifc",
         0xa6edbb00a6147cc5,

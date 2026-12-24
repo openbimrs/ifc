@@ -12,6 +12,7 @@ mod rgb;
 mod select;
 
 pub(crate) use predefined::colour_rgb_of;
+pub use predefined::draughting_rgb;
 pub use rgb::ColourRgb;
 pub(crate) use select::optional_colour_or_factor;
 pub use select::ColourOrFactor;

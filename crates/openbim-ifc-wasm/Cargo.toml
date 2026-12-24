@@ -55,7 +55,7 @@ default = [
     "ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3",
     "ifcxml", "zip", "validate", "validate-express", "unreachable",
     "properties", "properties-write", "property-catalog-runtime",
-    "spatial", "classification", "material", "systems", "cost", "schedule", "structural", "resources", "governance", "georef",
+    "spatial", "classification", "material", "systems", "cost", "schedule", "styles", "structural", "resources", "governance", "georef",
     "author", "placements",
 ]
 ifc2x3 = ["openbim-ifc-binding-core/ifc2x3"]
@@ -93,6 +93,7 @@ material = ["openbim-ifc-binding-core/material"]
 systems = ["openbim-ifc-binding-core/systems"]
 cost = ["openbim-ifc-binding-core/cost"]
 schedule = ["openbim-ifc-binding-core/schedule"]
+styles = ["openbim-ifc-binding-core/styles"]
 structural = ["openbim-ifc-binding-core/structural"]
 resources = ["openbim-ifc-binding-core/resources"]
 governance = ["openbim-ifc-binding-core/governance"]

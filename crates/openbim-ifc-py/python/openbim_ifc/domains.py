@@ -2020,6 +2020,188 @@ class StructuralAnalysis:
     loads: Tuple[StructuralLoad, ...]
 
 
+@dataclass(frozen=True)
+class PresentationLayer:
+    """An ``IfcPresentationLayerAssignment``, with or without a style."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: str
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identifier``.
+    identifier: Optional[str]
+    #: ``AssignedItems``: representations and representation items.
+    items: Tuple[int, ...]
+    #: ``LayerOn``; only of an ``IfcPresentationLayerWithStyle``, as the next
+    #: three.
+    is_on: Optional[bool]
+    #: ``LayerFrozen``.
+    is_frozen: Optional[bool]
+    #: ``LayerBlocked``.
+    is_blocked: Optional[bool]
+    #: ``LayerStyles``.
+    styles: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StyledItem:
+    """An ``IfcStyledItem``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: The ``IfcRepresentationItem`` it styles; none when it styles a material.
+    item: Optional[int]
+    #: Its styles, those of an ``IfcPresentationStyleAssignment`` in its place.
+    styles: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StyleColour:
+    """An ``IfcColour``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``: of a predefined colour, such as ``red``, what it is.
+    name: Optional[str]
+    #: Red, green and blue, 0 to 1; empty for a colour the file only names, such as
+    #: ``by layer``.
+    rgb: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class ColourOrFactor:
+    """An ``IfcColourOrFactor``: one of the two."""
+
+    #: A colour of its own.
+    colour: Optional[StyleColour]
+    #: A factor of the surface colour.
+    factor: Optional[float]
+
+
+@dataclass(frozen=True)
+class SurfaceRendering:
+    """The reflectance data of an ``IfcSurfaceStyleRendering``."""
+
+    #: Its entity id.
+    id: int
+    #: ``ReflectanceMethod``, such as ``PHONG``.
+    reflectance_method: str
+    #: ``DiffuseColour``.
+    diffuse: Optional[ColourOrFactor]
+    #: ``TransmissionColour``.
+    transmission: Optional[ColourOrFactor]
+    #: ``DiffuseTransmissionColour``.
+    diffuse_transmission: Optional[ColourOrFactor]
+    #: ``ReflectionColour``.
+    reflection: Optional[ColourOrFactor]
+    #: ``SpecularColour``.
+    specular: Optional[ColourOrFactor]
+    #: ``SpecularHighlight``: an exponent or a roughness, typed.
+    specular_highlight: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class SurfaceStyle:
+    """An ``IfcSurfaceStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Side``: ``POSITIVE``, ``NEGATIVE`` or ``BOTH``.
+    side: str
+    #: ``SurfaceColour`` of its shading or rendering.
+    colour: Optional[StyleColour]
+    #: ``Transparency``: 0 opaque, 1 clear.
+    transparency: Optional[float]
+    #: Its ``IfcSurfaceStyleRendering``.
+    rendering: Optional[SurfaceRendering]
+    #: ``IfcSurfaceTexture``s of its ``IfcSurfaceStyleWithTextures``.
+    textures: Tuple[int, ...]
+    #: ``Styles``: every element, those above and lighting, refraction or an
+    #: external style.
+    elements: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class CurveStyle:
+    """An ``IfcCurveStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``CurveColour``.
+    colour: Optional[StyleColour]
+    #: ``CurveWidth``, typed, or a reference to a measure with a unit.
+    width: Optional["Value"]
+    #: ``CurveFont``: a reference to a font, its scaling or a predefined one.
+    font: Optional["Value"]
+    #: ``ModelOrDraughting``; not in IFC2X3.
+    model_or_draughting: Optional[bool]
+
+
+@dataclass(frozen=True)
+class FillStyle:
+    """An ``IfcFillAreaStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: The solid colour among its fills.
+    colour: Optional[StyleColour]
+    #: ``FillStyles``: every fill, the colour and hatchings, tiles or external
+    #: ones.
+    fills: Tuple[int, ...]
+    #: ``ModelOrDraughting`` (IFC4X3 ``ModelorDraughting``); not in IFC2X3.
+    model_or_draughting: Optional[bool]
+
+
+@dataclass(frozen=True)
+class TextStyle:
+    """An ``IfcTextStyle`` with its ``IfcTextStyleFontModel``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``TextFontStyle``: the font it names.
+    font: int
+    #: ``FontFamily``: the names to try, in order; empty for an external font.
+    font_family: Tuple[str, ...]
+    #: ``FontStyle``, such as ``italic``.
+    font_style: Optional[str]
+    #: ``FontVariant``, such as ``small-caps``.
+    font_variant: Optional[str]
+    #: ``FontWeight``, such as ``700``.
+    font_weight: Optional[str]
+    #: ``FontSize``, typed.
+    font_size: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class Styles:
+    """Every style and layer the file states, each list in file order."""
+
+    #: ``IfcPresentationLayerAssignment``s.
+    layers: Tuple[PresentationLayer, ...]
+    #: ``IfcStyledItem``s.
+    styled_items: Tuple[StyledItem, ...]
+    #: ``IfcSurfaceStyle``s.
+    surface_styles: Tuple[SurfaceStyle, ...]
+    #: ``IfcCurveStyle``s.
+    curve_styles: Tuple[CurveStyle, ...]
+    #: ``IfcFillAreaStyle``s.
+    fill_styles: Tuple[FillStyle, ...]
+    #: ``IfcTextStyle``s.
+    text_styles: Tuple[TextStyle, ...]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -2053,6 +2235,16 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        PresentationLayer,
+        StyledItem,
+        StyleColour,
+        ColourOrFactor,
+        SurfaceRendering,
+        SurfaceStyle,
+        CurveStyle,
+        FillStyle,
+        TextStyle,
+        Styles,
         AnalysisModel,
         LoadGroup,
         ResultGroup,
