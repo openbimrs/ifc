@@ -3,8 +3,8 @@
 use ifc_model::{EntityId, Value};
 
 use super::{
-    AssignTypeOptions, CopyPolicy, CopyProductOptions, OwnerHistoryOp, PurgeOptions,
-    ReassignClassOptions, RelateOptions, RemoveProductOptions,
+    AssignTypeOptions, CopyPolicy, CopyProductOptions, OwnerHistoryOp, PlacementChildren,
+    PlacementFrame, PurgeOptions, ReassignClassOptions, RelateOptions, RemoveProductOptions,
 };
 
 /// Attribute values by name, in the order the caller set them. Names match
@@ -243,6 +243,35 @@ pub enum AuthorOp {
         /// Local Z and local X; both or neither (`AxisAndRefDirProvision`),
         /// not parallel.
         axes: Option<([f64; 3], [f64; 3])>,
+    },
+    /// Put a product where a matrix says (#484). Produces its
+    /// `ObjectPlacement`.
+    ///
+    /// The product's `IfcLocalPlacement` keeps its `PlacementRelTo` and gets a
+    /// new `RelativePlacement`; one that other products have as theirs is left
+    /// alone and the product gets its own. A product without a placement gets
+    /// an absolute one. The previous `RelativePlacement` goes when nothing else
+    /// uses it. The representation context's `WorldCoordinateSystem` is not
+    /// part of a placement and not of this matrix.
+    ///
+    /// Refused: `NotA` for an entity that is no `IfcProduct`;
+    /// `InvalidPlacement` for a matrix that is not a rigid, right-handed
+    /// motion (a scale or a mirror has no `IfcAxis2Placement3D`);
+    /// `UnsupportedRebase` for a chain through a placement that is no
+    /// `IfcLocalPlacement` over an `IfcAxis2Placement3D`.
+    PlaceProduct {
+        /// The product to move.
+        product: EntityId,
+        /// Rows of the 4x4 matrix that takes a point of the product's frame
+        /// to `frame`: columns 0 to 2 are its axes, column 3 its origin in the
+        /// project's length unit (in metres in an SI batch), the last row
+        /// `0 0 0 1`. The axes may be off by rounding, 1e-6; they are written
+        /// orthonormal.
+        matrix: [[f64; 4]; 4],
+        /// What the matrix is relative to.
+        frame: PlacementFrame,
+        /// What happens to the placements relative to it.
+        children: PlacementChildren,
     },
     /// Create an `IfcOwnerHistory` with the person, organization and
     /// application it records, through `ifc-author`. Produces the owner
@@ -489,6 +518,9 @@ impl AuthorOp {
             }
             | Self::ReassignClass { entity, .. }
             | Self::RemoveProduct {
+                product: entity, ..
+            }
+            | Self::PlaceProduct {
                 product: entity, ..
             } => ids.push(entity),
             Self::Project { owner_history, .. } | Self::TypeObject { owner_history, .. } => {

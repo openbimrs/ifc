@@ -514,7 +514,11 @@ impl Planner<'_, '_> {
         Ok(previous)
     }
 
-    fn parent_placement(&self, kinds: &Kinds<'_>, placement: EntityId) -> Option<EntityId> {
+    pub(super) fn parent_placement(
+        &self,
+        kinds: &Kinds<'_>,
+        placement: EntityId,
+    ) -> Option<EntityId> {
         self.view
             .get(placement)
             .and_then(|entity| kinds.reference(entity, "PlacementRelTo"))
@@ -522,7 +526,7 @@ impl Planner<'_, '_> {
 
     /// The transform an `IfcLocalPlacement` applies relative to its
     /// parent, with the `IfcAxis2Placement3D` it reads it from.
-    fn local_transform(
+    pub(super) fn local_transform(
         &self,
         kinds: &Kinds<'_>,
         placement: EntityId,

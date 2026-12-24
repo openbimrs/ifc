@@ -442,6 +442,34 @@ impl OwnerHistoryOp {
     }
 }
 
+/// What the matrix of [`AuthorOp::PlaceProduct`](super::AuthorOp::PlaceProduct)
+/// is relative to (#484).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum PlacementFrame {
+    /// The world: the end of the `PlacementRelTo` chain.
+    #[default]
+    World,
+    /// The placement the product's own is relative to, or the world when it is
+    /// absolute.
+    Parent,
+}
+
+/// What happens to the placements relative to a product's when
+/// [`AuthorOp::PlaceProduct`](super::AuthorOp::PlaceProduct) moves it (#484).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum PlacementChildren {
+    /// They move with it: `PlacementRelTo` means that, and nothing else is
+    /// written.
+    #[default]
+    Follow,
+    /// They keep their place in the world: each is re-based. Openings,
+    /// projections and the other `IfcFeatureElement`s of the product still
+    /// move with it, since they are part of its shape.
+    Stay,
+}
+
 /// Where [`AuthorOp::CopyProduct`](super::AuthorOp::CopyProduct) puts the
 /// copy (#479).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

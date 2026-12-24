@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#484)
+
+- `AuthorOp::PlaceProduct`: a product put where a 4x4 matrix says, relative to the world or to its parent placement, written as an orthonormal `IfcAxis2Placement3D` in the project's units (metres in an SI batch). What hangs from its placement follows, or keeps its place in the world with `PlacementChildren::Stay`; openings and other feature elements always follow. A shared placement is left to the products that share it. A matrix that scales, shears or mirrors is `InvalidPlacement`.
+
+Semver: minor (additive).
+
 ### Changed (breaking) (#567)
 
 - Property edits create a `Pset_` or `Qto_` set only when the release's catalog holds one of that name (exactly spelled) and it applies to the object: its entity or a supertype, a type object standing for its occurrences, narrowed to the `PredefinedType` the object or its type states. Otherwise the edit is `PropertyEditFailure::Template`, naming what the set applies to. Sets the object or its type already states stay editable, and a set the catalog lists without any entity is not checked. A set of your own needs a name without the reserved prefix.

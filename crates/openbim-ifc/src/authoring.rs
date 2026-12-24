@@ -39,7 +39,8 @@
 //!
 //! - **Converted:** the attribute values of `Create`, `Edit`, `ReassignClass`,
 //!   `Project`, `Spatial`, `Product` and `TypeObject`, a `Placement`'s
-//!   location (its axes are directions) and a `CopyProduct`'s
+//!   location (its axes are directions), the origin of a `PlaceProduct`'s
+//!   matrix and a `CopyProduct`'s
 //!   [`CopyPlacement::Offset`]. Each goes into the unit that applies: the
 //!   explicit unit of the property, quantity or `IfcMeasureWithUnit` the
 //!   number belongs to, else the project unit of its measure. Numbers the
@@ -143,6 +144,7 @@ mod options;
 mod overlay;
 mod owner;
 mod place;
+mod place_product;
 mod plan;
 mod propagate;
 mod purge;
@@ -165,8 +167,8 @@ pub use error::{AuthoringError, AuthoringFailure};
 pub use op::{AuthorOp, NamedValues};
 pub use options::{
     AppendOptions, AssignTypeOptions, CopyPlacement, CopyPolicy, CopyProductOptions, GlobalIdMode,
-    LayerAxis, OwnerHistoryOp, PredefinedTypeMode, PurgeOptions, ReassignClassOptions,
-    RelateOptions, RemoveProductOptions, ReuseOptions,
+    LayerAxis, OwnerHistoryOp, PlacementChildren, PlacementFrame, PredefinedTypeMode, PurgeOptions,
+    ReassignClassOptions, RelateOptions, RemoveProductOptions, ReuseOptions,
 };
 pub use report::{
     CopiedEntity, CopyReport, KeepReason, KeptEntity, ReassignReport, RelationshipConflict,

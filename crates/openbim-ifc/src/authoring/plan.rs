@@ -175,6 +175,12 @@ impl<'m, 's> Planner<'m, 's> {
                 location,
                 axes,
             } => Some(self.placement(relative_to, location, axes)?),
+            AuthorOp::PlaceProduct {
+                product,
+                matrix,
+                frame,
+                children,
+            } => Some(self.place_product(product, &matrix, frame, children)?),
             AuthorOp::OwnerHistory(fields) => Some(self.owner_history(&fields)?),
             AuthorOp::ShapeRepresentation {
                 context,

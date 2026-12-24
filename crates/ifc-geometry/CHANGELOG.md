@@ -12,6 +12,10 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Tests (#453)
+
+- `tests/mapped_operators.rs` pins mapped swept solids under mirroring and non-uniform `IfcCartesianTransformationOperator3D`s: volume, centroid, bounds and a right side out surface against closed forms. They already lowered exactly, through a non-rigid instance.
+
 ### Changed
 
 - With `compile`: `axiolid-mesh-compile` 0.3.63, `axiolid-model` 0.3.20, `axiolid-reference` 0.3.23 and, for the reference backend, `axiolid-construct` 0.4.3. The deviation of a body clipped by a triangular bounded half-space is certified within the request again instead of a sound bound of 1.03 m (#739, axiolid/kernel#523). A reversed face's loop is read about the face's normal (axiolid/kernel#531), and faces that close across a collapsed edge or lie between two poles mesh (axiolid/kernel#499, axiolid/kernel#500).

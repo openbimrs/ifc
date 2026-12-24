@@ -42,7 +42,8 @@
 //! [`AuthoringOptions`] with [`InputUnits::Si`] does the same for
 //! `apply_authoring_with` and `stage_authoring_with` (feature `authoring`).
 //! It converts the attribute values of `Create`, `Edit`, `ReassignClass`,
-//! `Project`, `Spatial`, `Product` and `TypeObject`, a `Placement` location
+//! `Project`, `Spatial`, `Product` and `TypeObject`, a `Placement` location,
+//! the origin of a `PlaceProduct` matrix
 //! and a `CopyProduct` offset; values the planner derives or copies are
 //! already in the model's units. The rules, and what is refused, are in the
 //! `authoring` module documentation ("SI input"). One difference from
