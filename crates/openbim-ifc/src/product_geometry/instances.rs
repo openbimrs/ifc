@@ -89,9 +89,9 @@ impl InstancedProduct {
 ///
 /// ```no_run
 /// # use ifc_model::Model;
-/// # fn draw(_: &openbim_ifc::SharedTriangles, _: &openbim_ifc::geometry::Transform) {}
+/// # fn draw(_: &ifc::SharedTriangles, _: &ifc::geometry::Transform) {}
 /// # fn demo(model: &Model) {
-/// let bodies = openbim_ifc::product_instances(model, None);
+/// let bodies = ifc::product_instances(model, None);
 /// for (product, body) in &bodies.products {
 ///     match body {
 ///         Ok(body) if body.is_shared() => {
@@ -102,7 +102,7 @@ impl InstancedProduct {
 ///             }
 ///         }
 ///         // Its own items or openings: one mesh of its own.
-///         _ => drop(openbim_ifc::product_meshes(model, Some(&[*product]))),
+///         _ => drop(ifc::product_meshes(model, Some(&[*product]))),
 ///     }
 /// }
 /// # }
