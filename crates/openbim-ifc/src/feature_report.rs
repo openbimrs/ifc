@@ -33,6 +33,8 @@ pub fn compiled_features() -> Vec<&'static str> {
     features.push("properties");
     #[cfg(feature = "selector")]
     features.push("selector");
+    #[cfg(feature = "recipe")]
+    features.push("recipe");
     #[cfg(feature = "sheet")]
     features.push("sheet");
     #[cfg(feature = "sheet-xlsx")]

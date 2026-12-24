@@ -29,6 +29,7 @@ mod products;
 mod removal;
 mod resources;
 mod schedule;
+mod schema_info;
 mod selector;
 mod structural;
 mod styles;

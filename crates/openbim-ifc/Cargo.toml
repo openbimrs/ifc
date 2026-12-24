@@ -55,6 +55,7 @@ ifc4x1 = "The schema API with the bundled IFC4X1 FINAL table."
 ifc4x2 = "The schema API with the bundled IFC4X2 FINAL table."
 ifc4x3 = "The schema API with the bundled IFC4X3 ADD2 table."
 js-random = "Random `GlobalId`s (`new_guid`) and batch seeds (`fresh_seed`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; without it both refuse there; native targets always have them."
+recipe = "Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed."
 sheet = "Tables of values by path (`ifc::sheet`, #474): export selected entities by attribute, property, quantity and relation paths as CSV or TSV, and import a table back by `GlobalId` or id as one checked transaction, with a planned diff and typed refusals by row and column."
 sheet-xlsx = "`sheet` with XLSX workbooks too, through the pure-Rust `rust_xlsxwriter` (write) and `calamine` (read) crates."
 selector = "The selector query language (`ifc::selector`, grammar 1.0): filter elements by class, `GlobalId`, attribute, property, type, material, classification, location and group, with typed parse errors carrying byte spans; read and write values by path (`type.Name`, `Pset_WallCommon.FireRating`) through a checked transaction. Property facets need `properties` too."
@@ -165,6 +166,9 @@ ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc
 ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-alignment?/ifc4x1", "ifc-structural?/ifc4x1", "ifc-resource?/ifc4x1", "ifc-control?/ifc4x1", "ifc-constraint?/ifc4x1", "ifc-approval?/ifc4x1", "ifc-schedule?/ifc4x1", "ifc-georef?/ifc4x1"]
 ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-alignment?/ifc4x2", "ifc-structural?/ifc4x2", "ifc-resource?/ifc4x2", "ifc-control?/ifc4x2", "ifc-constraint?/ifc4x2", "ifc-approval?/ifc4x2", "ifc-schedule?/ifc4x2", "ifc-georef?/ifc4x2"]
 ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-alignment?/ifc4x3", "ifc-structural?/ifc4x3", "ifc-resource?/ifc4x3", "ifc-control?/ifc4x3", "ifc-constraint?/ifc4x3", "ifc-approval?/ifc4x3", "ifc-schedule?/ifc4x3", "ifc-georef?/ifc4x3"]
+# Recipes that change a whole model (#471): new GlobalIds, moving everything,
+# the origin of the representation contexts.
+recipe = ["schema-api", "geometry-select", "georef", "properties"]
 # The schema API (`Schema`, `SchemaVersion`, `schema::for_version`) without
 # choosing a release; every release feature implies it.
 schema-api = ["dep:ifc-schema", "ifc-template-catalog?/schema"]
@@ -282,7 +286,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "recipe", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production

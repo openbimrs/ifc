@@ -432,6 +432,21 @@ order. Refusals as for `openbim_ifc_v0_1_entity_type_object`
 **Safety.**
 As for `openbim_ifc_v0_1_model_ids`.
 
+### `openbim_ifc_v0_1_entity_referenced_entities`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_entity_referenced_entities(OpenbimIfcModel model, uint64_t id, size_t max_depth, uint64_t *buffer, size_t capacity, size_t *out_required);
+```
+
+Every entity that entity `id` references, directly or through others,
+nearest first and each once, without `id` itself. `max_depth` 1 stops at the
+direct ones; `SIZE_MAX` follows every reference. Needs no schema.
+
+`MissingEntity`; `MissingReference` when one of them is not in the file.
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_ids`.
+
 ### `openbim_ifc_v0_1_entity_remove`
 
 ```c
@@ -1256,6 +1271,24 @@ conformant file. `UnsupportedSchema`.
 **Safety.**
 `out_count` valid for one write; otherwise as for
 `openbim_ifc_v0_1_entity_attribute`.
+
+### `openbim_ifc_v0_1_model_entity_info`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_entity_info(OpenbimIfcModel model, const uint8_t *type_name, size_t type_len, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+Entity type `type_name` (any case) in the declared release: its supertypes,
+subtypes and attributes. One `EntityInfo` record.
+
+`EntityInfo`: name, is abstract, supertypes (`LIST`), subtypes (`LIST`),
+attributes (`LIST`), inverse attributes (`LIST`).
+
+`InvalidValue` for a name the release does not define so;
+`UnsupportedSchema`.
+
+**Safety.**
+As for `openbim_ifc_v0_1_entity_attribute_by_name`.
 
 ### `openbim_ifc_v0_1_model_export_table`
 
@@ -2227,6 +2260,24 @@ serviced buildings, serviced facilities) and anomalies (`LIST` of
 
 **Safety.**
 As for `openbim_ifc_v0_1_entity_attribute`.
+
+### `openbim_ifc_v0_1_model_type_info`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_type_info(OpenbimIfcModel model, const uint8_t *type_name, size_t type_len, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+Type `type_name` (any case) in the declared release: the values of an
+enumeration, the members of a select, or what a defined type is. One
+`TypeInfo` record.
+
+`TypeInfo`: name, kind, items (`LIST`), definition.
+
+`InvalidValue` for a name the release does not define so;
+`UnsupportedSchema`.
+
+**Safety.**
+As for `openbim_ifc_v0_1_entity_attribute_by_name`.
 
 ### `openbim_ifc_v0_1_model_undo`
 

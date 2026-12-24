@@ -469,6 +469,10 @@ pub mod selector;
 // itself on `sheet` with an inner `#![cfg]`.
 pub mod sheet;
 
+// Changes to a whole model as one checked step each (#471). The module gates
+// itself on `recipe` with an inner `#![cfg]`.
+pub mod recipe;
+
 // ifcZIP (#450): a STEP or ifcXML model in a ZIP archive, `IfcZipCodec`
 // and its typed refusals. It wraps both codecs, siblings that never depend
 // on each other, so it lives in this orchestration layer. The signature

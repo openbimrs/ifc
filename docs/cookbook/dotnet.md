@@ -343,6 +343,65 @@ them all. `IfcModel.NewGuid()` draws an RFC 9562 version-4 UUID from the
 operating system; `IfcModel.NameBasedGuid(parts)` is version 8, the same
 for the same parts in every binding. Both are IFC's 22-character form.
 
+## Read alignments
+
+The alignments of an IFC4X3 model with their segments and stationing, read
+from `test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc`. That file is
+in millimetres and degrees; the answer is in metres and radians.
+
+<!-- SNIPPET:cookbook-dotnet-alignments -->
+
+```csharp
+foreach (var alignment in model.Alignments()) // metres and radians
+{
+    Print(alignment.Name);
+    foreach (var segment in alignment.Horizontal)
+    {
+        Print($"{segment.PredefinedType} {segment.Length}");
+    }
+    foreach (var station in alignment.Stations)
+    {
+        Print($"{station.Distance}: {station.Station}");
+    }
+}
+// Railway
+// LINE 100
+// CLOTHOID 60
+// CIRCULARARC 0      the zero-length end IFC4X3 asks for
+// 0: 1000
+// 50: 2000           a station equation: it jumps here
+// Track 2            uses the horizontal layout of its parent
+```
+
+<!-- /SNIPPET -->
+
+The other domain views work the same way, one call and a record to walk:
+`Schedule()`, `Resources()`, `StructuralAnalysis()`, `Styles()`,
+`Approvals()`, `Constraints()` and `Controls()`.
+
+## Ask the schema and follow references
+
+What the release a file declares says about a type, and every entity another
+one needs, read from the same file:
+
+<!-- SNIPPET:cookbook-dotnet-schema -->
+
+```csharp
+var info = model.EntityInfo("IfcAlignment"); // in the release the file declares
+Print(string.Join(", ", info.Supertypes.Take(2))); // IfcLinearPositioningElement, IfcPositioningElement
+Print(string.Join(", ", info.Attributes.Where(a => !a.Optional).Select(a => a.Name))); // GlobalId
+Print(string.Join(", ", model.TypeInfo("IfcAlignmentTypeEnum").Items)); // USERDEFINED, NOTDEFINED
+
+Print(string.Join(", ", model.ReferencedEntities(35))); // 38, all that segment #35 needs
+```
+
+<!-- /SNIPPET -->
+
+`EntityInfo(name)` describes an entity, `TypeInfo(name)` an enumeration,
+select or defined type; a name the release lacks is refused with
+`invalid-value`. `ReferencedEntities(id)` lists the nearest first and each
+entity once, and can stop after a number of steps.
+
 ## Select entities and read values by path
 
 A [selector](/guide/selectors) picks entities by class, attribute,

@@ -586,6 +586,93 @@ none. `openbim_ifc_v0_1_new_guid` draws an RFC 9562 version-4 UUID from
 the operating system; `openbim_ifc_v0_1_name_based_guid` is version 8, the
 same for the same parts in every binding. Both need no model.
 
+## Read alignments
+
+The alignments of an IFC4X3 model with their segments and stationing, read
+from `test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc`. That file is
+in millimetres and degrees; the answer is in metres and radians.
+
+<!-- SNIPPET:cookbook-c-alignments -->
+
+```c
+size_t count = 0, nodes = 0, strings = 0;
+openbim_ifc_v0_1_model_alignments(model, &count, NULL, 0, &nodes, NULL, 0, &strings);
+Tape t = tape_alloc(nodes, strings);
+if (openbim_ifc_v0_1_model_alignments(model, &count, t.nodes, nodes, &nodes, t.strings, strings,
+                                      &strings) != OPENBIM_IFC_STATUS_OK) {
+  print_error(model); /* not IFC4X3, or an alignment that contradicts itself */
+  tape_free(&t);
+  return 1;
+}
+/* An Alignment record: name is field 2, horizontal 6, stations 10.
+ * A HorizontalSegment: type is field 1, length 6 (metres).
+ * An AlignmentStation: distance is field 1, station 2. */
+for (size_t a = 0, alignment = 1; a < count; a++, alignment = tape_next(&t, alignment)) {
+  printf("%.*s\n", TAPE_STR(&t, tape_field(&t, alignment, 2)));
+  size_t list = tape_field(&t, alignment, 6), item = list + 1;
+  for (uint32_t i = 0; i < t.nodes[list].child_count; i++, item = tape_next(&t, item)) {
+    printf("%.*s %g\n", TAPE_STR(&t, tape_field(&t, item, 1)),
+           t.nodes[tape_field(&t, item, 6)].real_value);
+  }
+  list = tape_field(&t, alignment, 10), item = list + 1;
+  for (uint32_t i = 0; i < t.nodes[list].child_count; i++, item = tape_next(&t, item)) {
+    printf("%g: %g\n", t.nodes[tape_field(&t, item, 1)].real_value,
+           t.nodes[tape_field(&t, item, 2)].real_value);
+  }
+}
+tape_free(&t);
+/* Railway
+ * LINE 100
+ * CLOTHOID 60
+ * CIRCULARARC 0    the zero-length end IFC4X3 asks for
+ * 0: 1000
+ * 50: 2000         a station equation: it jumps here
+ * Track 2          uses the horizontal layout of its parent */
+```
+
+<!-- /SNIPPET -->
+
+The `schedule`, `resources`, `structural_analysis`, `styles`, `approvals`,
+`constraints` and `controls` exports work the same way: one call,
+one record to walk.
+
+## Ask the schema and follow references
+
+What the release a file declares says about a type, and every entity another
+one needs, read from the same file:
+
+<!-- SNIPPET:cookbook-c-schema -->
+
+```c
+/* The answers are those of the release the file declares. */
+const uint8_t *type = (const uint8_t *)"IfcAlignmentTypeEnum";
+size_t type_len = strlen((const char *)type), nodes = 0, strings = 0;
+openbim_ifc_v0_1_model_type_info(model, type, type_len, NULL, 0, &nodes, NULL, 0, &strings);
+Tape t = tape_alloc(nodes, strings);
+if (openbim_ifc_v0_1_model_type_info(model, type, type_len, t.nodes, nodes, &nodes, t.strings,
+                                     strings, &strings) != OPENBIM_IFC_STATUS_OK) {
+  print_error(model); /* INVALID_VALUE: the release has no such type */
+  tape_free(&t);
+  return 1;
+}
+tape_print(&t, tape_field(&t, 0, 2)); /* items: (USERDEFINED, NOTDEFINED) */
+tape_free(&t);
+
+uint64_t needed[16];
+size_t count = 0;
+openbim_ifc_v0_1_entity_referenced_entities(model, 35, SIZE_MAX, needed, 16, &count);
+for (size_t i = 0; i < count; i++) printf(" #%llu", (unsigned long long)needed[i]);
+/* #38, all that segment #35 needs */
+```
+
+<!-- /SNIPPET -->
+
+`openbim_ifc_v0_1_model_entity_info` describes an entity,
+`openbim_ifc_v0_1_model_type_info` an enumeration, select or defined type;
+a name the release lacks is refused with `invalid-value`.
+`openbim_ifc_v0_1_entity_referenced_entities` lists the nearest first and
+each entity once, and can stop after a number of steps.
+
 ## Select entities and read values by path
 
 A [selector](/guide/selectors) picks entities by class, attribute,
