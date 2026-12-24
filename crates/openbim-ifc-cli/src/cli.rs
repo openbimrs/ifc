@@ -54,6 +54,10 @@ pub(crate) enum Command {
     /// Convert the model's length unit, rescaling every length, area and
     /// volume, and write it as STEP.
     ConvertUnits(ConvertUnitsArgs),
+    /// Find what is wrong with valid models beside a reference: stated
+    /// origins, positions, turns, units, sites and storeys (exit 1 on
+    /// findings), and fix one of them.
+    Doctor(DoctorArgs),
     /// Change the whole model by a recipe: purge it, give it new GlobalIds,
     /// move it or its origin, reset the origin of its contexts, extract
     /// elements, join other models or split it by storey.
@@ -424,6 +428,33 @@ pub(crate) struct ConvertUnitsArgs {
     pub(crate) force: bool,
     #[command(flatten)]
     pub(crate) input_options: InputArgs,
+}
+
+/// `doctor`.
+#[derive(Debug, Args)]
+pub(crate) struct DoctorArgs {
+    /// The files to examine. With several, the first is taken to be right
+    /// and the others are compared with it.
+    #[arg(required = true)]
+    pub(crate) files: Vec<PathBuf>,
+    /// The file that is right; all `files` are compared with it.
+    #[arg(long, value_name = "FILE")]
+    pub(crate) reference: Option<PathBuf>,
+    /// Fix this problem of the one file examined, by the code the report
+    /// gives; `PROBLEM:FIX` where several fixes fit.
+    #[arg(long, value_name = "PROBLEM", requires = "output")]
+    pub(crate) fix: Option<String>,
+    /// The file to write the fixed model to.
+    #[arg(short, long, value_name = "FILE", requires = "fix")]
+    pub(crate) output: Option<PathBuf>,
+    /// Replace the output file if it exists.
+    #[arg(long)]
+    pub(crate) force: bool,
+    /// Report format.
+    #[arg(long, value_enum, default_value_t = TextFormat::Human)]
+    pub(crate) format: TextFormat,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
 }
 
 /// `patch`.

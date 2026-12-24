@@ -8,7 +8,7 @@ use ifc_schema::Schema;
 use super::{all, slot};
 
 /// The entities `attribute` of `id` references, one or a list.
-pub(super) fn ends(model: &Model, schema: &Schema, id: EntityId, attribute: &str) -> Vec<EntityId> {
+pub(crate) fn ends(model: &Model, schema: &Schema, id: EntityId, attribute: &str) -> Vec<EntityId> {
     let mut found = Vec::new();
     if let Some(value) = value(model, schema, id, attribute) {
         value.for_each_ref(&mut |id| found.push(id));
@@ -17,7 +17,7 @@ pub(super) fn ends(model: &Model, schema: &Schema, id: EntityId, attribute: &str
 }
 
 /// `attribute` of `id`, `None` when the release lacks it.
-pub(super) fn value<'m>(
+pub(crate) fn value<'m>(
     model: &'m Model,
     schema: &Schema,
     id: EntityId,
@@ -30,7 +30,7 @@ pub(super) fn value<'m>(
 }
 
 /// `(relationship, one end, other end)` of every relationship of `class`.
-pub(super) fn pairs(
+pub(crate) fn pairs(
     model: &Model,
     schema: &Schema,
     class: &str,
@@ -49,7 +49,7 @@ pub(super) fn pairs(
 
 /// What each object is part of or in: its whole, its spatial structure, the
 /// element an opening voids. The whole goes before the structure.
-pub(super) fn parents(model: &Model, schema: &Schema) -> BTreeMap<EntityId, EntityId> {
+pub(crate) fn parents(model: &Model, schema: &Schema) -> BTreeMap<EntityId, EntityId> {
     let mut found = BTreeMap::new();
     for (class, part, whole) in [
         ("IfcRelAggregates", "RelatedObjects", "RelatingObject"),
