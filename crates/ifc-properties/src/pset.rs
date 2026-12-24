@@ -65,7 +65,8 @@ pub use set::{
 };
 pub use template_authoring::{
     add_complex_property_template, add_complex_property_template_with_owner_history,
-    add_property_set_template, add_property_set_template_with_owner_history, attach_template,
+    add_property_set_template, add_property_set_template_with_owner_history,
+    add_simple_property_template, add_simple_property_template_with_owner_history, attach_template,
     attach_template_with_owner_history, attach_type, defines_by_template_slot,
-    defines_by_type_slot, pset_template_slot,
+    defines_by_type_slot, pset_template_slot, SimpleTemplateDraft,
 };

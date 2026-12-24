@@ -139,6 +139,7 @@ mod equivalence;
 mod error;
 mod identity;
 mod kinds;
+mod members;
 mod op;
 mod options;
 mod overlay;

@@ -247,6 +247,66 @@ pub enum AuthorOp {
         /// Whether to move a part out of its previous whole.
         options: RelateOptions,
     },
+    /// Nest `parts` under `parent`, in this order (#486). Produces the
+    /// `IfcRelNests`.
+    ///
+    /// Without `into` they get a relationship of their own, since a parent may
+    /// keep several (an element its ports, an alignment its layouts and its
+    /// referents). With it they are appended to that one, which must nest under
+    /// `parent`. A part nested elsewhere is refused unless
+    /// [`RelateOptions::replace`]; in IFC2X3 so is one that is aggregated, and
+    /// everywhere one that `parent` is itself nested under.
+    Nest {
+        /// The whole.
+        parent: EntityId,
+        /// The parts; at least one.
+        parts: Vec<EntityId>,
+        /// The `IfcRelNests` of `parent` to append to.
+        into: Option<EntityId>,
+        /// `OwnerHistory` of a new relationship.
+        owner_history: Option<EntityId>,
+        /// Whether to move a part out of its previous nesting.
+        options: RelateOptions,
+    },
+    /// Give an `IfcRelNests` its parts in another order (#486). Produces the
+    /// relationship. `parts` must be exactly the parts it nests.
+    ReorderNesting {
+        /// The `IfcRelNests`.
+        relationship: EntityId,
+        /// Its parts, in the new order.
+        parts: Vec<EntityId>,
+    },
+    /// Add members to an existing `IfcUnitAssignment`,
+    /// `IfcPresentationLayerAssignment` or `IfcRelAssigns` (such as
+    /// `IfcRelAssignsToGroup`) instead of creating another (#486). Produces
+    /// that entity; a member it holds already is skipped.
+    ///
+    /// Refused when a second unit of one type would be assigned
+    /// (`IfcCorrectUnitAssignment`), when an object would be assigned to itself
+    /// or contradicts `RelatedObjectsType`, and for a member of a type the
+    /// attribute does not take.
+    AddMembers {
+        /// The assignment.
+        to: EntityId,
+        /// The units, layered items or objects.
+        members: Vec<EntityId>,
+    },
+    /// Create a survey point (#486): an `IfcAnnotation` placed at `location`,
+    /// shown as one point. IFC4X3 marks it with `PredefinedType` `SURVEY`;
+    /// IFC2X3 and IFC4 have no such mark, so it is a plain annotation there.
+    /// Produces the annotation; contain it in a site with [`Self::Contain`].
+    SurveyPoint {
+        /// The `IfcGeometricRepresentationContext` of its shape.
+        context: EntityId,
+        /// Where it is, in the model's length unit.
+        location: [f64; 3],
+        /// The placement `location` is relative to; absolute when `None`.
+        relative_to: Option<EntityId>,
+        /// Attributes of the annotation, such as `Name`.
+        attributes: NamedValues,
+        /// `OwnerHistory` of the annotation.
+        owner_history: Option<EntityId>,
+    },
     /// Create an `IfcLocalPlacement` with its `IfcAxis2Placement3D`,
     /// `IfcCartesianPoint` and, when given, `IfcDirection`s. Produces the
     /// local placement.
@@ -591,6 +651,39 @@ impl AuthorOp {
                 ids.extend(many.iter_mut());
                 ids.extend(owner_history.as_mut());
             }
+            Self::Nest {
+                parent,
+                parts,
+                into,
+                owner_history,
+                ..
+            } => {
+                ids.push(parent);
+                ids.extend(parts.iter_mut());
+                ids.extend(into.as_mut());
+                ids.extend(owner_history.as_mut());
+            }
+            Self::ReorderNesting {
+                relationship: one,
+                parts: many,
+            }
+            | Self::AddMembers {
+                to: one,
+                members: many,
+            } => {
+                ids.push(one);
+                ids.extend(many.iter_mut());
+            }
+            Self::SurveyPoint {
+                context,
+                relative_to,
+                owner_history,
+                ..
+            } => {
+                ids.push(context);
+                ids.extend(relative_to.as_mut());
+                ids.extend(owner_history.as_mut());
+            }
             Self::Placement { relative_to, .. } => ids.extend(relative_to.as_mut()),
             Self::ShapeRepresentation { context, items, .. } => {
                 ids.push(context);
@@ -630,6 +723,7 @@ impl AuthorOp {
             | Self::Project { attributes, .. }
             | Self::Spatial { attributes, .. }
             | Self::Product { attributes, .. }
+            | Self::SurveyPoint { attributes, .. }
             | Self::TypeObject { attributes, .. } => Some(attributes),
             _ => None,
         }

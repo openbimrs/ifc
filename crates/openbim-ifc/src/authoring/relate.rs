@@ -51,7 +51,15 @@ const CONTAINED: Relation = Relation {
     joins: false,
 };
 
-const AGGREGATES: Relation = Relation {
+pub(super) const NESTS: Relation = Relation {
+    type_name: "IFCRELNESTS",
+    entity: "IfcRelNests",
+    relating: "RelatingObject",
+    related: "RelatedObjects",
+    joins: false,
+};
+
+pub(super) const AGGREGATES: Relation = Relation {
     type_name: "IFCRELAGGREGATES",
     entity: "IfcRelAggregates",
     relating: "RelatingObject",
@@ -117,7 +125,7 @@ impl Planner<'_, '_> {
         Ok(relationship)
     }
 
-    fn relate(
+    pub(super) fn relate(
         &mut self,
         relation: &Relation,
         relating: EntityId,
@@ -182,7 +190,7 @@ impl Planner<'_, '_> {
     /// record. Later joins check the objects they add and append them in
     /// place, so typing N objects one at a time costs N appends, not N
     /// copies of a growing list (#587).
-    fn join(
+    pub(super) fn join(
         &mut self,
         relation: &Relation,
         relationship: EntityId,
