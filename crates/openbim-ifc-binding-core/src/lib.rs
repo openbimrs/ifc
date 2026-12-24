@@ -96,6 +96,7 @@ pub mod cost;
 mod error;
 pub mod geometry;
 pub mod georef;
+pub mod governance;
 pub mod header;
 pub mod history;
 pub mod ifczip;

@@ -273,6 +273,10 @@ at the call.
   applies, its own or its type's, or null.
 - **Systems.** `Systems()` returns a `SystemsView`: every `IfcSystem`
   with members and served structures, and the `SystemAnomaly`s.
+- **Approvals, constraints and controls.** `Approvals()`, `Constraints()` (metrics and
+  objectives) and `Controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
 - **Schedules.** `Schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `WorkingDays(calendar, from, to)` and
@@ -932,6 +936,9 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)` | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
 | `string OffsetWorkingDays(ulong calendar, string date, long days)` | The `days`-th working day after `date`, before it when negative; throws `out-of-range` when 100 years go by without another one. |
 | `CriticalPath CriticalPath(string start, ulong? schedule = null)` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task when null, when work can begin on `start` (`YYYY-MM-DD`). |
+| `IReadOnlyList<Approval> Approvals()` | Every approval, in file order. |
+| `IReadOnlyList<Constraint> Constraints()` | Every metric and objective, in id order. |
+| `IReadOnlyList<Control> Controls()` | Every permit, project order, action request and performance history, in id order. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

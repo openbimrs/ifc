@@ -51,6 +51,16 @@ as absent.
 `ifc-cost` and `ifc-schedule`: the crates split by domain, not by
 supertype, so those entities do not move here.
 
+## Features
+
+| Feature | Default | Enables |
+| --- | --- | --- |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+
 ## Depends on
 
 - [`ifc-model`](./ifc-model)

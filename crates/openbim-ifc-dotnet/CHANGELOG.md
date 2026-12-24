@@ -11,6 +11,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.Approvals`, `Constraints` and `Controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.Schedule`, `WorkingDays`, `OffsetWorkingDays` and `CriticalPath`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
 
 - `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.

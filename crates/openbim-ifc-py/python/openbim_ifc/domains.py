@@ -1554,6 +1554,116 @@ class TableImport:
     refusals: Tuple[TableRefusal, ...]
 
 
+@dataclass(frozen=True)
+class Approval:
+    """An ``IfcApproval``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Identifier``.
+    identifier: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``TimeOfApproval``: ISO 8601 text, or in IFC2X3 a reference to a date
+    #: record.
+    time_of_approval: Optional["Value"]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``Level``.
+    level: Optional[str]
+    #: ``Qualifier``.
+    qualifier: Optional[str]
+    #: ``RequestingApproval``: the actor who asked.
+    requesting_approval: Optional[int]
+    #: ``GivingApproval``: the actor who agrees.
+    giving_approval: Optional[int]
+    #: Objects it applies to (``IfcRelAssociatesApproval``), in file order.
+    objects: Tuple[int, ...]
+    #: Resources it applies to (``IfcResourceApprovalRelationship``), in file
+    #: order.
+    resources: Tuple[int, ...]
+    #: Approvals related to it (``IfcApprovalRelationship``), in file order.
+    related_approvals: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """An ``IfcMetric`` or ``IfcObjective``."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case: ``IFCMETRIC`` or ``IFCOBJECTIVE``.
+    type_name: str
+    #: ``Name``.
+    name: str
+    #: ``Description``.
+    description: Optional[str]
+    #: ``ConstraintGrade``, such as ``HARD``.
+    grade: str
+    #: ``UserDefinedGrade``.
+    user_defined_grade: Optional[str]
+    #: ``ConstraintSource``.
+    source: Optional[str]
+    #: ``CreatingActor``.
+    creating_actor: Optional[int]
+    #: ``CreationTime``: ISO 8601 text, or in IFC2X3 a reference to a date record.
+    creation_time: Optional["Value"]
+    #: A metric's ``Benchmark``, such as ``LESSTHANOREQUALTO``.
+    benchmark: Optional[str]
+    #: A metric's ``ValueSource``.
+    value_source: Optional[str]
+    #: A metric's ``DataValue``, typed, or a reference to a table or value.
+    data_value: Optional["Value"]
+    #: A metric's ``ReferencePath``: the ``IfcReference`` to what it measures.
+    reference_path: Optional[int]
+    #: An objective's ``ObjectiveQualifier``, such as ``CODECOMPLIANCE``.
+    qualifier: Optional[str]
+    #: An objective's ``UserDefinedQualifier``.
+    user_defined_qualifier: Optional[str]
+    #: An objective's ``LogicalAggregator``: how its benchmarks combine.
+    logical_aggregator: Optional[str]
+    #: An objective's ``BenchmarkValues``, in authored order.
+    benchmark_values: Tuple[int, ...]
+    #: Objects it applies to (``IfcRelAssociatesConstraint``), in file order.
+    objects: Tuple[int, ...]
+    #: Resources it applies to (``IfcResourceConstraintRelationship``), in file
+    #: order.
+    resources: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Control:
+    """An ``IfcPermit``, ``IfcProjectOrder``, ``IfcActionRequest`` or
+    ``IfcPerformanceHistory``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``ObjectType``.
+    object_type: Optional[str]
+    #: ``Identification``, or the IFC2X3 ``PermitID``, ``RequestID`` or ``ID``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: A performance history's ``LifeCyclePhase``.
+    life_cycle_phase: Optional[str]
+    #: Objects it governs (``IfcRelAssignsToControl``), in file order.
+    objects: Tuple[int, ...]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -1587,6 +1697,9 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        Approval,
+        Constraint,
+        Control,
         WorkControl,
         TaskTime,
         ScheduledTask,

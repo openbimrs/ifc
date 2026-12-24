@@ -8,6 +8,7 @@
 //! The governed objects are bare records inserted into the model, not
 //! staged: the assignment reads only their type, and staging stubs would
 //! count them as authored in the coverage report.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_control::{
     assign_to_control, create_control, ControlAssignmentDraft, ControlDraft, ControlError,

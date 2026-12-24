@@ -215,4 +215,58 @@ public class DomainTests
         Assert.Equal((false, 9L), (windows.IsCritical, windows.TotalFloat));
         Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.CriticalPath("soon")).Code);
     }
+
+    /// <summary>test/fixtures/synthetic-governance/governance_ifc4.ifc (#491).</summary>
+    private const string GovernanceIfc4 =
+        "ISO-10303-21;\n"
+        + "HEADER;\n"
+        + "FILE_DESCRIPTION(('openbimrs/ifc #491: synthetic approvals, constraints and controls fixture, AGPL-3.0-or-later'),'2;1');\n"
+        + "FILE_NAME('governance_ifc4.ifc','1970-01-01T00:00:00',(''),(''),'hand-authored','hand-authored','');\n"
+        + "FILE_SCHEMA(('IFC4'));\n"
+        + "ENDSEC;\n"
+        + "DATA;\n"
+        + "#1=IFCPROJECT('3Gover0000000000000001',$,'Governance',$,$,$,$,(#3),#2);\n"
+        + "#2=IFCUNITASSIGNMENT((#4));\n"
+        + "#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#5,$);\n"
+        + "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n"
+        + "#5=IFCAXIS2PLACEMENT3D(#6,$,$);\n"
+        + "#6=IFCCARTESIANPOINT((0.,0.,0.));\n"
+        + "#7=IFCORGANIZATION($,'Building authority',$,$,$);\n"
+        + "#8=IFCPERSON($,'Architect',$,$,$,$,$,$);\n"
+        + "#10=IFCWALL('3Gover0000000000000010',$,'North',$,$,$,$,$,$);\n"
+        + "#11=IFCWALL('3Gover0000000000000011',$,'South',$,$,$,$,$,$);\n"
+        + "#12=IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F90'),$);\n"
+        + "#20=IFCAPPROVAL('A-1','Fire concept','Checked on site','2027-02-01T09:00:00','Approved','Authority','with conditions',#8,#7);\n"
+        + "#21=IFCAPPROVAL('A-2','Facade',$,$,'Requested',$,$,$,$);\n"
+        + "#22=IFCRELASSOCIATESAPPROVAL('3Gover0000000000000022',$,$,$,(#10,#11),#20);\n"
+        + "#23=IFCRESOURCEAPPROVALRELATIONSHIP($,$,(#12),#20);\n"
+        + "#24=IFCAPPROVALRELATIONSHIP($,$,#20,(#21));\n"
+        + "#30=IFCMETRIC('Width','At most',.HARD.,'Contract',#7,'2027-01-15T00:00:00',$,.LESSTHANOREQUALTO.,'Brief',IFCPOSITIVELENGTHMEASURE(0.4),$);\n"
+        + "#31=IFCMETRIC('Finish',$,.ADVISORY.,$,$,$,$,.EQUALTO.,$,IFCLABEL('Plaster'),#34);\n"
+        + "#32=IFCOBJECTIVE('Wall quality',$,.USERDEFINED.,$,$,$,'Preferred',(#31,#30),.LOGICALAND.,.DESIGNINTENT.,$);\n"
+        + "#33=IFCRELASSOCIATESCONSTRAINT('3Gover0000000000000033',$,$,$,(#10),'Design',#32);\n"
+        + "#34=IFCREFERENCE('IfcWall','Name',$,$,$);\n"
+        + "#35=IFCRESOURCECONSTRAINTRELATIONSHIP($,$,#30,(#12));\n"
+        + "#40=IFCPERMIT('3Gover0000000000000040',$,'Building permit',$,$,'P-7',.BUILDING.,'Granted','Without the garage');\n"
+        + "#41=IFCPROJECTORDER('3Gover0000000000000041',$,'Repair',$,$,'O-1',.MAINTENANCEWORKORDER.,'Open',$);\n"
+        + "#42=IFCRELASSIGNSTOCONTROL('3Gover0000000000000042',$,$,$,(#11,#10),$,#41);\n"
+        + "ENDSEC;\n"
+        + "END-ISO-10303-21;\n";
+
+    [Fact]
+    public void ApprovalsConstraintsAndControls()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(GovernanceIfc4));
+        var approvals = model.Approvals();
+        Assert.Equal(new ulong[] { 10, 11 }, approvals[0].Objects);
+        Assert.Equal(new Value.Text("2027-02-01T09:00:00"), approvals[0].TimeOfApproval);
+        Assert.IsType<Value.Null>(approvals[1].TimeOfApproval);
+        var constraints = model.Constraints();
+        Assert.Equal("LESSTHANOREQUALTO", constraints[0].Benchmark);
+        Assert.IsType<Value.Typed>(constraints[0].DataValue);
+        Assert.Equal(new ulong[] { 31, 30 }, constraints[2].BenchmarkValues);
+        var controls = model.Controls();
+        Assert.Equal("P-7", controls[0].Identification);
+        Assert.Equal(new ulong[] { 11, 10 }, controls[1].Objects);
+    }
 }

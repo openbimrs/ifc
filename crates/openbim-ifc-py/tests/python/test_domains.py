@@ -110,6 +110,18 @@ class Domains(unittest.TestCase):
         )
         self.assertCode("unsupported-schema", ifc4x1.property_sets_many)
 
+    def test_approvals_constraints_and_controls(self):
+        model = fixture("synthetic-governance/governance_ifc4.ifc")
+        concept, facade = model.approvals()
+        self.assertEqual((concept.status, concept.objects), ("Approved", (10, 11)))
+        self.assertEqual(concept.time_of_approval, Text("2027-02-01T09:00:00"))
+        self.assertIsNone(facade.level)
+        width, _, quality = model.constraints()
+        self.assertEqual(width.data_value, Typed("IFCPOSITIVELENGTHMEASURE", Real(0.4)))
+        self.assertEqual((quality.benchmark_values, quality.benchmark), ((31, 30), None))
+        permit, order = model.controls()
+        self.assertEqual((permit.identification, order.objects), ("P-7", (11, 10)))
+
     def test_schedules_working_days_and_the_critical_path(self):
         printed = []
         print = printed.append  # noqa: A001

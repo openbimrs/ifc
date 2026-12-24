@@ -423,6 +423,10 @@ model as it is at the call.
   a set usage's placement, or `None`.
 - **Systems.** `systems()` returns every `System` with members and served
   structures, and the `SystemAnomaly`s it could not honour.
+- **Approvals, constraints and controls.** `approvals()`, `constraints()` (metrics and
+  objectives) and `controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
 - **Schedules.** `schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `working_days(calendar, start, end)` and
@@ -1219,6 +1223,9 @@ class, record and function of the package with its docstring and types.
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.approvals() -> Tuple[Approval, ...]` | Every approval, in file order. |
+| `model.constraints() -> Tuple[Constraint, ...]` | Every metric and objective, in id order. |
+| `model.controls() -> Tuple[Control, ...]` | Every permit, project order, action request and performance history, in id order. |
 | `model.schedule() -> Schedule` | Every work plan and schedule, task, sequence, calendar and event. |
 | `model.working_days(calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]` | The days from `start` to `end` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
 | `model.offset_working_days(calendar: int, date: str, days: int) -> str` | The `days`-th working day after `date`, before it when negative. Raises `out-of-range` when 100 years go by without another one. |
