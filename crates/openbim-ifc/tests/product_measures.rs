@@ -312,7 +312,7 @@ ENDSEC;\nEND-ISO-10303-21;\n";
     let ring = measure(&model, 20, LayerBody::Gross);
     let ring = ring.volume.expect("a volume");
     close(ring.value, 0.07 * 2.0 * PI, 1e-3);
-    // Cut by an extrusion, which the exact compiler takes and a block is not.
+    // Cut by an extrusion.
     let half = measure(&model, 60, LayerBody::Gross)
         .volume
         .expect("a volume");
@@ -322,4 +322,44 @@ ENDSEC;\nEND-ISO-10303-21;\n";
     let bars = measure(&model, 40, LayerBody::Gross);
     let bars = bars.volume.expect("a volume");
     close(bars.value, 16.0 * 0.125 / (3.0 * 3f64.sqrt() / 2.0), 1e-2);
+}
+
+/// Primitives and cuts from them are exact (axiolid/kernel#559), at the origin
+/// and at the coordinates of a map.
+#[test]
+fn primitives_are_exact() {
+    // The ball reaches 0.4 m into the block.
+    let lens = PI * 0.4 * 0.4 * (3.0 * 0.5 - 0.4) / 3.0;
+    let shapes = [
+        ("IFCBLOCK(#8,1000.,2000.,3000.)", 6.0),
+        ("IFCRIGHTCIRCULARCYLINDER(#8,3000.,200.)", PI * 0.04 * 3.0),
+        ("IFCRIGHTCIRCULARCONE(#8,3000.,200.)", PI * 0.04),
+        ("IFCRECTANGULARPYRAMID(#8,1000.,2000.,3000.)", 2.0),
+        ("IFCSPHERE(#8,500.)", PI / 6.0),
+        // A block less the part of a ball that is in it.
+        ("IFCBOOLEANRESULT(.DIFFERENCE.,#900,#901)", 8.0 - lens),
+    ];
+    for site in SITES {
+        for (shape, volume) in &shapes {
+            let text = String::from_utf8(StepCodec.write_bytes(&model(site)).expect("writes"));
+            let text = text.expect("text").replace(
+                "#73=IFCSPHERE(#8,500.);",
+                &format!(
+                    "#73={shape};
+#900=IFCBLOCK(#902,2000.,2000.,2000.);
+#901=IFCSPHERE(#904,500.);
+#902=IFCAXIS2PLACEMENT3D(#903,$,$);
+#903=IFCCARTESIANPOINT((-1000.,-1000.,100.));
+#904=IFCAXIS2PLACEMENT3D(#905,$,$);
+#905=IFCCARTESIANPOINT((0.,0.,0.));"
+                ),
+            );
+            let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+            let found = measure(&model, 70, LayerBody::Gross)
+                .volume
+                .expect("a volume");
+            assert_eq!(found.source, MeasureSource::Exact, "{shape}");
+            close(found.value, *volume, 1e-6);
+        }
+    }
 }
