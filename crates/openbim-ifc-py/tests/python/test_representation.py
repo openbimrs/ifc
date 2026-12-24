@@ -6,7 +6,7 @@ import os
 import unittest
 
 import openbim_ifc
-from openbim_ifc import AuthorOp, Enum, IfcError, IfcModel, List, Null, Real, Ref, RemovalReport, Text, handle
+from openbim_ifc import AuthorOp, Bool, Enum, IfcError, IfcModel, List, Null, Real, Ref, RemovalReport, Text, handle
 
 FIXTURES = os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "..", "test", "fixtures", "synthetic-relations"
@@ -105,6 +105,54 @@ class Representation(unittest.TestCase):
         self.assertEqual(result.ids[0], 20)
         self.assertEqual(model.type_of(20), "IFCBUILDINGELEMENTPROXY")
         self.assertIn(fills, result.removed)
+
+    def test_nest_members_survey_point_placing_and_removing_many(self) -> None:
+        model = fixture("cascade_ifc4.ifc")
+        # A quarter turn about Z at (10, 20, 3); the file is in metres.
+        matrix = (0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 3, 1)
+        context = model.ids_of_type("IfcGeometricRepresentationContext")[0]
+
+        def task(name: str) -> AuthorOp:
+            return AuthorOp.create("IfcTask", {"Name": Text(name), "IsMilestone": Bool(False)})
+
+        result = model.author([
+            task("Whole"),
+            task("A"),
+            task("B"),
+            AuthorOp.nest(openbim_ifc.handle(0), [openbim_ifc.handle(1)]),
+            AuthorOp.nest(
+                openbim_ifc.handle(0), [openbim_ifc.handle(2)], into=openbim_ifc.handle(3)
+            ),
+            AuthorOp.reorder_nesting(
+                openbim_ifc.handle(3), [openbim_ifc.handle(2), openbim_ifc.handle(1)]
+            ),
+            AuthorOp.survey_point(context, (1.0, 2.0, 3.0), attributes={"Name": Text("P1")}),
+            AuthorOp.place_product(40, matrix),
+        ])
+        first, second = result.ids[1], result.ids[2]
+        nests = model.attribute_by_name(result.ids[3], "RelatedObjects")
+        self.assertEqual(nests, List((Ref(second), Ref(first))))
+        self.assertEqual(model.type_of(result.ids[6]), "IFCANNOTATION")
+        (placed,) = model.product_placements([40])
+        for found, expected in zip(placed.transform, matrix):
+            self.assertAlmostEqual(found, expected)
+        for wrong in (matrix[:12], (2,) + matrix[1:]):
+            with self.assertRaises(IfcError) as raised:
+                model.author([AuthorOp.place_product(40, wrong)])
+            self.assertEqual(raised.exception.code, "invalid-value")
+
+        units = model.ids_of_type("IfcUnitAssignment")[0]
+        angle = AuthorOp.create(
+            "IfcSIUnit", {"UnitType": Enum("TIMEUNIT"), "Name": Enum("SECOND")}
+        )
+        added = model.author([angle, AuthorOp.add_members(units, [openbim_ifc.handle(0)])])
+        self.assertEqual(added.ids[1], units)
+
+        with self.assertRaises(IfcError) as raised:
+            model.author([AuthorOp.remove_products([20, 40])])
+        self.assertEqual(raised.exception.code, "still-referenced")
+        gone = model.author([AuthorOp.remove_products([20, 40], rebase_placements=True)])
+        self.assertLessEqual({20, 40}, set(gone.removed))
 
     def test_remove_representation_reports(self) -> None:
         for name in RELEASES:

@@ -1332,6 +1332,48 @@ test("shape representations: assemble, assign, copy, unassign and remove", () =>
       assert.ok(done.removed.includes(fills));
     }
 
+    if (model.schema === "IFC4") {
+      // Nesting, members, a survey point, placing and removing many (#491).
+      const other = IfcModel.parse(model.write());
+      const task = (name) => ({
+        op: "create",
+        type: "IfcTask",
+        attributes: { Name: { kind: "text", value: name }, IsMilestone: { kind: "bool", value: false } },
+      });
+      // A quarter turn about Z at (10, 20, 3); the file is in metres.
+      const matrix = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 3, 1];
+      const context = other.idsOfType("IfcGeometricRepresentationContext")[0];
+      const { ids } = other.author([
+        task("Whole"),
+        task("A"),
+        task("B"),
+        { op: "nest", parent: h(0), parts: [h(1)] },
+        { op: "nest", parent: h(0), parts: [h(2)], into: h(3) },
+        { op: "reorderNesting", relationship: h(3), parts: [h(2), h(1)] },
+        { op: "surveyPoint", context, location: [1, 2, 3], attributes: { Name: { kind: "text", value: "P1" } } },
+        { op: "placeProduct", product: 40n, matrix },
+      ]);
+      assert.deepEqual(
+        other.attributeByName(ids[3], "RelatedObjects"),
+        { kind: "list", items: [ref(ids[2]), ref(ids[1])] },
+      );
+      assert.equal(other.typeOf(ids[6]), "IFCANNOTATION");
+      const { transform } = other.productPlacements([40n])[0];
+      transform.forEach((value, i) => assert.ok(Math.abs(value - matrix[i]) < 1e-9));
+      throwsCode(() => other.author([{ op: "placeProduct", product: 40n, matrix: matrix.slice(4) }]), "invalid-value");
+      const units = other.idsOfType("IfcUnitAssignment")[0];
+      const second = {
+        op: "create",
+        type: "IfcSIUnit",
+        attributes: { UnitType: { kind: "enum", value: "TIMEUNIT" }, Name: { kind: "enum", value: "SECOND" } },
+      };
+      assert.equal(other.author([second, { op: "addMembers", to: units, members: [h(0)] }]).ids[1], units);
+      const remove = { op: "removeProducts", products: [20n, 40n] };
+      throwsCode(() => other.author([remove]), "still-referenced");
+      const { removed } = other.author([{ ...remove, rebasePlacements: true }]);
+      assert.ok(removed.includes(20n) && removed.includes(40n));
+    }
+
     // The door type's map is still mapped by the door.
     throwsCode(() => model.removeRepresentation(114n), "still-referenced");
     const before = model.size;

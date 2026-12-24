@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
+
+Semver: minor (additive; no `v0_1` symbol changed).
+
 ### Changed (#535)
 
 - Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.

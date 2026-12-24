@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- Operations `remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product` in `author`, and `FieldKind::Matrix`: sixteen numbers, column-major.
+
+Semver: minor (additive).
+
 ### Changed (#535)
 
 - Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.

@@ -104,7 +104,7 @@ fn field_value(kind: FieldKind, value: &Bound<'_, PyAny>) -> Result<Tagged, Stri
         ),
         FieldKind::Id => id(value)?,
         FieldKind::Ids => Tagged::List(items(value)?.iter().map(id).collect::<Result<_, _>>()?),
-        FieldKind::Reals => Tagged::List(
+        FieldKind::Reals | FieldKind::Matrix => Tagged::List(
             items(value)?
                 .iter()
                 .map(|item| {

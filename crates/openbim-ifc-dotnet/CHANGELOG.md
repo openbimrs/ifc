@@ -9,6 +9,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#491)
+
+- `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.
+
+Semver: minor (additive).
+
 ### Changed (#535)
 
 - Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
