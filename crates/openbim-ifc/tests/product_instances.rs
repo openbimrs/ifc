@@ -78,7 +78,9 @@ fn drawn(bodies: &ProductInstances, at: usize) -> Vec<[f64; 3]> {
         .flat_map(|instance| {
             let mesh = bodies.sources[instance.source].mesh.as_ref().unwrap();
             mesh.positions
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .map(|p| instance.transform.apply([p[0], p[1], p[2]].map(f64::from)))
         })
         .collect()
@@ -120,7 +122,9 @@ fn instances_draw_the_product_mesh() {
         let mesh = meshes[0].1.as_ref().expect("meshes");
         let own = mesh
             .positions
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|p| mesh.world.apply([p[0], p[1], p[2]].map(f64::from)));
         let drawn = drawn(&bodies, at);
         assert_eq!(drawn.len(), mesh.positions.len() / 3);
