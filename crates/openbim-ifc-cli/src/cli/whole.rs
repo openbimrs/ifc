@@ -94,6 +94,15 @@ pub(crate) enum Recipe {
         #[arg(long, value_enum)]
         keep: Keep,
     },
+    /// Move far-off coordinates out of the shapes into the placements; nothing
+    /// changes its place.
+    AbsoluteCoordinates {
+        #[command(flatten)]
+        common: PatchCommon,
+        /// How far from its placement a shape may be, in metres.
+        #[arg(long, value_name = "METRES", default_value_t = 10_000.0)]
+        beyond: f64,
+    },
     /// Keep only the elements a selector selects, with the spatial structure
     /// and what they need.
     Extract {

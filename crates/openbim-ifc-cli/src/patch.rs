@@ -8,9 +8,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use ifc::recipe::{
-    merge, migrate, move_model, regenerate_global_ids, reset_context_origin, split_by_storey,
-    GlobalIdScope, KeepOnReset, Leftovers, MigrationFinding, MigrationLoss, ModelMove, MoveReport,
-    RecipeError,
+    merge, migrate, move_model, regenerate_global_ids, reset_absolute_coordinates,
+    reset_context_origin, split_by_storey, GlobalIdScope, KeepOnReset, Leftovers, MigrationFinding,
+    MigrationLoss, ModelMove, MoveReport, RecipeError,
 };
 use ifc::{AuthorOp, EntityId, GlobalIdMode, Model, PurgeOptions, SchemaVersion};
 
@@ -88,6 +88,24 @@ pub(crate) fn run(args: &PatchArgs, out: &mut impl Write) -> CliResult<Outcome> 
         } => apply("merge", common, out, |model| {
             joined(model, common, with, *separate)
         }),
+        Recipe::AbsoluteCoordinates { common, beyond } => {
+            apply("absolute-coordinates", common, out, |model| {
+                let report = reset_absolute_coordinates(model, *beyond).map_err(refusal)?;
+                for (product, reason) in &report.left {
+                    eprintln!("openbim-ifc: note: #{} left as it is: {reason}", product.0);
+                }
+                Ok(vec![
+                    (
+                        "shapes brought near their placement",
+                        report.reset.iter().map(|(id, _)| *id).collect(),
+                    ),
+                    (
+                        "far shapes left as they are",
+                        report.left.iter().map(|(id, _)| *id).collect(),
+                    ),
+                ])
+            })
+        }
         Recipe::Migrate { common, to } => apply("migrate", common, out, |model| {
             let to = match to {
                 Release::Ifc2x3 => SchemaVersion::Ifc2x3,
