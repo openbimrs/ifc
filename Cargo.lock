@@ -1430,6 +1430,7 @@ dependencies = [
  "ifc-template-catalog",
  "ifc-validate",
  "ifc-xml",
+ "quick-xml",
  "regex-lite",
  "rust_xlsxwriter",
  "serde_json",

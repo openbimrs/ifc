@@ -473,6 +473,10 @@ pub mod sheet;
 // `costing`.
 pub mod costing;
 
+// Schedules from and to Microsoft Project and Primavera P6 (#475); gates
+// itself on `plan-exchange`.
+pub mod plan_exchange;
+
 // Changes to a whole model as one checked step each (#471). The module gates
 // itself on `recipe` with an inner `#![cfg]`.
 pub mod recipe;
