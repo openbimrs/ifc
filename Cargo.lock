@@ -233,9 +233,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-inspect"
-version = "0.3.15"
+version = "0.3.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "685e442db0b4dc5a6c323c403efb6e41d4e00c84aa6ca9a330518927a5e56498"
+checksum = "65b5ccde8a95c1220977ab7f40fc787cfb2e1bac18990fc22f389da2918f7103"
 dependencies = [
  "axiolid-core",
  "axiolid-exact",
@@ -313,9 +313,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-compile"
-version = "0.3.67"
+version = "0.3.68"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbf2b0c4c8bbc18ab535f7e00a15409346ae7a21eb4ec42e1ce9b30d114eb44a"
+checksum = "16eec7fe45062b4997f95b6c3c6aef26829ad3edbfa951c61318e9e1880de129"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-boolean",
