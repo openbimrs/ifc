@@ -682,6 +682,39 @@ left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
 any. A product without one there has an empty mesh and no refusal; end the list
 with `*` to take what there is.
 
+`product_layer_meshes(ids=None, net=False, reference_only_applied=False)`
+splits the Body of each layered wall, slab or plate into one mesh per material
+layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same `mesh`
+feature:
+
+<!-- SNIPPET:py-geometry-layers -->
+
+```python
+model = openbim_ifc.open(path)
+for product in model.product_layer_meshes():
+    if product.refusal is not None:
+        continue  # refusal.code; refused_layer when one layer is why
+    for layer in product.layers:
+        # This layer's triangles, as indices into product.positions.
+        end = layer.first_index + layer.index_count
+        triangles = product.indices[layer.first_index : end]
+        print((product.id, layer.material, layer.thickness, len(triangles) // 3))
+```
+
+<!-- /SNIPPET -->
+
+A product has one `positions` and one `indices` array, and each `LayerMesh` of
+its `layers` names its range of both, in the order of the
+`IfcMaterialLayerSet`: an air gap has no `material`, and a layer of no thickness
+an empty range. Everything is in the frame `transform` places, `boundaries`
+along `normal` included. With `net` the openings are left out; one that states
+only a `Reference` shape refuses the product, unless `reference_only_applied`
+takes the Body to carry it already and lists it in `taken_as_applied`. Without
+`ids` every product with an `IfcMaterialLayerSetUsage` and a shape answers. One
+that cannot be split carries a `refusal` and, when one layer is why,
+`refused_layer`.
+
 `product_measures(ids, net=False)` measures each Body
 ([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
 feature:
@@ -1115,6 +1148,7 @@ class, record and function of the package with its docstring and types.
 | `model.product_geometry(ids: Optional[Iterable[int]] = None, encoding: str = 'json') -> List[ProductGeometry]` | Each product's Body as Axiolid's neutral geometry graph, exact, for `ids` or every product with a shape, in Axiolid's versioned wire format: `{"format": "axiolid-geometry-graph", "version": "1.0", "graph": {"nodes": [...], "roots": [...]}}` (the lowest version the content needs, `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding` `"json"` gives the payload as a `str`, `"cbor"` as `bytes`; any other raises `ValueError`. A product that cannot be lowered carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
 | `model.product_meshes(ids: Optional[Iterable[int]] = None, representation: str = 'Body', contexts: Optional[Iterable[str]] = None) -> List[ProductMesh]` | Each product's Body as triangles from the reference backend, for `ids` or every product with a shape; a product that cannot be meshed carries a typed `refusal`. `representation` meshes another one instead (#458): `"Surface"`, or any name :meth:`product_curves` takes; its curves are left to that call, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Needs a wheel built with the `mesh` feature; the published wheel raises `feature-disabled`. |
 | `model.product_measures(ids: Optional[Iterable[int]] = None, net: bool = False) -> List[ProductMeasures]` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or every product with a shape; `net` leaves out the openings. Not the `Qto_*` quantities the file states. A product that cannot be measured carries a typed `refusal`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
+| `model.product_layer_meshes(ids: Optional[Iterable[int]] = None, net: bool = False, reference_only_applied: bool = False) -> List[ProductLayers]` | The Body of each layered wall, slab or plate as one mesh per material layer (#700), for `ids` or every product with a layer set usage and a shape. A product has one `positions` and one `indices` array, and each of its `layers` names its range of both. `net` leaves out the openings; one that states only a `Reference` shape refuses the product, unless `reference_only_applied` takes the Body to carry it already. A product that cannot be split carries a typed `refusal` and, when one layer is why, its index in `refused_layer`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#700)
+
+- `product_layer_meshes`: `material_layer_meshes` for many products, each refusal its own.
+
+Semver: minor (additive).
+
 ### Added (#708)
 
 - `ModelPatch`, `Model::apply_patch`, `write_patch` and `read_patch`: carry a change to another copy of a model.

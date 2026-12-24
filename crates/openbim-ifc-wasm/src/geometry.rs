@@ -11,7 +11,8 @@ use js_sys::{
     Array, BigInt, BigUint64Array, Float32Array, Object, Reflect, Uint32Array, Uint8Array, JSON,
 };
 use openbim_ifc_binding_core::{
-    BindingError, GeometryEncoding, ProductCurves, ProductGeometry, ProductMesh, ToRecord,
+    BindingError, GeometryEncoding, ProductCurves, ProductGeometry, ProductLayers, ProductMesh,
+    ToRecord,
 };
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -50,22 +51,25 @@ pub(crate) fn ids(value: &JsValue) -> Result<Option<Vec<u64>>, BindingError> {
 pub(crate) fn meshes_to_js(meshes: &[ProductMesh]) -> Array {
     meshes
         .iter()
-        .map(|mesh| {
-            let object: Object = record_to_js(&mesh.to_record()).unchecked_into();
-            // Plain properties on a fresh plain object; setting cannot fail.
-            let _ = Reflect::set(
-                &object,
-                &"positions".into(),
-                &Float32Array::from(mesh.positions.as_slice()),
-            );
-            let _ = Reflect::set(
-                &object,
-                &"indices".into(),
-                &Uint32Array::from(mesh.indices.as_slice()),
-            );
-            JsValue::from(object)
-        })
+        .map(|mesh| triangles_to_js(mesh, &mesh.positions, &mesh.indices))
         .collect()
+}
+
+/// `ProductLayers` objects (#700): the core's record plus `positions` and
+/// `indices`, one of each per product.
+pub(crate) fn layers_to_js(products: &[ProductLayers]) -> Array {
+    products
+        .iter()
+        .map(|product| triangles_to_js(product, &product.positions, &product.indices))
+        .collect()
+}
+
+fn triangles_to_js(record: &impl ToRecord, positions: &[f32], indices: &[u32]) -> JsValue {
+    let object: Object = record_to_js(&record.to_record()).unchecked_into();
+    // Plain properties on a fresh plain object; setting cannot fail.
+    let _ = Reflect::set(&object, &"positions".into(), &Float32Array::from(positions));
+    let _ = Reflect::set(&object, &"indices".into(), &Uint32Array::from(indices));
+    object.into()
 }
 
 /// A representation name (#458), or `default` when `undefined`/`null`.

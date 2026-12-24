@@ -25,6 +25,8 @@
 //!   ([`curves`]).
 //! - **Measures** (feature `mesh`, #470): per product, volume, surface area,
 //!   footprint area and bounds of its Body, gross or net ([`measures`]).
+//! - **Layers** (features `mesh` and `material`, #700): a layered product's
+//!   Body as one mesh per material layer, gross or net ([`layers`]).
 //!
 //! A representation is named by a host as `Body` (the meshes' default),
 //! `Plan` (the polylines' default: `Plan`, `Annotation`, `FootPrint` or
@@ -44,6 +46,7 @@ use crate::{BindingError, IfcModel};
 
 pub mod curves;
 pub mod graph;
+pub mod layers;
 pub mod measures;
 
 /// Why one product has no placement, representation, graph or mesh.

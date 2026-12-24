@@ -128,6 +128,7 @@ pub use geometry::curves::{ProductCurves, ProductPolyline};
 pub use geometry::graph::{
     GeometryEncoding, ProductGeometry, GEOMETRY_FORMAT, GEOMETRY_FORMAT_VERSION,
 };
+pub use geometry::layers::{LayerMesh, ProductLayers};
 pub use geometry::measures::{Measured, ProductMeasures};
 pub use geometry::{
     GeometryRefusal, ProductMesh, ProductPlacement, SelectedRepresentation, SurfaceColour,

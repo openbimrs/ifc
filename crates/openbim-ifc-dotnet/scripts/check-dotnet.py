@@ -20,6 +20,7 @@ crates/openbim-ifc-wasm/tools/check-package.mjs tests the npm tarball.
 
 Usage:
     check-dotnet.py                          # build, pack, test (gate, CI)
+    check-dotnet.py --features mesh,graph    # the same, with opt-in features
     check-dotnet.py --archives DIR --out DIR --rids all
                                              # release: pack every RID, no test
     check-dotnet.py --test-only --feed DIR   # release: test a packed .nupkg
@@ -104,9 +105,10 @@ def cargo_target_dir() -> Path:
     return Path(env) if env else ROOT / "target"
 
 
-def stage_host(native: Path) -> list[str]:
+def stage_host(native: Path, features: str | None) -> list[str]:
     """Build the C ABI for this machine and stage its shared library."""
-    run("cargo", "build", "-p", "openbim-ifc-capi", "--release", "--locked", cwd=ROOT)
+    extra = ["--features", features] if features else []
+    run("cargo", "build", "-p", "openbim-ifc-capi", "--release", "--locked", *extra, cwd=ROOT)
     rid = host_rid()
     built = cargo_target_dir() / "release" / library_file(rid)
     (native / rid).mkdir(parents=True)
@@ -237,6 +239,8 @@ def main() -> int:
     parser.add_argument("--test-only", action="store_true",
                         help="test the .nupkg in --feed instead of packing one")
     parser.add_argument("--feed", type=Path, help="with --test-only: the directory holding the .nupkg")
+    parser.add_argument("--features", help="build the host's library with these cargo features; "
+                        "with `mesh` and `graph` the suite must exercise them")
     parser.add_argument("--work", type=Path, help="scratch directory (default: <target>/dotnet-check)")
     args = parser.parse_args()
 
@@ -244,6 +248,9 @@ def main() -> int:
     os.environ.setdefault("DOTNET_NOLOGO", "1")
     if shutil.which("dotnet") is None:
         raise SystemExit("the .NET 8 SDK is needed (dotnet not on PATH)")
+    if args.features and {"mesh", "graph"} <= set(args.features.split(",")):
+        # The tests may then not settle for `feature-disabled`.
+        os.environ["OPENBIM_IFC_MESH"] = "1"
     version = package_version()
     work = (args.work or cargo_target_dir() / "dotnet-check").resolve()
 
@@ -256,7 +263,7 @@ def main() -> int:
     native = work / "native"
     shutil.rmtree(native, ignore_errors=True)
     native.mkdir(parents=True)
-    rids = stage_archives(native, args.archives.resolve()) if args.archives else stage_host(native)
+    rids = stage_archives(native, args.archives.resolve()) if args.archives else stage_host(native, args.features)
     if args.rids:
         required = sorted(RIDS.values()) if args.rids == "all" else sorted(args.rids.split(","))
         if sorted(rids) != required:

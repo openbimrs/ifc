@@ -240,6 +240,56 @@ export interface ProductMeasures {
   refusal: GeometryRefusal | undefined;
 }
 
+/** One material layer of a `ProductLayers`, as a range of its arrays (#700). */
+export interface LayerMesh {
+  /** Its place in `IfcMaterialLayerSet.MaterialLayers`. */
+  index: number;
+  layer: bigint;
+  /** Its `IfcMaterial`; `undefined` for an air gap. */
+  material: bigint | undefined;
+  /** Metres. */
+  thickness: number;
+  firstVertex: number;
+  vertexCount: number;
+  /** Its first entry in `indices`; `indexCount` is three per triangle. */
+  firstIndex: number;
+  indexCount: number;
+  /** `unknown` for a layer of no thickness, whose range is empty. */
+  closure: "solid" | "surface" | "unknown";
+}
+
+/**
+ * One layered product's Body split by material layer, from
+ * `IfcModel.productLayerMeshes` (#700). No layers and no refusal is a product
+ * without a layer set usage, or without a Body.
+ */
+export interface ProductLayers {
+  id: bigint;
+  globalId: string | undefined;
+  typeName: string;
+  /** Column-major 4x4, metres: the frame of everything below. */
+  transform: number[] | undefined;
+  /** The `IfcMaterialLayerSetUsage`. */
+  usage: bigint | undefined;
+  layerSet: bigint | undefined;
+  /** The unit normal of the planes between the layers. */
+  normal: [number, number, number] | undefined;
+  /** Signed distances along `normal`, metres, one more than `layers`. */
+  boundaries: number[];
+  layers: LayerMesh[];
+  /** The openings subtracted; empty for a gross Body. */
+  openings: bigint[];
+  /** The openings the Body is taken to carry already. */
+  takenAsApplied: bigint[];
+  refusal: GeometryRefusal | undefined;
+  /** The index of the layer that could not be split off, when that is why. */
+  refusedLayer: number | undefined;
+  /** `x, y, z` per vertex, metres, relative to `transform`. */
+  positions: Float32Array;
+  /** Three vertex indices per triangle. */
+  indices: Uint32Array;
+}
+
 /** One curve of a `ProductCurves`, as a slice of its `positions` (#458). */
 export interface ProductPolyline {
   /** The IFC curve it was compiled from, when the lowering names one. */
