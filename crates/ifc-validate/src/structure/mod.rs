@@ -7,7 +7,7 @@
 //! - `cardinality`: scalar-vs-aggregate shape
 //! - `bounds`: aggregate bounds, nesting and element uniqueness
 //! - `unique`: the release's `UNIQUE` clauses
-//! - `inverse`: the release's `INVERSE` cardinalities, on request
+//! - `inverse`: the release's `INVERSE` cardinalities, unless turned off
 //!   ([`crate::ValidateOptions::inverse_cardinality`])
 
 mod bounds;

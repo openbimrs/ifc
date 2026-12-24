@@ -528,6 +528,10 @@ const DELIBERATELY_INVALID: &[&str] = &[
     // (LIST [3:?] OF UNIQUE): the meshing coverage refuses it on purpose
     // (test/fixtures/README.md), and the bounds check now names why.
     "meshing_coverage.ifc",
+    // An upstream ifc-lite excerpt (kept byte-identical, as above) of an IFC2X3
+    // file: its placements #38, #41, #43 and #112405 place no product, and
+    // `PlacesObject` is SET [1:1] (#535).
+    "issue_1155_halfspace_flyaway.ifc",
 ];
 
 #[test]
@@ -571,9 +575,9 @@ fn every_well_formed_bundled_schema_fixture_validates_clean() {
     // nested_mapped_item.ifc an empty `SET [1:?]`; both moved to
     // DELIBERATELY_INVALID with reasons), +2 for the #243 IFC4X3 fixtures
     // (synthetic_ifc4x3_geometry_families.ifc, ..._alignment_curves.ifc),
-    // +16 lowering (#311, #335-#414, #423), +1 #328, +3 #463, +3 #449, +3 #478, +6 #451, +3 #464, +2 #454, +2 #515, +1 #519, +4 #597, +3 #455, +1 #642.
+    // +16 lowering (#311, #335-#414, #423), +1 #328, +3 #463, +3 #449, +3 #478, +6 #451, +3 #464, +2 #454, +2 #515, +1 #519, +4 #597, +3 #455, +1 #642, -1 #535.
     assert_eq!(
-        checked, 87,
+        checked, 86,
         "all intended-clean fixtures must run; raw-header fail fixtures stay excluded"
     );
     assert!(

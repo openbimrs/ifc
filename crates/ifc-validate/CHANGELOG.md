@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#535)
+
+- INVERSE cardinality (`structure.inverse.cardinality`) is checked by default. A model that breaks one, such as an IFC2X3 placement two products share or a group without members, now has error findings. `ValidateOptions::inverse_cardinality(false)` turns it off, with EXPRESS rules too: `express` no longer switches it on.
+
+Semver: minor (the default report has more findings).
+
 ### Fixed (#771)
 
 - An enumeration constant in a slot of another type (`IfcTask.IsMilestone = .GROUP.`), and a text, number or boolean in an enumeration slot, are `type.scalar.mismatch` errors. They passed as conformant. **A file that has one is no longer conformant.**
