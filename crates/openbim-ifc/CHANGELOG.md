@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#618, #619)
+
+- `library::contents`: each `IfcProjectLibrary` with its `IfcLibraryInformation`, the definitions it declares, the materials tied to a reference into it and the presentation styles those are drawn with, layer, profile and constituent sets included. A library declared twice, a definition two libraries declare, a reference into another or no library and dangling links are `LibraryAnomaly`s beside the result.
+- `material::create_material_styles` (from `ifc-material`): a material's section, elevation and shading styles in the contexts of their views.
+
+Semver: minor (additive).
+
 ### Changed (breaking) (#567)
 
 - Property edits create a `Pset_` or `Qto_` set only when the release's catalog holds one of that name (exactly spelled) and it applies to the object: its entity or a supertype, a type object standing for its occurrences, narrowed to the `PredefinedType` the object or its type states. Otherwise the edit is `PropertyEditFailure::Template`, naming what the set applies to. Sets the object or its type already states stay editable, and a set the catalog lists without any entity is not checked. A set of your own needs a name without the reserved prefix.
