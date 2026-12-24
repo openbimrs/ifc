@@ -12,6 +12,7 @@
 //! - `step.rs`: crate-private primitive writes stored as their own inverse.
 //! - `record.rs`: `begin_recording` / `end_recording` on `Model`.
 //! - `inverse.rs`: `Inverse`, the recorded undo of a run of writes.
+//! - `patch.rs`: `ModelPatch`, a change carried to another copy of the model.
 //! - `history.rs`: `History`, a bounded undo and redo stack of inverses.
 //! - `preview.rs`: `Model::preview`, a change that is always rolled back,
 //!   revision included.
@@ -25,6 +26,7 @@ mod conflict;
 mod edit;
 mod history;
 mod inverse;
+mod patch;
 mod preview;
 mod record;
 mod step;
@@ -33,6 +35,7 @@ mod transaction;
 pub use conflict::Conflict;
 pub use history::{History, HistoryError};
 pub use inverse::{Inverse, InverseError, Restored};
+pub use patch::{BaseCheck, Fingerprint, ModelPatch, PatchBase, PatchError, PlacedEntity};
 pub(crate) use record::{Recording, Segment};
 pub(crate) use step::Step;
 pub use transaction::{Applied, Edit, Transaction};

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#708)
+
+- `write_patch` and `read_patch`: a stable text form of an `ifc_model::ModelPatch`, one line per instance followed by the new records as a STEP file.
+
+Semver: minor (additive).
+
 ## [0.6.5] - 2026-11-09
 
 ### Fixed (#668)

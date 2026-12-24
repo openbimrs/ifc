@@ -98,6 +98,8 @@ pub use ifc_model::{diagnostic, Diagnostic, DiagnosticKind, SourcePosition};
 pub use ifc_model::{Applied, Budget, Conflict, Transaction};
 // Undo and redo: record the exact inverse of a change, or keep a bounded
 // history of them (`History::track` around `apply_authoring`) (#465).
+/// A change carried to another copy of a model (#708), and its text form.
+pub use ifc_model::{BaseCheck, Fingerprint, ModelPatch, PatchBase, PatchError, PlacedEntity};
 pub use ifc_model::{History, HistoryError, Inverse, InverseError, Restored};
 // Who references an entity, and through which slot: the index `INVERSE`
 // attributes resolve through (#462).
@@ -110,7 +112,10 @@ pub use ifc_step::StepCodec;
 /// A STEP reader with an explicit policy: recovery, eager decoding, or a
 /// memory-mapped read ([`StepReader::read_path_mapped`]).
 #[cfg(feature = "step")]
-pub use ifc_step::{OnMalformed, ParseOptions, ReadFailure, StepReader, SyntaxLocation};
+pub use ifc_step::{
+    read_patch, write_patch, OnMalformed, ParseOptions, PatchTextError, ReadFailure, StepReader,
+    SyntaxLocation,
+};
 
 /// The ifcXML codec (`.ifcxml`): its layouts, release profiles and how a
 /// schema-aware read treats content the schema does not declare.
