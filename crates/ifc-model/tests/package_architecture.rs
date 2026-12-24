@@ -679,12 +679,34 @@ fn the_allocator_is_opt_in_pinned_and_only_in_native_bindings() {
 /// binding is over the binding core: it reaches IFC only through
 /// `openbim-ifc`, never through an `ifc-*` crate, the binding core or an
 /// execution provider. Its facade features stay kernel-free: `geometry` (the
-/// lowering) and `mesh` (an execution provider, ADR 0004) are left out.
+/// lowering) and `mesh` (an execution provider, ADR 0004) are left out, and no
+/// default feature turns them on; `export` opts into `mesh` (#460).
 const CLI: &str = "openbim-ifc-cli";
 
 /// May the command-line tool depend on `dependency`?
 fn cli_allows(dependency: &str) -> bool {
     dependency == FACADE || !(is_ifc_layer(dependency) || dependency == BINDING_CORE)
+}
+
+/// Whether `package`'s default features reach the feature entry `wanted`.
+fn default_reaches(package: &Package, wanted: &str) -> bool {
+    let (mut seen, mut stack) = (BTreeSet::new(), vec!["default".to_owned()]);
+    while let Some(feature) = stack.pop() {
+        if feature == wanted {
+            return true;
+        }
+        if seen.insert(feature.clone()) {
+            stack.extend(
+                package
+                    .features
+                    .get(&feature)
+                    .into_iter()
+                    .flatten()
+                    .cloned(),
+            );
+        }
+    }
+    false
 }
 
 #[test]
@@ -724,6 +746,10 @@ fn the_cli_reaches_ifc_only_through_the_facade() {
         assert!(
             !facade.features.iter().any(|feature| feature == kernel),
             "{CLI} enables the facade's `{kernel}`, which links the geometry kernel"
+        );
+        assert!(
+            !default_reaches(&package, &format!("{FACADE}/{kernel}")),
+            "a default feature of {CLI} enables the facade's `{kernel}`; it is opt-in"
         );
     }
 }

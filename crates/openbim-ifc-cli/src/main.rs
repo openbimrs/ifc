@@ -9,7 +9,7 @@
 //! | Code | Meaning |
 //! | --- | --- |
 //! | 0 | Success; for `validate` and `lint`, no findings that fail the run |
-//! | 1 | `validate` or `lint` reported findings that fail the run |
+//! | 1 | `validate` or `lint` reported findings that fail the run, or `export` left out a product |
 //! | 2 | Usage error, unreadable file, parse error, or a typed refusal |
 //! | 3 | `edit` or `import-table` refused a planned change; nothing written |
 //!
@@ -30,6 +30,7 @@
 //! | `output` | Writing a model: the format a path implies, edits beside or over the input |
 //! | `report` | The changes and refusals of `edit` and `import-table` |
 //! | `validate`, `convert`, `info`, `psets`, `tree`, `lint`, `select`, `edit`, `convert_units` | One command each |
+//! | `export` | Meshes through `gltf` and `obj`, one writer each |
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
 //! | `table` | `export-table` and `import-table` |
 
@@ -39,11 +40,17 @@ mod convert_units;
 mod cost;
 mod edit;
 mod error;
+#[cfg(feature = "mesh")]
+mod export;
+#[cfg(feature = "mesh")]
+mod gltf;
 mod info;
 mod input;
 mod json;
 mod lint;
 mod materials;
+#[cfg(feature = "mesh")]
+mod obj;
 mod output;
 mod psets;
 mod relations;
@@ -67,6 +74,14 @@ fn main() -> ExitCode {
     let result = match cli.command {
         cli::Command::Validate(args) => validate::run(&args, &mut out),
         cli::Command::Convert(args) => convert::run(&args, &mut out),
+        #[cfg(feature = "mesh")]
+        cli::Command::Export(args) => export::run(&args, &mut out),
+        #[cfg(not(feature = "mesh"))]
+        cli::Command::Export(_) => Err(error::CliError::Unsupported(
+            "this build has no geometry backend; install it with `cargo install openbim-ifc-cli \
+             --features mesh`"
+                .to_owned(),
+        )),
         cli::Command::Info(args) => info::run(&args, &mut out),
         cli::Command::Psets(args) => psets::run(&args, &mut out),
         cli::Command::Tree(args) => tree::run(&args, &mut out),

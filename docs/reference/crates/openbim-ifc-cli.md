@@ -24,6 +24,12 @@ A thin command layer over the `openbim-ifc` facade: every answer comes
 from a facade call, and this crate only parses arguments, picks a codec
 and formats the result. Nothing here interprets IFC on its own.
 
+## Features
+
+| Feature | Default | Enables |
+| --- | --- | --- |
+| `mesh` |  | `openbim-ifc/mesh` |
+
 ## Depends on
 
 - [`openbim-ifc`](./openbim-ifc)
