@@ -177,9 +177,7 @@ fn build(
         // `Thickness` is the FULL width across the path, which the kernel
         // stores halved so both offset sides are symmetric by construction.
         ProfileParameters::CenterLine { curve, thickness } => {
-            // Straight edges only: the kernel's outline of a curved path is
-            // not a closed solid yet (axiolid/kernel#543).
-            let path = open::open_polyline_path(model, *curve, units)?;
+            let path = open::open_path(model, *curve, units)?;
             Profile::CenterLine(CenterLineProfile::from_width(path, *thickness))
         }
         // Order is preserved because it is the only identity a composite
