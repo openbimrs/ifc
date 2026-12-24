@@ -535,12 +535,15 @@ END-ISO-10303-21;
         assert!(single.source_materials.is_empty());
     }
 
+    // One fixture is left without `ifc4x3`.
+    #[allow(clippy::single_element_loop)]
     #[test]
     fn meshes_carry_the_item_layer_or_material_colour() {
         use openbim_ifc_binding_core::ToRecord;
         for (name, ids) in [
             // MATERIAL, ITEM_OVER_MATERIAL, LAYER_OVER_MATERIAL, MULTI_LAYER
             ("material_colour.ifc", [58, 89, 107, 125]),
+            #[cfg(feature = "ifc4x3")]
             ("material_colour_ifc4x3.ifc", [58, 89, 107, 125]),
         ] {
             let model = colour_fixture(name);
@@ -578,14 +581,17 @@ END-ISO-10303-21;
             );
         }
 
-        let meshes = colour_fixture("material_colour_ifc2x3.ifc")
-            .product_meshes(Some(&[57]))
-            .unwrap();
-        let colour = meshes[0].colour.as_ref().expect("IFC2X3 material colour");
-        assert_eq!(
-            (colour.source.as_str(), colour.transparency),
-            ("material", Some(0.25))
-        );
+        #[cfg(feature = "ifc2x3")]
+        {
+            let meshes = colour_fixture("material_colour_ifc2x3.ifc")
+                .product_meshes(Some(&[57]))
+                .unwrap();
+            let colour = meshes[0].colour.as_ref().expect("IFC2X3 material colour");
+            assert_eq!(
+                (colour.source.as_str(), colour.transparency),
+                ("material", Some(0.25))
+            );
+        }
     }
 }
 

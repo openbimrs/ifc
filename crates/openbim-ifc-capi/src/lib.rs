@@ -35,6 +35,7 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+mod alignments;
 mod attributes;
 mod authoring;
 mod buffer;
@@ -70,6 +71,7 @@ pub mod tape;
 mod units;
 mod xml;
 
+pub use alignments::*;
 pub use attributes::*;
 pub use authoring::*;
 pub use checks::*;

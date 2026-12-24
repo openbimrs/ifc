@@ -34,7 +34,9 @@ pub enum VerticalSegmentType {
 }
 
 impl VerticalSegmentType {
-    pub(crate) fn source_name(&self) -> &str {
+    /// The `PredefinedType` enumeration token this variant was read from.
+    #[must_use]
+    pub fn source_name(&self) -> &str {
         match self {
             Self::CircularArc => "CIRCULARARC",
             Self::Clothoid => "CLOTHOID",

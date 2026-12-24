@@ -8,6 +8,7 @@
 //! test below reads the same records twice, once bare and once with every
 //! number typed as its `IFC4X3_ADD2.exp` declaration, and requires the same
 //! answer.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::{
     read_cant_segment, read_horizontal_segment, read_vertical_segment, AlignmentUnits, CantLayout,

@@ -20,6 +20,12 @@ Semver: minor (additive).
 
 ### Changed (#491)
 
+- `alignment` links the release tables the build names, as the other domains do, not always all five. It reads IFC4X3 only, so a build that names its releases needs `ifc4x3`.
+
+Semver: minor (breaking for a build with it and without `ifc4x3`).
+
+### Changed (#491)
+
 - `structural` links the release tables the build names, as the other domains do, not always all five.
 
 Semver: minor (breaking for a build with it and no release feature).

@@ -3,6 +3,7 @@
 //! `IfcLinearElement` and `IfcLinearPositioningElement` are both
 //! IFC4X3 additions and both arity 7, but they differ on whether a
 //! placement is optional.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::{linear_element, linear_positioning_element};
 use ifc_model::{Entity, Model, Transaction, Value};

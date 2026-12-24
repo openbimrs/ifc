@@ -288,6 +288,10 @@ at the call.
   and surface, curve, fill and text styles as stated, colours as numbers. What
   colour a product ends up with, layers and materials included, is on
   `ProductMeshes`.
+- **Alignments.** `Alignments()` returns the alignments of an IFC4X3 model with the
+  segments of their horizontal, vertical and cant layouts and their stationing,
+  in metres and radians whatever units the file uses. The design's parameters
+  as stated: no curve is computed.
 - **Schedules.** `Schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `WorkingDays(calendar, from, to)` and
@@ -954,6 +958,7 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<Inventory> Inventories()` | Every inventory, in file order. |
 | `StructuralAnalysis StructuralAnalysis()` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
 | `Styles Styles()` | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
+| `IReadOnlyList<Alignment> Alignments()` | Every alignment, in file order, with its layouts and stationing. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

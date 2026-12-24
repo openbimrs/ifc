@@ -139,6 +139,9 @@ manifest is checked and the prose is not.
 - `synthetic-styles/` -- 1 file, hand-written (#491): `styles_ifc4.ifc`, a
   styled wall with surface, curve, fill and text styles and two layers, for the
   bindings.
+- `synthetic-alignments/` -- 1 file, hand-written (#491):
+  `alignments_ifc4x3.ifc`, an alignment with all three layouts and stationing,
+  and its child, in millimetres and degrees, for the bindings.
 - `synthetic-schedule/` -- 1 file, hand-written (#491): `schedule_ifc4.ifc`, an
   `IfcWorkSchedule` over nested tasks with sequences, a lag, an event, and an
   `IfcWorkCalendar` of five-day weeks with a day off, for the bindings' schedule
