@@ -155,7 +155,56 @@ impl Footprint {
     }
 }
 
+/// The references of `footprints` by target, each list ascending.
+fn by_target(footprints: &[(EntityId, Footprint)]) -> AHashMap<EntityId, Vec<Referrer>> {
+    let mut found: AHashMap<EntityId, Vec<Referrer>> = AHashMap::new();
+    for (from, footprint) in footprints {
+        for &(slot, target) in &footprint.refs {
+            found
+                .entry(target)
+                .or_default()
+                .push(Referrer { from: *from, slot });
+        }
+    }
+    for referrers in found.values_mut() {
+        referrers.sort_unstable();
+    }
+    found
+}
+
 impl Derived {
+    /// [`Self::update`] of many entities that go, each id once.
+    pub(crate) fn remove_many(&mut self, footprints: &[(EntityId, Footprint)]) {
+        if let Some(reverse) = self.reverse.get_mut() {
+            for (target, referrers) in by_target(footprints) {
+                reverse.unlink_many(target, &referrers);
+            }
+        }
+        if let Some(global_ids) = self.global_ids.get_mut() {
+            for (id, footprint) in footprints {
+                if let Some(guid) = footprint.global_id {
+                    global_ids.remove(guid, *id);
+                }
+            }
+        }
+    }
+
+    /// [`Self::update`] of many entities that come, each id once.
+    pub(crate) fn add_many(&mut self, footprints: &[(EntityId, Footprint)]) {
+        if let Some(reverse) = self.reverse.get_mut() {
+            for (target, referrers) in by_target(footprints) {
+                reverse.link_many(target, &referrers);
+            }
+        }
+        if let Some(global_ids) = self.global_ids.get_mut() {
+            for (id, footprint) in footprints {
+                if let Some(guid) = footprint.global_id {
+                    global_ids.add(guid, *id);
+                }
+            }
+        }
+    }
+
     pub(crate) fn is_built(&self) -> bool {
         self.reverse.get().is_some() || self.global_ids.get().is_some()
     }

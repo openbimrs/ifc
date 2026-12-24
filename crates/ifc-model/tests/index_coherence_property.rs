@@ -482,7 +482,7 @@ fn run(seed: u64, tally: &mut Tally) {
 
     for step in 0..STEPS {
         let at = format!("seed {seed:#x} step {step}");
-        match rng.below(11) {
+        match rng.below(12) {
             0 | 1 => {
                 let id = random_id(&mut rng);
                 let entity = random_entity(&mut rng, &shadow);
@@ -498,6 +498,20 @@ fn run(seed: u64, tally: &mut Tally) {
             3 => {
                 let id = random_id(&mut rng);
                 assert_eq!(model.remove(id), shadow.remove(id), "{at}: remove({id})");
+            }
+            11 => {
+                // The same as removing each in turn, absent ids and repeats
+                // included.
+                let ids: Vec<_> = (0..rng.below(6)).map(|_| random_id(&mut rng)).collect();
+                let one_by_one: Vec<_> = ids
+                    .iter()
+                    .filter_map(|id| Some((*id, shadow.remove(*id)?)))
+                    .collect();
+                assert_eq!(
+                    model.remove_many(&ids),
+                    one_by_one,
+                    "{at}: remove_many({ids:?})"
+                );
             }
             4 => {
                 let id = random_id(&mut rng);

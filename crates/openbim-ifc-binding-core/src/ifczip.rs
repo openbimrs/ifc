@@ -32,7 +32,6 @@ pub(crate) fn load(bytes: &[u8], options: ParseOptions) -> Result<IfcModel, Bind
                 inner,
                 guid_index: Default::default(),
                 history: Default::default(),
-                reverse_index: Default::default(),
             })
             .map_err(refusal),
     }

@@ -18,6 +18,10 @@
 //! | `authoring.undo.batch` | `Inverse::apply` of the inverse of the N-wall batch |
 //! | `authoring.preview.one_wall` | `Model::preview` of `apply_authoring` of one wall into a model of N walls: the change is looked at and rolled back, the revision included (#595) |
 //! | `authoring.preview.clone` | `Model::clone` of the model of N walls and `apply_authoring` of one wall into the clone: what a preview cost before `Model::preview` |
+//! | `authoring.remove.tenth` | `Transaction::commit_reversible` of the removal of every tenth wall of N, thirteen entities each (#601) |
+//! | `authoring.undo.remove` | `Inverse::apply` of the inverse of that removal |
+//! | `authoring.append.into_n` | `apply_append` of 1,000 materials, half of them equal to one of the N the target holds (#599) |
+//! | `authoring.property_edit.into_n` | `Inverse::record` of one `PropertyEdit` on a wall of N (#598); with the feature `properties` |
 //! | `authoring.index.build` | the first `reverse_index` and `global_id_candidates` of a model of N walls: the one-off cost of the indexes a model keeps, with the heap they retain |
 //!
 //! The model of N walls is replicated from one authored wall (see
@@ -30,6 +34,7 @@
 
 #[path = "../../../ifc-step/benches/baseline/alloc.rs"]
 mod alloc;
+mod edits;
 #[path = "../../../ifc-step/benches/baseline/report.rs"]
 mod report;
 #[path = "../../../ifc-step/benches/baseline/stats.rs"]
@@ -189,6 +194,25 @@ fn wanted(options: &Options, bench: &str) -> bool {
     options.benches.is_empty() || options.benches.iter().any(|name| name == bench)
 }
 
+fn record_of(
+    workload: &str,
+    bench: &'static str,
+    entities: usize,
+    samples: Vec<f64>,
+    memory: Option<alloc::Memory>,
+    checksum: u64,
+) -> Record {
+    Record {
+        workload: workload.to_owned(),
+        bench,
+        entities,
+        bytes: 0,
+        samples,
+        memory,
+        checksum,
+    }
+}
+
 fn main() {
     let options = options();
     let before = report::load();
@@ -217,14 +241,8 @@ fn main() {
         let batch = walls::ops(&scene, 0..walls, "w");
         let expected_len = scene_len + walls::ENTITIES_PER_WALL * walls;
 
-        let record = |bench, entities, samples, memory, checksum| Record {
-            workload: workload.clone(),
-            bench,
-            entities,
-            bytes: 0,
-            samples,
-            memory,
-            checksum,
+        let record = |bench, entities, samples, memory, checksum| {
+            record_of(&workload, bench, entities, samples, memory, checksum)
         };
 
         // Batch and undo share one run of the batch.
@@ -381,6 +399,17 @@ fn main() {
             );
             assert_eq!(checksum(&model.borrow()), sum, "the samples left no trace");
             out.push(record(ONE_WALL, expected_len, samples, None, sum));
+        }
+
+        if wanted(&options, edits::REMOVE) || wanted(&options, edits::UNDO_REMOVE) {
+            edits::remove(&options, &mut out, &workload, walls);
+        }
+        if wanted(&options, edits::APPEND) {
+            edits::append(&mut out, &workload, walls);
+        }
+        #[cfg(feature = "properties")]
+        if wanted(&options, edits::PROPERTY) {
+            edits::property(&mut out, &workload, walls);
         }
 
         if wanted(&options, PREVIEW) || wanted(&options, CLONE) {

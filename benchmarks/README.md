@@ -336,6 +336,10 @@ modules of the codec bench by path; its method, output and JSON are theirs.
 | `authoring.batch.walls` | `apply_authoring` of N walls in one batch on the scene; heap growth reported |
 | `authoring.one_wall.into_n` | `Inverse::record` of `apply_authoring` of one wall into a model of N walls: what an editor pays per edit |
 | `authoring.undo.batch` | `Inverse::apply` of the inverse of the N-wall batch |
+| `authoring.remove.tenth` | the reversible commit of the removal of every tenth wall of N (#601) |
+| `authoring.undo.remove` | the undo of that removal |
+| `authoring.append.into_n` | `apply_append` of 1,000 materials into a model of N, half of them equal to one it holds (#599) |
+| `authoring.property_edit.into_n` | one `PropertyEdit` on a wall of N, with the feature `properties` (#598) |
 
 A wall is ten operations creating thirteen entities (placement, profile,
 extruded solid, shape representation, the wall with its container,

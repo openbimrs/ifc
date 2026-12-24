@@ -509,6 +509,48 @@ The model of N walls for `one_wall` is replicated from one authored wall
 (the README explains why); up to 1,000 walls the harness checks it against
 authored walls.
 
+### Partial edits (#598, #599, #601)
+
+Edits that touch part of a large model, before and after batch removal is one
+pass and an append looks equal entities up by hash. Rows of
+`crates/openbim-ifc/benches/authoring/edits.rs`; the model already keeps its
+indexes.
+
+**Not a quiet-window measurement.** The machine is shared; the 1-minute load was
+4.8 to 18 during the runs. One process a side, so these are not the pooled runs
+of the tables above; the ratios are far outside that noise.
+
+- date: 2026-12-24, machine and toolchain as above, kernel
+  6.12.117+deb13-cloud-amd64; `taskset -c 12-19`
+- **before**: `568bc97c` with the bench files of this change copied in;
+  **after**: this change
+- plan: 1 warm-up + 5 samples; the 100,000-wall `before` rows 2 samples and no
+  warm-up
+- command: `cargo bench -p openbim-ifc --features authoring,ifc4x3,properties
+  --bench authoring -- --scale ... --bench-only ... --warmup 1 --samples 5`
+
+| bench | scale | before | after | after / before |
+| --- | --- | ---: | ---: | ---: |
+| `remove.tenth` | 1,000 walls | 6.55 ms | 1.38 ms | 0.21 |
+| | 10,000 walls | 580 ms | 25.1 ms | 0.043 |
+| | 100,000 walls | 83.2 s | 360 ms | 0.0043 |
+| `undo.remove` | 1,000 walls | 2.12 ms | 0.70 ms | 0.33 |
+| | 10,000 walls | 188 ms | 7.65 ms | 0.041 |
+| | 100,000 walls | not run | 118 ms | |
+| `append.into_n` | 1,000 materials | 72.8 ms | 2.87 ms | 0.039 |
+| | 10,000 materials | 1.16 s | 6.30 ms | 0.0054 |
+| | 100,000 materials | 16.5 s | 41.0 ms | 0.0025 |
+| `property_edit.into_n` | 1,000 walls | 1.07 ms | 0.76 ms | 0.71 |
+| | 10,000 walls | 21.4 ms | 10.3 ms | 0.48 |
+| | 100,000 walls | 261 ms | 180 ms | 0.69 |
+
+The target for `remove.tenth` was linear in the entities removed: at most 5
+microseconds each at every scale. It takes 1.1, 1.9 and 2.8 microseconds
+(1,300, 13,000 and 130,000 entities). An append pays one hash of the target's
+entities of the types it asks about, 0.4 microseconds each, and then the
+entities it copies. A property edit is still linear in the model: exact
+property reads validate every property relationship of the file (#598).
+
 ### Preview (#595)
 
 `Model::preview` against the clone it replaces: one wall authored into a

@@ -8,6 +8,7 @@
 //!   are staged beside the edits, not as `Edit` variants.
 //! - `conflict.rs`: ID/reference/index conflict diagnostics.
 //!
+//! - `batch.rs`: removing and restoring many entities in one pass (`remove_many`).
 //! - `step.rs`: crate-private primitive writes stored as their own inverse.
 //! - `record.rs`: `begin_recording` / `end_recording` on `Model`.
 //! - `inverse.rs`: `Inverse`, the recorded undo of a run of writes.
@@ -19,6 +20,7 @@
 //! owns the batched authoring contract. The public items are re-exported at
 //! the crate root.
 
+mod batch;
 mod conflict;
 mod edit;
 mod history;

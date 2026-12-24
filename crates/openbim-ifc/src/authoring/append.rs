@@ -51,6 +51,7 @@ use ifc_model::{Entity, EntityId, Model, Value};
 use ifc_schema::Schema;
 
 use super::check::{recheck, relations};
+use super::equivalence::Candidates;
 use super::kinds::{Kind, Kinds};
 use super::overlay::Overlay;
 use super::plan::Planner;
@@ -96,6 +97,8 @@ struct Closure {
     /// the copies join them.
     joined: BTreeMap<EntityId, EntityId>,
     skipped: BTreeSet<EntityId>,
+    /// The target's entities to reuse, indexed as they are asked for.
+    candidates: Candidates,
 }
 
 impl Planner<'_, '_> {
@@ -193,13 +196,17 @@ impl Planner<'_, '_> {
         }
         // A copy would break the clause: the holder of the key is it.
         if source.kinds.unique(&entity.type_name) {
-            if let Some(holder) = self.find_by_key(source, &closure.reused, id) {
+            if let Some(holder) =
+                self.find_by_key(source, &closure.reused, &mut closure.candidates, id)
+            {
                 closure.reused.insert(id, holder);
                 return;
             }
         }
         if self.reusable(source, options, &entity.type_name) {
-            if let Some(equal) = self.find_equal(source, &closure.reused, id) {
+            if let Some(equal) =
+                self.find_equal(source, &closure.reused, &mut closure.candidates, id)
+            {
                 closure.reused.insert(id, equal);
                 return;
             }

@@ -17,7 +17,6 @@ pub struct IfcModel {
     /// The `GlobalId` index `by_guid` builds on first use (#463).
     pub(crate) guid_index: crate::relations::GuidCache,
     /// The reverse index `INVERSE` reads build on first use (#462).
-    pub(crate) reverse_index: crate::inverse::ReverseCache,
     /// Undo and redo entries; off until a limit is set (#465).
     pub(crate) history: ifc::History,
 }
@@ -127,7 +126,6 @@ impl IfcModel {
                 inner,
                 guid_index: Default::default(),
                 history: Default::default(),
-                reverse_index: Default::default(),
             }),
             Err(ModelError::Io(detail)) => Err(BindingError::Io(detail)),
             Err(error) => Err(BindingError::Parse(format!("{format}: {error}"))),

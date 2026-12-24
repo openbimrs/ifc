@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#598, #599, #600, #602)
+
+- Edits of large models cost less. An append finds the entities it may reuse by hash instead of comparing every one of a type (1,000 materials into 100,000: 41 ms instead of 16.5 s), and looks a `GlobalId` that does not parse up in one scan per batch. Property edits use the reverse and `GlobalId` indexes the model keeps. Which entity is reused or refused is unchanged.
+
+Semver: patch.
+
 ### Changed (#671)
 
 - `AuthorOp::Remove` refuses with `AuthoringFailure::RelationshipRequired` when a relationship removed with the entity was the last to fill another entity's mandatory inverse, instead of committing an invalid model: a voided wall while its opening stays (`VoidsElements`), or from IFC4 on a wall while its own material layer set usage stays (`AssociatedTo`). Remove the other entity first, or use `RemoveProduct`, which takes both along. `AuthorOp::RemoveRelationship` refuses the same way.
