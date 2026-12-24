@@ -186,6 +186,8 @@ pub(crate) struct ExportCobieArgs {
     pub(crate) format: TextFormat,
     #[command(flatten)]
     pub(crate) input: InputArgs,
+}
+
 /// The releases `patch migrate` writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub(crate) enum Release {
