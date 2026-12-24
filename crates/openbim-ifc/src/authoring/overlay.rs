@@ -127,6 +127,11 @@ impl<'m> Overlay<'m> {
         }
     }
 
+    /// The base entities the batch changed, ascending.
+    pub(super) fn changed(&self) -> Vec<EntityId> {
+        self.changed.keys().copied().collect()
+    }
+
     pub(super) fn remove(&mut self, id: EntityId) {
         self.lists.remove(&id);
         if let Some(old) = self.created.remove(&id) {

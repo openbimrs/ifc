@@ -86,15 +86,36 @@ impl PropertyEditOptions {
 
 /// Options of `stage_authoring_with` and `apply_authoring_with` (#638).
 #[cfg(feature = "authoring")]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AuthoringOptions {
     /// How the batch's numbers are read.
     pub input_units: InputUnits,
+    /// Who makes the changes, with what and when (#485). `None`, the default,
+    /// writes no `OwnerHistory` an operation does not state.
+    ///
+    /// With it, every `IfcRoot` the batch creates without an `OwnerHistory`
+    /// gets one that says `ADDED`, one for the whole batch, and every
+    /// `IfcRoot` it changes one that says `MODIFIED` by this user with this
+    /// application at this time, keeping its owner and creation date. Roots
+    /// that shared a history and are changed together share the new one; a
+    /// history the others still use is not touched. `creation_date` is the
+    /// time of the batch, seconds since 1970; `change_action` and
+    /// `last_modified_date` are not read. A copied product keeps its
+    /// original's history unless something else changes it, and an
+    /// `OwnerHistory` an operation states is left as stated.
+    pub owner: Option<crate::OwnerHistoryOp>,
 }
 
 #[cfg(feature = "authoring")]
 impl AuthoringOptions {
+    /// These options with `owner` set.
+    #[must_use]
+    pub fn with_owner(mut self, owner: crate::OwnerHistoryOp) -> Self {
+        self.owner = Some(owner);
+        self
+    }
+
     /// These options with `input_units` set.
     #[must_use]
     pub const fn with_input_units(mut self, input_units: InputUnits) -> Self {

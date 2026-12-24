@@ -11,6 +11,7 @@ use ifc_schema::Schema;
 use super::check::{build, recheck, relations};
 use super::identity::{derived_global_id, Scope};
 use super::overlay::Overlay;
+use super::owner::OwnerPolicy;
 use super::report::{CopyReport, ReassignReport, RemovalReport};
 use super::{AssignTypeOptions, AuthorOp, AuthoringFailure as F, NamedValues};
 
@@ -47,6 +48,8 @@ pub(super) struct Planner<'m, 's> {
     /// Relationships whose whole record a type assignment checked: further
     /// objects join them by an append (see `relate`).
     pub(super) rechecked: HashSet<EntityId>,
+    /// Whose changes these are, when the caller asks for it (#485).
+    pub(super) owner: Option<OwnerPolicy>,
 }
 
 /// `IFCROOT` and its `GlobalId`, slot 0 in every release.
@@ -70,6 +73,7 @@ impl<'m, 's> Planner<'m, 's> {
             batch_global_ids: HashMap::new(),
             malformed_global_ids: OnceCell::new(),
             rechecked: HashSet::new(),
+            owner: None,
         }
     }
 
@@ -256,6 +260,13 @@ impl<'m, 's> Planner<'m, 's> {
         if !supplied && self.schema.is_a(type_name, "IfcRoot") {
             let global_id = self.fresh_global_id(id, type_name)?;
             attributes.push((GLOBAL_ID.to_owned(), Value::Text(global_id.into())));
+        }
+        let owned = attributes
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("OwnerHistory"));
+        if !owned && self.owner.is_some() && self.schema.is_a(type_name, "IfcRoot") {
+            let history = self.added_history()?;
+            attributes.push(("OwnerHistory".to_owned(), Value::Ref(history)));
         }
         let entity = build(self.schema, type_name, &attributes)?;
         relations(self.schema, &self.view, &entity, None)?;
