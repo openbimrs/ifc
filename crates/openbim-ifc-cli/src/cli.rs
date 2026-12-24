@@ -12,7 +12,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 mod whole;
 
 pub(crate) use whole::{
-    DoctorArgs, ExportCostsArgs, ImportCostsArgs, Keep, PatchArgs, PatchCommon, Recipe,
+    DoctorArgs, ExportCostsArgs, ImportCostsArgs, Keep, PatchArgs, PatchCommon, Recipe, Release,
 };
 
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).

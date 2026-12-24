@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#466)
+
+- `recipe::migrate` writes a model in IFC2X3, IFC4 or IFC4X3. Every loss, retyped entity and assumed value is a `MigrationFinding`.
+
+Semver: minor (additive).
+
 ### Added (#476)
 
 - Feature `cost-sheet`, module `cost_sheet`: `import` builds an `IfcCostSchedule` from a CSV, TSV or XLSX table, with nested items, costs by category and quantities linked to the elements a selector selects, and `export` writes one worked out. Both report what does not carry over.

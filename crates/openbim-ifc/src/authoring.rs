@@ -398,6 +398,12 @@ pub fn apply_authoring_with(
     commit(model, staged)
 }
 
+/// Whether `entity` is a record `schema` admits: its slots, value forms and
+/// required attributes; the reason when it is not.
+pub(crate) fn admitted_record(schema: &Schema, entity: &ifc_model::Entity) -> Result<(), String> {
+    check::recheck(schema, entity).map_err(|failure| failure.to_string())
+}
+
 /// An append planned and staged but not committed (#479).
 #[derive(Debug, Clone)]
 #[non_exhaustive]

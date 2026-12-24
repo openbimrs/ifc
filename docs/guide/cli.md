@@ -510,6 +510,7 @@ openbim-ifc patch origin model.ifc --at 512000,5648000,0 -o local.ifc
 openbim-ifc patch context-origin model.ifc --keep numbers -o reset.ifc
 openbim-ifc patch extract model.ifc --include "IfcWall + IfcSlab" -o walls.ifc
 openbim-ifc patch split model.ifc -o storeys/
+openbim-ifc patch migrate model.ifc --to ifc2x3 -o old.ifc
 openbim-ifc patch merge architecture.ifc --with structure.ifc --with pipes.ifc -o all.ifc
 ```
 
@@ -526,6 +527,7 @@ It reports the entities it changed, and with `--dry-run` only reports.
 | `context-origin` | Sets the `WorldCoordinateSystem` of the contexts to 0, 0, 0. `--keep numbers` leaves the placements alone, for an origin stated by mistake; `--keep positions` carries it into them |
 | `extract` | Keeps the elements `--include` selects, less those of `--exclude`, with the spatial structure and what they need. Ids stay |
 | `split` | Writes one model for each storey into a directory. Elements on no storey are left out and counted |
+| `migrate` | Writes the model in IFC2X3, IFC4 or IFC4X3 |
 | `merge` | Joins the models of `--with` into the first one, under its project |
 
 After a move every product is resolved again, and a product that did not
@@ -533,6 +535,15 @@ follow refuses the run. A move leaves the latitude, longitude and elevation of
 `IfcSite` and the elevations of storeys as they are. `origin` refuses a map
 conversion held in IFC2X3 property sets. Every recipe is a function of
 `ifc::recipe` in the library.
+
+`migrate` keeps ids and GlobalIds. A type the target lacks becomes the nearest
+one it has, down to a proxy for an element; renamed attributes keep their
+values; dates, styles, tessellations and typed property sets take the form of
+the target. It never refuses for what it cannot carry. Instead every loss,
+other type and assumed value is listed on standard error with the number of
+entities, and by entity with `--format json`. Up to a later release little is
+lost. Down to IFC2X3 expect predefined types, NURBS shapes, curves with arcs
+and alignments to go.
 
 `merge` takes two objects with one GlobalId and one type for the same object:
 the first model's version stays. So the parts of a split model merge back into
