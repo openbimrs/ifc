@@ -144,6 +144,8 @@ and `.github/workflows/nix.yml` builds the flake.
 | `schedule FILE` | Every work schedule and work plan as a tree of tasks, with scheduled times | `human`, `json` |
 | `doctor REFERENCE FILE...` | What is wrong with a valid model beside the others of its project, and the fixes that fit | `human`, `json` |
 | `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, measured from another origin, extracted from, split or merged | STEP, ifcXML, ifcZIP; report `human`, `json` |
+| `export-costs FILE TABLE` | A cost schedule worked out, one row for each item | CSV, TSV, XLSX |
+| `import-costs FILE TABLE` | A cost schedule from such a table, with quantities linked to elements | STEP, ifcXML, ifcZIP |
 | `convert-units IN OUT --unit UNIT` | The model in another length unit, every length, area and volume rescaled | STEP; report `human`, `json` |
 
 `openbim-ifc <command> --help` lists every option. Each command reads STEP or
@@ -539,6 +541,42 @@ apart instead. Storeys of different models have different GlobalIds as a rule
 and stay separate storeys. Lengths are converted to the first model's unit;
 any other differing unit refuses the run, and so do models that state
 different places on the map: give them one origin with `origin` first.
+
+### export-costs and import-costs
+
+```bash
+openbim-ifc import-costs model.ifc costs.csv --predefined-type ESTIMATE -o priced.ifc
+openbim-ifc export-costs priced.ifc costs.xlsx
+```
+
+A row is a cost item. The header names the columns, in any order:
+
+```text
+Index,Identification,Name,Unit,Quantity,Query,Property,Material Cost,Labor Cost,Value,Total
+1,01,Shell,,,,,,,,2077.5
+2,01.1,Masonry,m2,,IfcWall,NetSideArea,40,30,,1750
+2,01.2,Mortar,sack,12,,,,,7.5,90
+```
+
+| Column | Meaning |
+| --- | --- |
+| `Index` | The level in the tree: 1 for a top item, 2 for one nested in it. Rows without one are skipped |
+| `Unit` | `mm`, `cm`, `m`, `km`, `m2`, `m3`, `g`, `kg`, `t`, `s`, `min`, `h`, `d`, or the name of a piece |
+| `Quantity` | A number |
+| `Query`, `Property` | Instead of a number: a [selector](/guide/selectors), and the quantity of the selected elements to sum, or `Count` |
+| `Value`, `... Cost` | The cost of one unit, or in all without a quantity; one column for each category |
+| `Total` | Written on export. On import it is compared with what the costs come to |
+
+The quantities of elements are linked, so a cost follows when a quantity in the
+model changes. An item without costs of its own is the sum of those nested in
+it. Whatever does not carry over is reported on standard error: an unknown
+column, a total that differs, elements that lack the quantity, or a formula or
+date of which a table can hold only the amount. A cell that cannot be read
+refuses the run with its row and column. `--decimal-comma` reads `1234,5`.
+
+`export-costs` needs `--schedule` when the model has several, and `--on` when
+costs have dates. `--quantity NetSideArea` sums that quantity for items that are
+assigned to elements but state no quantity. IFC4 and IFC4X3 only.
 
 ## Exit codes
 

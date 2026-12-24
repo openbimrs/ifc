@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use ifc_model::{EntityId, Model, Value};
-use ifc_properties::{ExactResolution, ExactValue, PropertyIndex};
+use ifc_properties::{exact_unit, ExactResolution, ExactValue, PropertyIndex};
 use ifc_schedule::time::Duration;
 use ifc_schema::Schema;
 
@@ -129,7 +129,13 @@ pub fn work_of(model: &Model, resource: EntityId) -> Result<ResourceWork, Costin
     let quantity = sum
         .finish(without)?
         .ok_or_else(|| undefined("no product of its tasks states the quantity it produces"))?;
-    let work = quantity.value / rate.produced * rate.seconds;
+    // The productivity is in the project's unit, whatever the quantities state.
+    let project =
+        exact_unit(model, &quantity.measure, None).map_err(|error| CostingError::Unit {
+            entity: resource,
+            error,
+        })?;
+    let work = quantity.si / project.scale / rate.produced * rate.seconds;
     let time = reference(model, schema, resource, "Usage");
     let stated = |name| time.and_then(|time| attribute(model, schema, time, name));
     let usage = stated("ScheduleUsage")

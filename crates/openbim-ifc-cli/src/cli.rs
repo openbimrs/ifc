@@ -9,6 +9,12 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod whole;
+
+pub(crate) use whole::{
+    DoctorArgs, ExportCostsArgs, ImportCostsArgs, Keep, PatchArgs, PatchCommon, Recipe,
+};
+
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
 ///
 /// Exit codes: 0 success, 1 findings (validate, lint) or products left out
@@ -81,6 +87,12 @@ pub(crate) enum Command {
     /// Show every cost schedule with its tree of cost items, values and
     /// rolled-up totals.
     Cost(CostArgs),
+    /// Write a cost schedule, worked out, as a table: one row for each item
+    /// with its level, quantity, costs by category and total.
+    ExportCosts(ExportCostsArgs),
+    /// Build a cost schedule from such a table into a new file, with
+    /// quantities linked to the elements a selector selects.
+    ImportCosts(ImportCostsArgs),
     /// Show every work schedule and work plan with its tree of tasks and
     /// their scheduled times.
     Schedule(CostArgs),
@@ -428,173 +440,6 @@ pub(crate) struct ConvertUnitsArgs {
     pub(crate) force: bool,
     #[command(flatten)]
     pub(crate) input_options: InputArgs,
-}
-
-/// `doctor`.
-#[derive(Debug, Args)]
-pub(crate) struct DoctorArgs {
-    /// The files to examine. With several, the first is taken to be right
-    /// and the others are compared with it.
-    #[arg(required = true)]
-    pub(crate) files: Vec<PathBuf>,
-    /// The file that is right; all `files` are compared with it.
-    #[arg(long, value_name = "FILE")]
-    pub(crate) reference: Option<PathBuf>,
-    /// Fix this problem of the one file examined, by the code the report
-    /// gives; `PROBLEM:FIX` where several fixes fit.
-    #[arg(long, value_name = "PROBLEM", requires = "output")]
-    pub(crate) fix: Option<String>,
-    /// The file to write the fixed model to.
-    #[arg(short, long, value_name = "FILE", requires = "fix")]
-    pub(crate) output: Option<PathBuf>,
-    /// Replace the output file if it exists.
-    #[arg(long)]
-    pub(crate) force: bool,
-    /// Report format.
-    #[arg(long, value_enum, default_value_t = TextFormat::Human)]
-    pub(crate) format: TextFormat,
-    #[command(flatten)]
-    pub(crate) input: InputArgs,
-}
-
-/// `patch`.
-#[derive(Debug, Args)]
-pub(crate) struct PatchArgs {
-    #[command(subcommand)]
-    pub(crate) recipe: Recipe,
-}
-
-/// The recipes of `patch`.
-#[derive(Debug, Subcommand)]
-pub(crate) enum Recipe {
-    /// Remove what no object of the model uses.
-    Purge {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// Remove an unused owner history and unused contexts too.
-        #[arg(long)]
-        owner_history: bool,
-    },
-    /// Replace GlobalIds that are missing, malformed or used twice.
-    GlobalIds {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// Replace every GlobalId: the result is another model.
-        #[arg(long)]
-        all: bool,
-    },
-    /// Move the building: it ends up elsewhere on the map.
-    Move {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// The shift in metres, whatever the model's unit.
-        #[arg(long, value_name = "X,Y,Z", value_parser = triple, allow_hyphen_values = true, default_value = "0,0,0")]
-        by: Triple,
-        /// Turn about the vertical through the origin first, in degrees,
-        /// counter-clockwise.
-        #[arg(
-            long,
-            value_name = "DEGREES",
-            allow_hyphen_values = true,
-            default_value_t = 0.0
-        )]
-        turn: f64,
-    },
-    /// Measure the model from another point: the building stays where it is
-    /// on the map, and its map conversion and true north change to match.
-    Origin {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// The point that becomes 0,0,0, in metres as measured now.
-        #[arg(long, value_name = "X,Y,Z", value_parser = triple, allow_hyphen_values = true)]
-        at: Triple,
-    },
-    /// Set the origin that the representation contexts state to 0,0,0.
-    ContextOrigin {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// What stays the same.
-        #[arg(long, value_enum)]
-        keep: Keep,
-    },
-    /// Keep only the elements a selector selects, with the spatial structure
-    /// and what they need.
-    Extract {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// The elements to keep; repeatable.
-        #[arg(long, value_name = "SELECTOR", required = true)]
-        include: Vec<String>,
-        /// Of those, the ones to leave out; repeatable.
-        #[arg(long, value_name = "SELECTOR")]
-        exclude: Vec<String>,
-    },
-    /// Join other models into this one, under its project.
-    Merge {
-        #[command(flatten)]
-        common: PatchCommon,
-        /// A model to join; repeatable.
-        #[arg(long, value_name = "FILE", required = true)]
-        with: Vec<PathBuf>,
-        /// Keep objects with the same GlobalId apart, the later one with a
-        /// new GlobalId, instead of taking them for one object.
-        #[arg(long)]
-        separate: bool,
-    },
-    /// Write one model for each storey into a directory.
-    Split {
-        /// The file to read.
-        file: PathBuf,
-        /// The directory to write to; it is created if needed.
-        #[arg(short, long, value_name = "DIRECTORY")]
-        output: PathBuf,
-        /// Report the files and write nothing.
-        #[arg(long)]
-        dry_run: bool,
-        /// Replace files that exist.
-        #[arg(long)]
-        force: bool,
-        /// Report format.
-        #[arg(long, value_enum, default_value_t = TextFormat::Human)]
-        format: TextFormat,
-        #[command(flatten)]
-        input: InputArgs,
-    },
-}
-
-/// What every recipe takes.
-#[derive(Debug, Args)]
-pub(crate) struct PatchCommon {
-    /// The file to read.
-    pub(crate) file: PathBuf,
-    #[command(flatten)]
-    pub(crate) output: OutputArgs,
-    /// Report format.
-    #[arg(long, value_enum, default_value_t = TextFormat::Human)]
-    pub(crate) format: TextFormat,
-    #[command(flatten)]
-    pub(crate) input: InputArgs,
-}
-
-/// What `patch context-origin` keeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub(crate) enum Keep {
-    /// The placements keep their numbers: the context stated a wrong origin.
-    Numbers,
-    /// The objects stay where they are: the origin goes into the placements.
-    Positions,
-}
-
-/// Three numbers, `X,Y,Z`.
-pub(crate) type Triple = [f64; 3];
-
-fn triple(text: &str) -> Result<Triple, String> {
-    let numbers = text
-        .split(',')
-        .map(|part| part.trim().parse::<f64>().map_err(|_| part))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|part| format!("{part:?} is not a number"))?;
-    <[f64; 3]>::try_from(numbers).map_err(|_| "takes three numbers: X,Y,Z".to_owned())
 }
 
 /// Where an edited model is written.
