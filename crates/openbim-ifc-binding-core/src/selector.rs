@@ -266,9 +266,9 @@ pub(crate) fn selector_error(error: SelectorError) -> BindingError {
         SelectorError::MissingReference { .. } => BindingError::MissingReference(detail),
         SelectorError::FeatureDisabled(feature) => BindingError::FeatureDisabled(feature),
         SelectorError::UnsupportedValue { .. } => BindingError::Unsupported(detail),
-        SelectorError::NotSettable { .. } | SelectorError::ConflictingWrite { .. } => {
-            BindingError::InvalidValue(detail)
-        }
+        SelectorError::UnitConversion { .. }
+        | SelectorError::NotSettable { .. }
+        | SelectorError::ConflictingWrite { .. } => BindingError::InvalidValue(detail),
         SelectorError::Attribute(error) => refused(error),
         SelectorError::TypeMismatch { .. }
         | SelectorError::UntypedValue { .. }

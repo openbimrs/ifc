@@ -225,3 +225,37 @@ impl<'m> SiInput<'m> {
         Ok(conversion)
     }
 }
+
+/// The numbers of single attribute writes, read in SI against one model by the
+/// rules of an [`AuthorOp::Edit`] (#754).
+#[cfg(feature = "selector")]
+pub(crate) struct SiAttributes<'m> {
+    model: &'m Model,
+    input: SiInput<'m>,
+}
+
+#[cfg(feature = "selector")]
+impl<'m> SiAttributes<'m> {
+    pub(crate) fn new(model: &'m Model, schema: &Schema) -> Result<Self, F> {
+        let input = SiInput::new(model, schema)?;
+        Ok(Self { model, input })
+    }
+
+    /// `value` as writing it to attribute `name` of `entity` would store it.
+    pub(crate) fn convert(
+        &mut self,
+        entity: EntityId,
+        name: &str,
+        value: &ifc_model::Value,
+    ) -> Result<ifc_model::Value, F> {
+        let op = AuthorOp::Edit {
+            entity,
+            attributes: vec![(name.to_owned(), value.clone())],
+        };
+        let converted = match self.input.convert(&Overlay::new(self.model), op)? {
+            AuthorOp::Edit { mut attributes, .. } => attributes.pop().map(|(_, value)| value),
+            _ => None,
+        };
+        Ok(converted.unwrap_or_else(|| value.clone()))
+    }
+}

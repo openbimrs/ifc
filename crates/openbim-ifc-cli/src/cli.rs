@@ -456,6 +456,11 @@ pub(crate) struct EditArgs {
     /// The value text that writes `$` (NULL).
     #[arg(long, value_name = "TEXT", default_value = "$")]
     pub(crate) null: String,
+    /// Read every number as an SI value (metres, square metres, cubic metres,
+    /// radians, kilograms ...) and convert it into the unit that applies.
+    /// Without it, numbers are in the model's units.
+    #[arg(long)]
+    pub(crate) si: bool,
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
@@ -533,6 +538,12 @@ pub(crate) struct ImportTableArgs {
     /// The cell text of `$` (NULL).
     #[arg(long, value_name = "TEXT", default_value = "")]
     pub(crate) null: String,
+    /// Read every number as an SI value (metres, square metres, cubic metres,
+    /// radians, kilograms ...) and convert it into the unit that applies.
+    /// Without it, numbers are in the model's units. So are those of an exported
+    /// table: do not import one unchanged with this.
+    #[arg(long)]
+    pub(crate) si: bool,
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,

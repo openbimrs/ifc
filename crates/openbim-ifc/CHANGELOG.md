@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#754)
+
+- `SelectorIndex::plan_text_edits_with` and `TextEditOptions`, and `SheetOptions::si`: numbers of a path edit or an imported sheet read as SI values and converted into the unit that applies to each attribute, property or quantity, in one transaction. `SelectorError::UnitConversion` names a number no unit applies to.
+
+Semver: minor (additive).
+
 ### Added (#473)
 
 - `AuthorOp::RemoveProducts`: `RemoveProduct` for many products as one step. It costs the products and what they own; as many single removals copy the storey's containment each time (removing 2,000 of 4,000 products through the CLI: 22 s before, 0.16 s now). A type object may go together with all its occurrences.

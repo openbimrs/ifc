@@ -120,6 +120,11 @@ text to tell the two apart.
   without touching the model, and committing it later is refused if the
   model changed in between.
 
+Numbers are read in the model's units, as an export writes them. For a table
+that states SI values, use `SheetOptions::with_si` or `import-table --si`: each
+number is converted into the unit that applies to its cell. Do not import an
+unchanged export that way, since its numbers are not SI.
+
 ## Formats
 
 CSV follows RFC 4180: UTF-8 (a leading byte-order mark is accepted),

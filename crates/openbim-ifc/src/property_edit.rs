@@ -85,6 +85,9 @@ mod si;
 mod template;
 mod value;
 
+#[cfg(all(feature = "selector", feature = "authoring"))]
+pub(crate) use si::SiProperties;
+
 pub use edit::{
     apply_property_edits, apply_property_edits_with, stage_property_edits,
     stage_property_edits_with, PropertyEdit, PropertyEditError, PropertyEditFailure,
