@@ -25,7 +25,7 @@
 //! centred, cylinder, cone and rectangular pyramid with the base centred on
 //! the origin and height along +z, in both definitions. An IFC2X3 pyramid is
 //! the exception: that release puts a corner of its base at the origin
-//! ([`pyramid_base_centre`]).
+//! (`pyramid_base_centre`).
 //!
 //! # Swept disks sweep a DISK, not a profile
 //!

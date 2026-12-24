@@ -204,12 +204,16 @@ fn build(
     };
     // `IfcParameterizedProfileDef.Position` applies to every parameterised
     // family, steel sections included.
-    Ok(match &description.position {
-        Some(position) => Profile::Derived {
-            basis: Box::new(profile),
-            transform: position_2d(position),
-        },
-        None => profile,
+    let centred = sections::centre(&description.parameters)
+        .map(|centre| Transform2::from_translation(-Vec2::from_array(centre)));
+    let transform = match (description.position.as_ref().map(position_2d), centred) {
+        (Some(position), Some(centred)) => position * centred,
+        (Some(transform), None) | (None, Some(transform)) => transform,
+        (None, None) => return Ok(profile),
+    };
+    Ok(Profile::Derived {
+        basis: Box::new(profile),
+        transform,
     })
 }
 

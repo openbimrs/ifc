@@ -12,6 +12,10 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#747)
+
+- L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.
+
 ### Fixed
 
 - An IFC2X3 `IfcRectangularPyramid` meshes where the file puts it, no longer half its base away.

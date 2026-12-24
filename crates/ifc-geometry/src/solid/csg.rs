@@ -20,7 +20,7 @@
 //! sphere. Applying one convention uniformly offsets half the primitives by
 //! half their size.
 //!
-//! A rectangular pyramid changed between releases ([`pyramid_base_centre`]):
+//! A rectangular pyramid changed between releases (`pyramid_base_centre`):
 //! IFC2X3 puts one corner of its base at the origin, IFC4 and IFC4X3 the
 //! centre of its base.
 
@@ -182,7 +182,7 @@ csg_primitive! {
     ///
     /// The base rectangle is centred on the placement origin in IFC4 and
     /// IFC4X3; in IFC2X3 one **corner** of it is there, extending along +X and
-    /// +Y ([`pyramid_base_centre`]). The apex sits above the base centre at
+    /// +Y (`pyramid_base_centre`). The apex sits above the base centre at
     /// `Height`.
     RectangularPyramid {
         /// `XLength`, base extent along the placement's X axis.
