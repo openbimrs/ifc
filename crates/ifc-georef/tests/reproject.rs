@@ -144,19 +144,16 @@ fn helmert_agrees_with_proj_and_states_its_accuracy() {
         assert!((again.northing - point.northing).abs() < 2e-3, "{again:?}");
     }
     let shift = DatumShift::Helmert(Helmert::DHDN_TO_ETRS89);
+    // The other way PROJ transposes the matrix of small angles, which is not its
+    // inverse: PROJ's own forward shift misses the point by 0.6 mm. Here it is
+    // inverted, so the two differ by that much.
     let to_dhdn = Reprojector::new(25_832, 31_467, shift).expect("a system each");
     let found = to_dhdn
         .point(at(565_000.0, 5_934_000.0))
         .expect("inside")
         .point;
-    assert!(
-        (found.easting - 3_565_097.056_501).abs() < 2e-6,
-        "{found:?}"
-    );
-    assert!(
-        (found.northing - 5_935_935.340_411).abs() < 2e-6,
-        "{found:?}"
-    );
+    let off = (found.easting - 3_565_097.056_501).hypot(found.northing - 5_935_935.340_411);
+    assert!((1e-4..1e-3).contains(&off), "{off} m from PROJ");
 }
 
 /// Little- or big-endian NTv2 bytes.
