@@ -131,6 +131,7 @@
 #![cfg(feature = "authoring")]
 
 mod append;
+mod append_whole;
 mod cascade;
 mod check;
 mod copy;

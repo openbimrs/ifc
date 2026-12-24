@@ -283,3 +283,21 @@ fn materials_are_one_only_when_their_properties_are() {
         assert_sound(&model);
     }
 }
+
+#[test]
+fn a_layer_goes_with_its_set() {
+    let mut model = parse("IFC4", HOUSE);
+    // The same layer in a set of another name.
+    let renamed = HOUSE.replace(
+        "IFCMATERIALLAYERSET((#75),$,$)",
+        "IFCMATERIALLAYERSET((#75),'New',$)",
+    );
+    let mut other = parse("IFC4", &renamed);
+    ifc::recipe::regenerate_global_ids(&mut other, ifc::recipe::GlobalIdScope::All, 9)
+        .expect("new ids");
+    merge(&mut model, &other, GlobalIdMode::Merge, 1).expect("merges");
+    assert_eq!(count(&model, "IFCMATERIALLAYERSET"), 2);
+    assert_eq!(count(&model, "IFCMATERIALLAYER"), 2);
+    assert_eq!(count(&model, "IFCMATERIAL"), 2);
+    assert_sound(&model);
+}

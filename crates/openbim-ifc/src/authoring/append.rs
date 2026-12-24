@@ -50,6 +50,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ifc_model::{Entity, EntityId, Model, Value};
 use ifc_schema::Schema;
 
+use super::append_whole::{needs_any, set_of, twin_part};
 use super::check::{recheck, relations};
 use super::equivalence::Candidates;
 use super::kinds::{Kind, Kinds};
@@ -78,7 +79,7 @@ impl<'a> Source<'a> {
         self.view.get(id)
     }
 
-    fn is_a(&self, id: EntityId, ancestor: &str) -> bool {
+    pub(super) fn is_a(&self, id: EntityId, ancestor: &str) -> bool {
         self.get(id)
             .is_some_and(|entity| self.schema.is_a(&entity.type_name, ancestor))
     }
@@ -86,9 +87,9 @@ impl<'a> Source<'a> {
 
 /// The closure of an append: what is copied, what is reused.
 #[derive(Default)]
-struct Closure {
+pub(super) struct Closure {
     take: BTreeSet<EntityId>,
-    reused: BTreeMap<EntityId, EntityId>,
+    pub(super) reused: BTreeMap<EntityId, EntityId>,
     queue: Vec<EntityId>,
     /// Relationships (and layers) taken whose list ends keep only what is
     /// copied, and are not followed.
@@ -177,97 +178,6 @@ impl Planner<'_, '_> {
         })
     }
 
-    /// For the objects both models hold: what the source's refers to and the
-    /// target's too, equal by value, is one as well. A copy placed on a shared
-    /// storey is then relative to that storey's placement, and one of a shared
-    /// type draws that type's representation map.
-    fn share_parts(
-        &self,
-        source: &Source<'_>,
-        same: &BTreeMap<EntityId, EntityId>,
-        closure: &mut Closure,
-    ) {
-        let mut memo = BTreeMap::new();
-        for (theirs, ours) in same {
-            let (Some(a), Some(b)) = (source.get(*theirs), self.view.get(*ours)) else {
-                continue;
-            };
-            for (a, b) in a.attributes.iter().zip(&b.attributes) {
-                let (mut from, mut into) = (Vec::new(), Vec::new());
-                a.for_each_ref(&mut |id| from.push(id));
-                b.for_each_ref(&mut |id| into.push(id));
-                for (s, t) in from.into_iter().zip(into) {
-                    if !closure.reused.contains_key(&s) && self.equal(source, same, &mut memo, s, t)
-                    {
-                        closure.reused.insert(s, t);
-                    }
-                }
-            }
-        }
-    }
-
-    /// The source's materials that no material of the target can stand for:
-    /// none has the same values, or the source states a property or a style of
-    /// it that the target does not.
-    fn distinct_materials(&mut self, source: &Source<'_>) -> BTreeSet<EntityId> {
-        let mut candidates = Candidates::default();
-        let mut distinct = BTreeSet::new();
-        for id in source.view.ids_of_type("IFCMATERIAL") {
-            let Some(own) = self.find_equal(source, &BTreeMap::new(), &mut candidates, id) else {
-                distinct.insert(id);
-                continue;
-            };
-            let same = BTreeMap::from([(id, own)]);
-            let stated = |view: &Overlay<'_>, kinds: &Kinds<'_>, id| -> Vec<EntityId> {
-                let mut found = view.referrers(id);
-                found.retain(|by| {
-                    view.get(*by).is_some_and(|by| {
-                        kinds.annotates(&by.type_name)
-                            && kinds.of(&by.type_name) != Kind::Relationship
-                    })
-                });
-                found
-            };
-            let ours = stated(&self.view, &Kinds::new(self.schema), own);
-            let all_there = stated(&source.view, &source.kinds, id)
-                .iter()
-                .all(|theirs| {
-                    ours.iter()
-                        .any(|ours| self.equal(source, &same, &mut BTreeMap::new(), *theirs, *ours))
-                });
-            if !all_there {
-                distinct.insert(id);
-            }
-        }
-        distinct
-    }
-
-    /// The target's presentation layer that source layer `id` is, when models
-    /// are merged: everything but its items is equal.
-    fn same_layer(&self, source: &Source<'_>, id: EntityId) -> Option<EntityId> {
-        let layer = source.get(id)?;
-        let items = source.kinds.slot(&layer.type_name, "AssignedItems");
-        self.view
-            .ids_of_type(&layer.type_name.to_ascii_uppercase())
-            .into_iter()
-            .find(|own| {
-                let Some(own) = self.view.get(*own) else {
-                    return false;
-                };
-                let mut memo = BTreeMap::new();
-                layer.attributes.len() == own.attributes.len()
-                    && layer
-                        .attributes
-                        .iter()
-                        .zip(&own.attributes)
-                        .enumerate()
-                        .all(|(slot, (a, b))| {
-                            Some(slot) == items
-                                || self.equal_values(source, &BTreeMap::new(), &mut memo, a, b)
-                        })
-            })
-    }
-
     /// The target entity that is source entity `id` by identity: with
     /// [`GlobalIdMode::Merge`], an `IfcRoot` of the same type holding the
     /// same `GlobalId`.
@@ -308,6 +218,21 @@ impl Planner<'_, '_> {
         };
         if let Some(holder) = self.identity(source, options, id) {
             closure.reused.insert(id, holder);
+            return;
+        }
+        // A layer is of exactly one layer set, so it is shared with its set or
+        // not at all.
+        if let Some(whole) = set_of(source, id) {
+            self.reach(source, options, closure, whole);
+            let twin = closure
+                .reused
+                .get(&whole)
+                .and_then(|own| twin_part(source.get(whole)?, self.view.get(*own)?, id));
+            if let Some(twin) = twin {
+                closure.reused.insert(id, twin);
+            } else if closure.take.insert(id) {
+                closure.queue.push(id);
+            }
             return;
         }
         // A copy would break the clause: the holder of the key is it.
@@ -627,23 +552,6 @@ impl Planner<'_, '_> {
         self.view.create(id, entity);
         Ok((id, fresh))
     }
-}
-
-/// Whether `id` is or references one of `any`, at any depth.
-fn needs_any(source: &Source<'_>, id: EntityId, any: &BTreeSet<EntityId>) -> bool {
-    if any.is_empty() {
-        return false;
-    }
-    let (mut seen, mut stack) = (BTreeSet::new(), vec![id]);
-    while let Some(id) = stack.pop() {
-        if any.contains(&id) {
-            return true;
-        }
-        if seen.insert(id) {
-            stack.extend(source.get(id).map(Entity::references).unwrap_or_default());
-        }
-    }
-    false
 }
 
 /// The ends a relationship brings along when it is reached from `id`: an
