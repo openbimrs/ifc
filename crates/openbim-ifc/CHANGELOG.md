@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#482)
+
+- Feature `generate`: `generate::wall`, `slab`, `door`, `window` and `railing` give an element the shape its parameters describe, with the layer set usage of walls and slabs. Running one again replaces the shape.
+
+Semver: minor (additive).
+
 ### Added (#471)
 
 - `recipe::reset_absolute_coordinates`: shapes written in far-off coordinates get near ones, and a placement that keeps them where they are.
