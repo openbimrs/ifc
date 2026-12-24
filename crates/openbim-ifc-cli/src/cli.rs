@@ -12,7 +12,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 mod whole;
 
 pub(crate) use whole::{
-    DoctorArgs, ExportCostsArgs, ImportCostsArgs, Keep, PatchArgs, PatchCommon, Recipe, Release,
+    DoctorArgs, ExportCostsArgs, ExportPlanArgs, ImportCostsArgs, ImportPlanArgs, Keep, PatchArgs,
+    PatchCommon, PlanFormat, Recipe, Release,
 };
 
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
@@ -93,6 +94,11 @@ pub(crate) enum Command {
     /// Build a cost schedule from such a table into a new file, with
     /// quantities linked to the elements a selector selects.
     ImportCosts(ImportCostsArgs),
+    /// Write a work schedule as Microsoft Project or Primavera P6 XML.
+    ExportPlan(ExportPlanArgs),
+    /// Add a Microsoft Project or Primavera P6 XML file to a model as a work
+    /// schedule, into a new file.
+    ImportPlan(ImportPlanArgs),
     /// Show every work schedule and work plan with its tree of tasks and
     /// their scheduled times.
     Schedule(CostArgs),

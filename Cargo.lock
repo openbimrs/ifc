@@ -310,9 +310,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-compile"
-version = "0.3.64"
+version = "0.3.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e74d58d303025cd482c9d57480cd16d8418ac3a1c68824301524138464d11f4"
+checksum = "f646f152b1914d0e3c6370979e24dbe97f91332f45b7806337b8af963af944f2"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-boolean",
@@ -1075,8 +1075,6 @@ dependencies = [
 name = "ifc-geometry"
 version = "0.34.1"
 dependencies = [
- "axiolid-brep",
- "axiolid-brep-boolean",
  "axiolid-construct",
  "axiolid-contracts",
  "axiolid-core",
@@ -1430,6 +1428,7 @@ dependencies = [
  "ifc-template-catalog",
  "ifc-validate",
  "ifc-xml",
+ "quick-xml",
  "regex-lite",
  "rust_xlsxwriter",
  "serde_json",

@@ -18,6 +18,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive).
 
+### Added (#475)
+
+- Feature `plan-exchange`, module `plan_exchange`: a `Plan` read from and written to Microsoft Project XML and Primavera P6 XML, and into and out of an `IfcWorkSchedule`. What does not carry over is counted by name.
+
+Semver: minor (additive).
+
 ### Added (#476)
 
 - Feature `cost-sheet`, module `cost_sheet`: `import` builds an `IfcCostSchedule` from a CSV, TSV or XLSX table, with nested items, costs by category and quantities linked to the elements a selector selects, and `export` writes one worked out. Both report what does not carry over.
