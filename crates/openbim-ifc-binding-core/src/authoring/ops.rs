@@ -130,6 +130,23 @@ pub const OPS: &[OpSpec] = &[
         fields: &[required("entity", "entity", K::Id)],
     },
     OpSpec {
+        name: "remove_relationship",
+        camel: "removeRelationship",
+        fields: &[required("relationship", "relationship", K::Id)],
+    },
+    OpSpec {
+        name: "reassign_class",
+        camel: "reassignClass",
+        fields: &[
+            required("entity", "entity", K::Id),
+            TYPE,
+            ATTRIBUTES,
+            field("drop_unmapped", "dropUnmapped", K::Bool),
+            field("remove_relationships", "removeRelationships", K::Bool),
+            field("move_pairs", "movePairs", K::Bool),
+        ],
+    },
+    OpSpec {
         name: "project",
         camel: "project",
         fields: &[ATTRIBUTES, OWNER],

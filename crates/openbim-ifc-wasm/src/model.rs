@@ -370,16 +370,19 @@ impl IfcModel {
     /// transaction: every edit, in order, or none, and a refused batch
     /// leaves the model unchanged. A write's `value` is the read side's
     /// `value`; an inherited value is overridden on the occurrence, never
-    /// changed on the shared type set.
+    /// changed on the shared type set. With `{ si: true }` every number is an
+    /// SI value, converted into the unit that applies.
     #[wasm_bindgen(js_name = setProperties, unchecked_return_type = "PropertyEditResult")]
     pub fn set_properties_js(
         &mut self,
         #[wasm_bindgen(unchecked_param_type = "PropertyEdit[]")] edits: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "PropertyEditOptions | undefined")] options: &JsValue,
     ) -> Result<JsValue, JsValue> {
         let edits = edits::edits_from_js(edits).map_err(js_error)?;
+        let options = edits::options_from_js(options).map_err(js_error)?;
         let result = self
             .0
-            .set_properties_seeded(edits, authoring::seed())
+            .set_properties_with(edits, options)
             .map_err(js_error)?;
         Ok(records::record_to_js(&result.to_record()))
     }
@@ -394,10 +397,12 @@ impl IfcModel {
         name: &str,
         #[wasm_bindgen(unchecked_param_type = "IfcValue")] value: &JsValue,
         #[wasm_bindgen(js_name = setType)] set_type: Option<String>,
+        #[wasm_bindgen(unchecked_param_type = "PropertyEditOptions | undefined")] options: &JsValue,
     ) -> Result<u64, JsValue> {
         let value = from_js(value).map_err(js_error)?;
+        let options = edits::options_from_js(options).map_err(js_error)?;
         self.0
-            .set_property_seeded(object, set, name, value, set_type, authoring::seed())
+            .set_property_with(object, set, name, value, set_type, options)
             .map_err(js_error)
     }
 
@@ -437,9 +442,7 @@ impl IfcModel {
         set: &str,
         name: &str,
     ) -> Result<(), JsValue> {
-        self.0
-            .remove_property_seeded(object, set, name, authoring::seed())
-            .map_err(js_error)
+        self.0.remove_property(object, set, name).map_err(js_error)
     }
 
     /// Number of entities.
@@ -575,7 +578,7 @@ impl IfcModel {
 
     /// A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's
     /// `crypto.getRandomValues`, in IFC's 22-character form. Throws
-    /// `unsupported` on a host without it (Node 18).
+    /// `unsupported` on a host without it.
     #[wasm_bindgen(js_name = newGuid)]
     pub fn new_guid_js() -> Result<String, JsValue> {
         openbim_ifc_binding_core::new_guid().map_err(js_error)
@@ -715,10 +718,7 @@ impl IfcModel {
         #[wasm_bindgen(unchecked_param_type = "AuthorOp[]")] ops: &JsValue,
     ) -> Result<JsValue, JsValue> {
         let ops = authoring::ops_from_js(ops).map_err(js_error)?;
-        let result = self
-            .0
-            .author_seeded(ops, authoring::seed())
-            .map_err(js_error)?;
+        let result = self.0.author(ops).map_err(js_error)?;
         Ok(records::record_to_js(&result.to_record()))
     }
 
@@ -744,10 +744,7 @@ impl IfcModel {
             ],
         )
         .map_err(js_error)?;
-        let result = self
-            .0
-            .author_seeded(vec![op], authoring::seed())
-            .map_err(js_error)?;
+        let result = self.0.author(vec![op]).map_err(js_error)?;
         result
             .ids
             .first()

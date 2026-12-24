@@ -442,6 +442,11 @@ any is refused, none, and the model is unchanged. The batch is one tape, a
 | write | `ENUM SET`, object (`REF` or `INTEGER`), set name (`TEXT`), property name (`TEXT`), value (the `Property` value field, typed), set type (`TEXT` `IfcPropertySet`/`IfcElementQuantity`, or `NULL`; may be left off) |
 | removal | `ENUM REMOVE`, object, set name, property name |
 
+With a bare `ENUM SI` before the edits, every number of the batch is an SI
+value (metre, square metre, kilogram, kelvin, radian), converted into the unit
+that applies: the property's own, else the project's. `out_count` still counts
+the edits alone.
+
 A batch is never run as a size query: the caller passes one `uint64_t` per
 edit, which gets the id of the entity holding the property afterwards (0
 when the batch leaves none), and a buffer shorter than the edit count is
@@ -746,13 +751,15 @@ forms. A model built from nothing needs a header naming its release first
 | `CREATE` | one entity by `type` and named `attributes` |
 | `EDIT` | named `attributes` of `entity`; the whole entity is checked again |
 | `REMOVE` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
-| `PROJECT` | the model's one `Ifc_project` |
-| `SPATIAL` | a spatial element of `type` and its `Ifc_rel_aggregates` under `parent` |
-| `PRODUCT` | a product, its `Ifc_rel_contained_in_spatial_structure` in `container` and its `Ifc_rel_defines_by_type` by `type_object` |
-| `TYPE_OBJECT` | a type object (`Ifc_wall_type`, ...) |
+| `REMOVE_RELATIONSHIP` | removes `relationship` and leaves what it relates |
+| `REASSIGN_CLASS` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
+| `PROJECT` | the model's one `IfcProject` |
+| `SPATIAL` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
+| `PRODUCT` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
+| `TYPE_OBJECT` | a type object (`IfcWallType`, ...) |
 | `ASSIGN_TYPE`, `CONTAIN`, `AGGREGATE` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
-| `PLACEMENT` | an `Ifc_local_placement` over an `Ifc_axis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
-| `OWNER_HISTORY` | an `Ifc_owner_history` with its person, organization and application |
+| `PLACEMENT` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
+| `OWNER_HISTORY` | an `IfcOwnerHistory` with its person, organization and application |
 
 Every record is built by attribute name through `ifc-author` against the
 declared release, and refused with the shared codes: a type the release does

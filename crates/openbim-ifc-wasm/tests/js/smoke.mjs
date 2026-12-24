@@ -637,6 +637,23 @@ test("property sets are written as one checked transaction", async () => {
   assert.equal(model.typeOf(id), "IFCPROPERTYSINGLEVALUE");
   model.removeProperty(31n, "Custom", "Note");
 
+  // SI input (#639), with the project's length unit in millimetres.
+  model.setAttribute(6n, 2, { kind: "enum", value: "MILLI" });
+  const length = (value) => ({ kind: "typed", type: "IFCLENGTHMEASURE", value: { kind: "real", value } });
+  model.setProperties([{ object: 30n, set: "Custom", name: "Reach", value: length(0.25) }], { si: true });
+  model.setProperty(30n, "Custom", "Height", length(3), undefined, { si: true });
+  const custom = model.propertySets(30n).find((set) => set.name === "Custom");
+  assert.deepEqual(Object.fromEntries(custom.properties.map((p) => [p.name, p.value])), {
+    Reach: length(250),
+    Height: length(3000),
+  });
+  throwsCode(
+    () => model.setProperties([{ object: 30n, set: "Custom", name: "X", value: length(1) }], { si: 1 }),
+    "invalid-value",
+  );
+  model.removeProperty(30n, "Custom", "Reach");
+  model.removeProperty(30n, "Custom", "Height");
+
   // Every refusal has its code and leaves the model unchanged.
   const before = model.write();
   const refuses = (edits, code) => {
@@ -1293,6 +1310,27 @@ test("shape representations: assemble, assign, copy, unassign and remove", () =>
     assert.ok(swap.removed.includes(25n), name);
     const shape = model.attributeByName(20n, "Representation").id;
     assert.deepEqual(model.attributeByName(shape, "Representations"), { kind: "list", items: [ref(swap.ids[0])] }, name);
+
+    if (model.schema === "IFC4") {
+      // Another class for the wall (#637): its IfcWallType types no proxy.
+      const reassign = (options) => ({
+        op: "reassignClass",
+        entity: 20n,
+        type: "IfcBuildingElementProxy",
+        attributes: { PredefinedType: { kind: "enum", value: "NOTDEFINED" } },
+        ...options,
+      });
+      const other = IfcModel.parse(model.write());
+      throwsCode(() => other.author([reassign({})]), "invalid-model");
+      const fills = other.idsOfType("IfcRelFillsElement")[0];
+      const done = other.author([
+        reassign({ removeRelationships: true }),
+        { op: "removeRelationship", relationship: fills },
+      ]);
+      assert.equal(done.ids[0], 20n);
+      assert.equal(other.typeOf(20n), "IFCBUILDINGELEMENTPROXY");
+      assert.ok(done.removed.includes(fills));
+    }
 
     // The door type's map is still mapped by the door.
     throwsCode(() => model.removeRepresentation(114n), "still-referenced");

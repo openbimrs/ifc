@@ -331,19 +331,20 @@ impl NativeModel {
     }
 
     /// Apply property edits (dicts, see `edits`) as one checked
-    /// transaction; the `PropertyEditResult` record dict.
+    /// transaction; the `PropertyEditResult` record dict. With `si`, numbers
+    /// are SI values, converted into the unit that applies.
+    #[pyo3(signature = (edits, si = false))]
     fn set_properties<'py>(
         &mut self,
         py: Python<'py>,
         edits: &Bound<'py, PyAny>,
+        si: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let edits = edits::edits_from_py(edits).map_err(py_err)?;
-        let result = self.inner.set_properties(edits).map_err(py_err)?;
-        records::record_to_py(py, &result.to_record())
+        edits::set_properties(&mut self.inner, py, edits, si)
     }
 
     /// Write one value; the id of the entity holding it.
-    #[pyo3(signature = (object, set, name, value, set_type = None))]
+    #[pyo3(signature = (object, set, name, value, set_type = None, si = false))]
     fn set_property(
         &mut self,
         object: u64,
@@ -351,11 +352,9 @@ impl NativeModel {
         name: &str,
         value: &Bound<'_, PyAny>,
         set_type: Option<String>,
+        si: bool,
     ) -> PyResult<u64> {
-        let value = from_py(value).map_err(py_err)?;
-        self.inner
-            .set_property(object, set, name, value, set_type)
-            .map_err(py_err)
+        edits::set_property(&mut self.inner, (object, set, name), value, set_type, si)
     }
 
     /// Remove one property from the object's own set.

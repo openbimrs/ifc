@@ -9,7 +9,7 @@ mod support;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use openbim_ifc_binding_core::property_edit::PropertyEdit;
+use openbim_ifc_binding_core::property_edit::{PropertyEdit, PropertyEditOptions};
 use openbim_ifc_binding_core::value::Tagged;
 use openbim_ifc_binding_core::{
     AppendOptions, CopyProductOptions, IfcModel, LengthUnitOptions, Plain, PurgeOptions,
@@ -144,6 +144,18 @@ fn cases() -> Vec<Case> {
                 SEED,
             )
             .expect("sets");
+        }),
+        case("set_properties_with", Properties, |m| {
+            m.set_properties_with(
+                vec![PropertyEdit::set(31, "Custom", "Note", label("one"))],
+                PropertyEditOptions::new().seed(SEED),
+            )
+            .expect("sets");
+        }),
+        case("set_property_with", Properties, |m| {
+            let options = PropertyEditOptions::new().seed(SEED);
+            m.set_property_with(31, "Custom", "Note", label("one"), None, options)
+                .expect("sets");
         }),
         case("set_property", Properties, set_note),
         case("set_property_seeded", Properties, |m| {

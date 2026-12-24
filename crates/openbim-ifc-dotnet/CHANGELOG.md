@@ -9,6 +9,13 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#637, #639, #721)
+
+- `AuthorOp.ReassignClass` and `AuthorOp.RemoveRelationship`.
+- `IfcModel.SetProperties(edits, si)`: an overload that reads numbers in SI.
+
+Semver: minor (additive).
+
 ## [0.13.0] - 2026-11-09
 
 ### Changed (wire format 1.5)

@@ -325,6 +325,11 @@ const fireRating = model
 
 <!-- /SNIPPET -->
 
+`setProperties(edits, { si: true })` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch; `setProperty` takes the same options last.
+
 `setProperties(edits)` writes and removes property and quantity values as
 one checked transaction: every edit, in order, or, when any is refused,
 none, and the model is unchanged. An edit addresses a property the way
@@ -434,7 +439,7 @@ several entities carry throws `invalid-model` naming them all, and
 (IFC2X3's `IsDefinedBy` included); `openingsOf`, `fillingsOf` and
 `voidedElementOf` read `IfcRelVoidsElement` and `IfcRelFillsElement`.
 `IfcModel.newGuid()` draws a random version-4 `GlobalId` from the host's
-`crypto.getRandomValues` (browsers, Node 19 and later), and
+`crypto.getRandomValues`, and
 `IfcModel.nameBasedGuid(parts)` derives a reproducible version-8 one. The
 [cookbook](/cookbook/javascript#find-entities-by-globalid-types-and-openings)
 has a recipe.
@@ -769,6 +774,8 @@ its release first (`setHeader`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `removeRelationship` | removes `relationship` and leaves what it relates |
+| `reassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `project` | the model's one `IfcProject` |
 | `spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
@@ -795,10 +802,8 @@ than a relationship still needs is `still-referenced`.
 An `IfcRoot` created without a `GlobalId` gets a fresh one. `OwnerHistory`
 is never invented: a builder writes the one it is given on every record it
 creates, and IFC2X3, which requires it, refuses a record without
-(`missing-attribute`). The module has entropy through `js-random`
-(`crypto.getRandomValues`, used by `newGuid`), but the seed fresh `GlobalId`s
-derive from is still drawn from `Math.random`, because the package supports
-Node 18, which lacks it (`newGuid` needs Node 19); the TypeScript
+(`missing-attribute`). The seed fresh `GlobalId`s derive from is drawn from the
+host's `crypto.getRandomValues` (browsers, Node 20 and later). The TypeScript
 declarations type every operation as `AuthorOp`.
 
 ## Assigning types
@@ -1247,8 +1252,8 @@ class, interface and type the package's `.d.ts` declares.
 | `model.systems(): Systems` | yes | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost(): Cost` | yes | Every cost schedule and cost item, with values in the tagged encoding. |
 | `model.georeferencing(): MapConversion[]` | yes | Every coordinate operation (map conversion) resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
-| `model.setProperties(edits: PropertyEdit[]): PropertyEditResult` | yes | Write and remove property and quantity values as one checked transaction: every edit, in order, or none, and a refused batch leaves the model unchanged. A write's `value` is the read side's `value`; an inherited value is overridden on the occurrence, never changed on the shared type set. |
-| `model.setProperty(object: bigint, set: string, name: string, value: IfcValue, setType: string \| undefined): bigint` | yes | Write one value (`setProperties` with one edit); returns the entity holding it (`bigint`). |
+| `model.setProperties(edits: PropertyEdit[], options: PropertyEditOptions \| undefined): PropertyEditResult` | yes | Write and remove property and quantity values as one checked transaction: every edit, in order, or none, and a refused batch leaves the model unchanged. A write's `value` is the read side's `value`; an inherited value is overridden on the occurrence, never changed on the shared type set. With `{ si: true }` every number is an SI value, converted into the unit that applies. |
+| `model.setProperty(object: bigint, set: string, name: string, value: IfcValue, setType: string \| undefined, options: PropertyEditOptions \| undefined): bigint` | yes | Write one value (`setProperties` with one edit); returns the entity holding it (`bigint`). |
 | `IfcModel.catalogFile(release: string): string` | yes | The file name of `release`'s PSD/QTO catalog snapshot, such as `"ifc4x3-add2.bin"`; the package ships it as `catalog/<name>`. `release` is a header schema token: `"IFC2X3"`, `"IFC4"` or `"IFC4X3"` (`"IFC4X3_ADD2"`). |
 | `IfcModel.catalogLoaded(release: string): boolean` | yes | Whether `release`'s catalog is loaded in this module instance, so a write to its `Pset_`/`Qto_` sets can be checked. |
 | `IfcModel.loadCatalogBytes(release: string, bytes: Uint8Array): void` | yes | Load `release`'s catalog from the bytes of its snapshot file, checked against the pinned SHA-256 (`invalid-value` otherwise). The synchronous half of `IfcModel.loadCatalog`, for a host that reads the file itself. |
@@ -1266,7 +1271,7 @@ class, interface and type the package's `.d.ts` declares.
 | `model.openingsOf(id: bigint): bigint[]` | yes | Every opening voiding element `id` (`IfcRelVoidsElement`). |
 | `model.fillingsOf(id: bigint): bigint[]` | yes | Every element filling opening `id` (`IfcRelFillsElement`). |
 | `model.voidedElementOf(id: bigint): bigint \| undefined` | yes | The element opening `id` voids, or `undefined`. |
-| `IfcModel.newGuid(): string` | yes | A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's `crypto.getRandomValues`, in IFC's 22-character form. Throws `unsupported` on a host without it (Node 18). |
+| `IfcModel.newGuid(): string` | yes | A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's `crypto.getRandomValues`, in IFC's 22-character form. Throws `unsupported` on a host without it. |
 | `IfcModel.nameBasedGuid(parts: string[]): string` |  | The `GlobalId` named by `parts` (RFC 9562 version 8): the same parts give the same `GlobalId` in every binding and release. |
 | `model.typeOf(id: bigint): string` | yes | The upper-case type name of entity `id`. |
 | `model.attributes(id: bigint): IfcValue[]` | yes | Every attribute of entity `id`, as tagged values. |

@@ -576,11 +576,20 @@ public sealed unsafe class IfcModel : IDisposable
     /// declared release and, for a <c>Pset_</c>/<c>Qto_</c> set, its PSD/QTO
     /// catalog template, which the library embeds.
     /// </remarks>
-    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits)
+    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits) => SetProperties(edits, si: false);
+
+    /// <summary><see cref="SetProperties(IEnumerable{PropertyEdit})"/> with numbers read in SI on request.</summary>
+    /// <param name="edits">The edits, in order.</param>
+    /// <param name="si">Read every number as an SI value (metre, square metre, kilogram, kelvin, radian) and convert it into the unit that applies: the property's own, else the project's.</param>
+    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits, bool si)
     {
         var list = (edits ?? throw new ArgumentNullException(nameof(edits))).ToList();
         var tape = new TapeWriter();
-        tape.WriteListHead(list.Count);
+        tape.WriteListHead(list.Count + (si ? 1 : 0));
+        if (si)
+        {
+            tape.WriteString(Kind.Enum, "SI");
+        }
         foreach (var edit in list)
         {
             if (edit is null)
@@ -990,7 +999,7 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
-    /// <summary>Write one value (<see cref="SetProperties"/> with one edit); returns the id of the entity holding it.</summary>
+    /// <summary>Write one value (<see cref="SetProperties(IEnumerable{PropertyEdit})"/> with one edit); returns the id of the entity holding it.</summary>
     public ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)
     {
         var setBytes = Calls.Encode(set);
@@ -1014,7 +1023,7 @@ public sealed unsafe class IfcModel : IDisposable
         return id;
     }
 
-    /// <summary>Remove one property from <paramref name="obj"/>'s own set (<see cref="SetProperties"/> with one edit).</summary>
+    /// <summary>Remove one property from <paramref name="obj"/>'s own set (<see cref="SetProperties(IEnumerable{PropertyEdit})"/> with one edit).</summary>
     public void RemoveProperty(ulong obj, string set, string name)
     {
         var setBytes = Calls.Encode(set);
