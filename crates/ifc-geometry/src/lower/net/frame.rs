@@ -55,14 +55,13 @@ use ifc_model::{EntityId, Model};
 
 use crate::constraint::local::LocalPlacement;
 use crate::error::GeometryResult;
-use crate::input::context::{representation_frame, representation_frame_resolved};
+use crate::input::context::representation_frame;
 use crate::input::openings::Voiding;
 use crate::input::product::Product;
-use crate::input::representation::{select_product_representation, RepresentationPurpose};
+use crate::input::representation::RepresentationPurpose;
 use crate::lower::context::lower_product_representation_in;
 use crate::lower::{lower_product_representation, LoweringSession};
 use crate::transform::Transform;
-use crate::units::UnitScale;
 
 /// How deep a placement chain is walked before it is called malformed;
 /// the resolver's own limit.
@@ -98,15 +97,7 @@ impl NetFrame {
         host: EntityId,
         voidings: &[Voiding],
     ) -> GeometryResult<Option<Self>> {
-        let (model, units) = (session.model(), session.units());
-        let Some(world) = representation_frame_resolved(
-            model,
-            units,
-            host,
-            RepresentationPurpose::Body,
-            session.linear_resolution(),
-        )?
-        else {
+        let Some(world) = session.frame(host, RepresentationPurpose::Body)? else {
             return Ok(None);
         };
         let mut openings = BTreeMap::new();
@@ -115,14 +106,13 @@ impl NetFrame {
                 // Refused by the caller, before anything is lowered for it.
                 continue;
             }
-            match select_product_representation(model, voiding.opening, RepresentationPurpose::Body)
-            {
+            match session.select(voiding.opening, RepresentationPurpose::Body) {
                 // Nothing of it is lowered: taken as applied or refused, and
                 // the frame never places anything.
                 Ok(None) | Err(_) => continue,
                 Ok(Some(_)) => {}
             }
-            match opening_in_host(model, units, host, voiding.opening) {
+            match opening_in_host(session, host, voiding.opening) {
                 Some(relative) => {
                     openings.insert(voiding.opening, relative);
                 }
@@ -193,13 +183,13 @@ impl NetFrame {
 /// placement chain they share; `None` when they share none, or the two
 /// Bodies are named in contexts with different frames.
 fn opening_in_host(
-    model: &Model,
-    units: &UnitScale,
+    session: &LoweringSession<'_>,
     host: EntityId,
     opening: EntityId,
 ) -> Option<Transform> {
+    let (model, units) = (session.model(), session.units());
     // The context frame cancels only when it is the same on both sides.
-    if body_context_frame(model, units, host)? != body_context_frame(model, units, opening)? {
+    if body_context_frame(session, host)? != body_context_frame(session, opening)? {
         return None;
     }
     let host_chain = local_chain(model, object_placement(model, host)?)?;
@@ -220,10 +210,11 @@ fn opening_in_host(
 }
 
 /// The context frame `product`'s Body is placed in.
-fn body_context_frame(model: &Model, units: &UnitScale, product: EntityId) -> Option<Transform> {
-    let representation =
-        select_product_representation(model, product, RepresentationPurpose::Body).ok()??;
-    representation_frame(model, units, representation).ok()
+fn body_context_frame(session: &LoweringSession<'_>, product: EntityId) -> Option<Transform> {
+    let representation = session
+        .select(product, RepresentationPurpose::Body)
+        .ok()??;
+    representation_frame(session.model(), session.units(), representation).ok()
 }
 
 /// `product`'s `ObjectPlacement`.

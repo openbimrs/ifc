@@ -39,6 +39,7 @@ use ifc_model::{EntityId, Model};
 
 use super::{attribute_net_refusal, bounds, default_backend, refused};
 use crate::error::{GeometryError, GeometryResult};
+use crate::input::context_selector::ContextSelector;
 use crate::lower::{
     lower_product_net_with, lower_product_representation, LayerBody, LoweringSession,
     RepresentationPurpose,
@@ -117,8 +118,37 @@ pub fn measure_product(
     body: LayerBody,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ProductMeasures>> {
+    measure(model, product, body, None, tolerance)
+}
+
+/// [`measure_product`] on the Body in the contexts `contexts` asks for
+/// (#457); `Ok(None)` when it has none in any of them.
+///
+/// # Errors
+///
+/// As [`measure_product`].
+pub fn measure_product_in_contexts(
+    model: &Model,
+    product: EntityId,
+    body: LayerBody,
+    contexts: &ContextSelector,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ProductMeasures>> {
+    measure(model, product, body, Some(contexts), tolerance)
+}
+
+fn measure(
+    model: &Model,
+    product: EntityId,
+    body: LayerBody,
+    contexts: Option<&ContextSelector>,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ProductMeasures>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
+    if let Some(contexts) = contexts {
+        session = session.with_contexts(contexts);
+    }
     let (root, net) = match body {
         LayerBody::Net(options) => {
             let Some(net) = lower_product_net_with(&mut session, product, options)? else {

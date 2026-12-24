@@ -8,6 +8,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#457)
+
+- `product_meshes` takes `contexts`, the representation contexts to mesh from.
+
 ### Added (#470)
 
 - `IfcModel.product_measures(ids=None, net=False)` in a `mesh` wheel: volume, surface area, footprint area and world bounds per product.

@@ -19,10 +19,7 @@ use axiolid_model::{GeometryNode, Instance, NodeId};
 use ifc_model::EntityId;
 
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::context::representation_frame_resolved;
-use crate::input::representation::{
-    select_product_representation, Representation, RepresentationPurpose,
-};
+use crate::input::representation::{Representation, RepresentationPurpose};
 use crate::lower::dispatch::lower_representation_item;
 use crate::lower::mapped::{mapped_occurrence, representation_items, KIND};
 use crate::lower::session::LoweringSession;
@@ -46,14 +43,7 @@ pub(crate) fn lower_product_leaves(
     product: EntityId,
 ) -> GeometryResult<Option<Vec<LeafRoot>>> {
     let purpose = RepresentationPurpose::Body;
-    let Some(world) = representation_frame_resolved(
-        session.model(),
-        session.units(),
-        product,
-        purpose,
-        session.linear_resolution(),
-    )?
-    else {
+    let Some(world) = session.frame(product, purpose)? else {
         return Ok(None);
     };
     lower_product_leaves_in(session, product, world)
@@ -67,8 +57,7 @@ pub(crate) fn lower_product_leaves_in(
     frame: Transform,
 ) -> GeometryResult<Option<Vec<LeafRoot>>> {
     let purpose = RepresentationPurpose::Body;
-    let Some(representation) = select_product_representation(session.model(), product, purpose)?
-    else {
+    let Some(representation) = session.select(product, purpose)? else {
         return Ok(None);
     };
     let entity = session

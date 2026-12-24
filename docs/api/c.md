@@ -1458,6 +1458,27 @@ UTF-8; otherwise as the call above.
 `representation` valid for `representation_len` reads; otherwise as
 for `openbim_ifc_v0_1_model_product_meshes`.
 
+### `openbim_ifc_v0_1_model_product_meshes_in`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_meshes_in(OpenbimIfcModel model, const uint64_t *ids, size_t id_count, const uint8_t *representation, size_t representation_len, const uint8_t *contexts, const size_t *context_lens, size_t context_count, OpenbimIfcMeshes *out_meshes);
+```
+
+`openbim_ifc_v0_1_model_product_meshes_for`, taking each product's
+representation from the representation contexts `contexts` names (#457),
+best first: `context_count` UTF-8 texts back to back in `contexts`, their
+lengths in `context_lens`. Each is `#id`,
+`ContextType/ContextIdentifier/TargetView` with parts left empty or off
+(`Model/Body`, `/Fine`), or `*` for any. With `context_count` 0 the first
+Body authored is taken, as there.
+
+A product without the representation in any of them has an empty mesh and no
+refusal. `InvalidValue` for another text; otherwise as there.
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_product_meshes_for`; `context_lens` valid for
+`context_count` reads and `contexts` for as many bytes as they add up to.
+
 ### `openbim_ifc_v0_1_model_product_placements`
 
 ```c

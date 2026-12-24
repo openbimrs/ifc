@@ -29,11 +29,8 @@ use ifc_model::{EntityId, Model};
 
 use super::{refused, CompiledMesh, Tolerance};
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::context::representation_frame_resolved;
 use crate::input::openings::openings_by_host;
-use crate::input::representation::{
-    select_product_representation, Representation, RepresentationPurpose,
-};
+use crate::input::representation::{Representation, RepresentationPurpose};
 use crate::lower::mapped::{lower_representation, mapped_occurrence};
 use crate::lower::LoweringSession;
 use crate::resource::mapped::MappedItem;
@@ -196,17 +193,10 @@ fn instances(
 ) -> GeometryResult<Option<(Vec<BodyInstance>, Vec<EntityId>)>> {
     let model = session.model();
     let purpose = RepresentationPurpose::Body;
-    let Some(representation) = select_product_representation(model, product, purpose)? else {
+    let Some(representation) = session.select(product, purpose)? else {
         return Ok(None);
     };
-    let Some(frame) = representation_frame_resolved(
-        model,
-        session.units(),
-        product,
-        purpose,
-        session.linear_resolution(),
-    )?
-    else {
+    let Some(frame) = session.frame(product, purpose)? else {
         return Ok(None);
     };
     let entity = model

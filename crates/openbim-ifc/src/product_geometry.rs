@@ -52,11 +52,14 @@ pub use layer_meshes::{material_layer_meshes, MaterialLayerMesh, MaterialLayerMe
 #[cfg(feature = "material")]
 pub use layers::{material_layer_bounds, BoundedLayer, LayerBounds, LayerBoundsError};
 #[cfg(feature = "measure")]
-pub use measures::{product_measures, MeasureSource, Measured, NoVolume, ProductMeasures};
+pub use measures::{
+    product_measures, product_measures_in_contexts, MeasureSource, Measured, NoVolume,
+    ProductMeasures,
+};
 #[cfg(feature = "mesh")]
 pub use mesh::{
-    product_meshes, product_meshes_for, product_meshes_with, LayerBody, ProductMesh,
-    ProductMeshOptions,
+    product_meshes, product_meshes_for, product_meshes_in_contexts, product_meshes_with, LayerBody,
+    ProductMesh, ProductMeshOptions,
 };
 
 /// One product's world placement and selected Body representation.

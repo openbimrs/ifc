@@ -102,6 +102,24 @@ pub enum TargetView {
 }
 
 impl TargetView {
+    /// The view as IFC writes it, such as `MODEL_VIEW`; a user-defined one by
+    /// its name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        match self {
+            Self::PlanView => "PLAN_VIEW",
+            Self::ModelView => "MODEL_VIEW",
+            Self::ElevationView => "ELEVATION_VIEW",
+            Self::SectionView => "SECTION_VIEW",
+            Self::GraphView => "GRAPH_VIEW",
+            Self::SketchView => "SKETCH_VIEW",
+            Self::ReflectedPlanView => "REFLECTED_PLAN_VIEW",
+            Self::UserDefined(name) => name.as_deref().unwrap_or("USERDEFINED"),
+            Self::NotDefined => "NOTDEFINED",
+            Self::Other(literal) => literal,
+        }
+    }
+
     /// Parse a STEP enumeration constant.
     fn parse(literal: &str, user_defined: Option<String>) -> Self {
         match literal.trim_matches('.').to_ascii_uppercase().as_str() {
@@ -162,6 +180,19 @@ impl<'m> RepresentationContext<'m> {
     /// `ContextType`, e.g. `Model`, `Plan`, `Design`.
     pub fn context_type(&self) -> Option<String> {
         self.slots.opt_text(context_slot::CONTEXT_TYPE)
+    }
+
+    /// [`Self::context_type`], a sub-context's read from its parent: it
+    /// derives the attribute and writes `*`, or in some files `$`.
+    pub fn resolved_type(&self, model: &Model) -> Option<String> {
+        if !self.is_sub_context() {
+            return self.context_type();
+        }
+        let parent = self.parent()?;
+        match resolve_inherited(model, parent, context_slot::CONTEXT_TYPE)? {
+            Value::Text(text) => Some(text.to_string()),
+            _ => None,
+        }
     }
 
     /// The parent context of a sub-context, if it declares one.
@@ -430,10 +461,19 @@ pub(crate) fn representation_frame_resolved(
     let Some(representation) = select_product_representation(model, product, purpose)? else {
         return Ok(None);
     };
+    frame_of(model, units, product, representation, linear).map(Some)
+}
+
+/// The frame `product`'s `representation` is placed in, in metres.
+pub(crate) fn frame_of(
+    model: &Model,
+    units: &UnitScale,
+    product: EntityId,
+    representation: EntityId,
+    linear: LinearResolution<'_>,
+) -> GeometryResult<Transform> {
     let placement = resolve_with(&mut PlacementResolver::new(), model, units, product, linear)?;
     // Model space is the context's frame; the product's chain is expressed
     // inside it, so the context frame composes above the placement.
-    Ok(Some(
-        representation_frame(model, units, representation)?.compose(&placement),
-    ))
+    Ok(representation_frame(model, units, representation)?.compose(&placement))
 }

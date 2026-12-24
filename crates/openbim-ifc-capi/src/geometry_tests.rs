@@ -302,6 +302,53 @@ fn a_curve_set_hands_out_the_core_polylines() {
     );
 }
 
+#[cfg(feature = "mesh")]
+#[test]
+fn meshes_come_from_the_contexts_asked_for() {
+    let bytes = fixture();
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let read = |contexts: &[&str]| {
+        let text = contexts.concat();
+        let lens: Vec<usize> = contexts.iter().map(|name| name.len()).collect();
+        let mut meshes = 0;
+        // SAFETY: valid out-pointer, texts and lengths; null ids select every
+        // product.
+        let status = unsafe {
+            openbim_ifc_v0_1_model_product_meshes_in(
+                model,
+                null(),
+                0,
+                "Body".as_ptr(),
+                4,
+                text.as_ptr(),
+                lens.as_ptr(),
+                lens.len(),
+                &mut meshes,
+            )
+        };
+        if status != OpenbimIfcStatus::Ok {
+            return Err(status);
+        }
+        let mut count = 0;
+        let count_out: *mut usize = &mut count;
+        // SAFETY (closure): the helper's buffers; `count` outlives every call.
+        let records = tape(|n, nc, nr, s, sc, sr| unsafe {
+            openbim_ifc_v0_1_meshes_records(meshes, count_out, n, nc, nr, s, sc, sr)
+        });
+        assert_eq!(
+            openbim_ifc_v0_1_meshes_destroy(meshes),
+            OpenbimIfcStatus::Ok
+        );
+        records
+    };
+    for contexts in [&[][..], &["Plan", "Model"], &["Plan"]] {
+        let expected = core.product_meshes_in(None, "Body", contexts).unwrap();
+        assert_eq!(read(contexts).unwrap(), list(to_records(&expected)));
+    }
+    assert_eq!(read(&["/"]), Err(OpenbimIfcStatus::InvalidValue));
+}
+
 #[cfg(not(feature = "mesh"))]
 #[test]
 fn meshes_refuse_without_the_feature() {

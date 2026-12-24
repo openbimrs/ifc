@@ -329,7 +329,10 @@ class IfcModel(ModelAccess):
         return [geometry._graph(row) for row in wire]
 
     def product_meshes(
-        self, ids: Optional[Iterable[int]] = None, representation: str = "Body"
+        self,
+        ids: Optional[Iterable[int]] = None,
+        representation: str = "Body",
+        contexts: Optional[Iterable[str]] = None,
     ) -> List[ProductMesh]:
         """Each product's Body as triangles from the reference backend, for
         ``ids`` or every product with a shape; a product that cannot be
@@ -337,9 +340,17 @@ class IfcModel(ModelAccess):
         another one instead (#458): ``"Surface"``, or any name
         :meth:`product_curves` takes; its curves are left to that call, and
         ``closure`` says ``"solid"`` or ``"surface"``. Only a Body mesh
-        carries a colour. Needs a wheel built with the ``mesh`` feature; the
+        carries a colour. ``contexts`` names the representation contexts to
+        take it from, best first (#457): ``"#12"``,
+        ``"ContextType/ContextIdentifier/TargetView"`` with parts left empty
+        or off (``"Model/Body"``, ``"/Fine"``) or ``"*"`` for any; without,
+        the first Body authored. Needs a wheel built with the ``mesh`` feature; the
         published wheel raises ``feature-disabled``."""
-        wire = self._native.product_meshes(None if ids is None else list(ids), representation)
+        wire = self._native.product_meshes(
+            None if ids is None else list(ids),
+            representation,
+            None if contexts is None else list(contexts),
+        )
         return [geometry._mesh(row) for row in wire]
 
     def product_measures(

@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#457)
+
+- `ContextSelector` and `ContextFilter`: the representation contexts to take a product's representation from, best first, by id, `ContextType`, `ContextIdentifier` or `TargetView`, also from text (`#12`, `Model/Body/SKETCH_VIEW`, `*`). `select_representation_in_contexts`, `LoweringSession::with_contexts`, `compile::compile_product_mesh_in_contexts_with` and `compile::measure_product_in_contexts` take one. Without it the choice is as before.
+- `RepresentationContext::resolved_type` and `TargetView::name`.
+
+Semver: minor (additive).
+
 ### Added (#470)
 
 - Feature `measure`: `compile::measure_product` gives the volume, surface area, footprint area (seen along world Z) and bounds of a product's Body, gross or net of openings. Volume and area are exact where the exact compiler builds the body, else the mesh's; each `Measured` names its source and certified deviation. A shape the file does not declare a solid is `NoVolume::NotASolid`, which carries what its triangles enclose when they close.

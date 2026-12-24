@@ -219,13 +219,31 @@ impl IfcModel {
         products: Option<&[u64]>,
         representation: &str,
     ) -> Result<Vec<ProductMesh>, BindingError> {
+        self.product_meshes_in::<&str>(products, representation, &[])
+    }
+
+    /// [`Self::product_meshes_for`] from the representation contexts
+    /// `contexts` names (#457), best first; none is the default choice. Each
+    /// is `#id`, `ContextType/ContextIdentifier/TargetView` with parts left
+    /// empty or off (`Model/Body`, `/Fine`), or `*` for any.
+    ///
+    /// A product without the representation in any of them has an empty mesh
+    /// and no refusal. Another text is refused with `invalid-value`.
+    pub fn product_meshes_in<T: AsRef<str>>(
+        &self,
+        products: Option<&[u64]>,
+        representation: &str,
+        contexts: &[T],
+    ) -> Result<Vec<ProductMesh>, BindingError> {
         #[cfg(feature = "mesh")]
         {
-            meshes(self, products, purpose(representation)?)
+            let contexts = ifc::geometry::ContextSelector::parse(contexts)
+                .map_err(|error| BindingError::InvalidValue(error.to_string()))?;
+            meshes(self, products, purpose(representation)?, contexts.as_ref())
         }
         #[cfg(not(feature = "mesh"))]
         {
-            let _ = (products, representation);
+            let _ = (products, representation, contexts);
             Err(BindingError::FeatureDisabled("mesh"))
         }
     }
@@ -303,10 +321,19 @@ fn meshes(
     model: &IfcModel,
     products: Option<&[u64]>,
     purpose: ifc::RepresentationPurpose,
+    contexts: Option<&ifc::geometry::ContextSelector>,
 ) -> Result<Vec<ProductMesh>, BindingError> {
     let products = ids(products);
+    let products = products.as_deref();
+    let found = match contexts {
+        Some(contexts) => {
+            let options = ifc::ProductMeshOptions::default().purpose(purpose);
+            ifc::product_meshes_in_contexts(&model.inner, products, contexts, options)
+        }
+        None => ifc::product_meshes_for(&model.inner, products, purpose),
+    };
     let mut out = Vec::new();
-    for (product, mesh) in ifc::product_meshes_for(&model.inner, products.as_deref(), purpose) {
+    for (product, mesh) in found {
         let (global_id, type_name) = product_identity(model, product.0)?;
         let mut record = ProductMesh {
             id: product.0,

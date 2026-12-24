@@ -75,7 +75,10 @@ pub use items::{
 pub use layers::compile_product_layer_meshes;
 pub use layers::{compile_product_layer_meshes_with, LayerMesh, LayerMeshes};
 #[cfg(feature = "measure")]
-pub use measure::{measure_product, MeasureSource, Measured, NoVolume, ProductMeasures};
+pub use measure::{
+    measure_product, measure_product_in_contexts, MeasureSource, Measured, NoVolume,
+    ProductMeasures,
+};
 #[cfg(feature = "compile-reference-backend")]
 pub use outline::compile_profile_outline;
 pub use outline::{compile_profile_outline_with, SampledArc, SampledProfileOutline, SampledRing};
@@ -101,9 +104,10 @@ use axiolid_mesh_compile_contract::MeshCompiler;
 use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
+use crate::input::context_selector::ContextSelector;
 use crate::lower::{
-    lower_product_net_with, lower_product_representation, LoweringSession, NetLowering, NetOptions,
-    RepresentationPurpose,
+    lower_product_net_with, lower_product_representation, LayerBody, LoweringSession, NetLowering,
+    NetOptions, RepresentationPurpose,
 };
 use crate::units;
 
@@ -375,8 +379,60 @@ pub fn compile_product_mesh_net_with_options<B: MeshCompiler>(
     options: NetOptions,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<NetMesh>> {
+    net_mesh(backend, model, product, options, None, tolerance)
+}
+
+/// The surfaces and solids of one product's representation in the contexts
+/// `contexts` asks for (#457), gross or net of its openings.
+///
+/// With [`LayerBody::Gross`] as [`compile_product_mesh_for_with`]; with
+/// [`LayerBody::Net`], which is of the Body whatever `purpose` says, as
+/// [`compile_product_mesh_net_with_options`], an opening without a Body in
+/// those contexts being taken by the default choice. `Ok(None)` when the
+/// product has no such representation in any of them.
+///
+/// # Errors
+///
+/// As those functions.
+pub fn compile_product_mesh_in_contexts_with<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+    body: LayerBody,
+    contexts: &ContextSelector,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
+    match body {
+        LayerBody::Net(options) => {
+            net_mesh(backend, model, product, options, Some(contexts), tolerance)
+        }
+        LayerBody::Gross => {
+            let gross =
+                output::purpose_mesh(backend, model, product, purpose, Some(contexts), tolerance)?;
+            Ok(gross.map(|gross| NetMesh {
+                mesh: gross.mesh,
+                openings: Vec::new(),
+                taken_as_applied: Vec::new(),
+                closure: gross.closure,
+            }))
+        }
+    }
+}
+
+fn net_mesh<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    contexts: Option<&ContextSelector>,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
+    if let Some(contexts) = contexts {
+        session = session.with_contexts(contexts);
+    }
     let Some(net) = lower_product_net_with(&mut session, product, options)? else {
         return Ok(None);
     };

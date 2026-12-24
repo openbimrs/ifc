@@ -105,7 +105,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Mutex;
 
-use ifc_geometry::{select_shape_representation, GeometryError};
+use ifc_geometry::{
+    select_representation_in_contexts, select_shape_representation, ContextSelector, GeometryError,
+    RepresentationPurpose,
+};
 use ifc_material::{
     MaterialConstituent, MaterialConstituentSet, MaterialDefinition, MaterialError,
     MaterialLayerSet, MaterialProfileSet, MaterialUsageDefinition, MaterialView,
@@ -281,6 +284,7 @@ pub struct ColourResolver<'m> {
     /// Each material's own colour, resolved once: a model whose products
     /// share a few materials would otherwise resolve them per product.
     material_colours: Mutex<BTreeMap<EntityId, Result<Option<SurfaceColour>, StyleError>>>,
+    contexts: Option<ContextSelector>,
 }
 
 impl Clone for ColourResolver<'_> {
@@ -290,6 +294,7 @@ impl Clone for ColourResolver<'_> {
             schema: self.schema,
             styles: self.styles.clone(),
             materials: self.materials,
+            contexts: self.contexts.clone(),
             material_colours: Mutex::new(
                 self.material_colours
                     .lock()
@@ -356,7 +361,18 @@ impl<'m> ColourResolver<'m> {
             styles,
             materials: MaterialView::new(model),
             material_colours: Mutex::new(BTreeMap::new()),
+            contexts: None,
         })
+    }
+
+    /// Read each product's colour off its Body in the contexts `contexts`
+    /// asks for (#457), as
+    /// `product_meshes_in_contexts` draws
+    /// it.
+    #[must_use]
+    pub fn with_contexts(mut self, contexts: ContextSelector) -> Self {
+        self.contexts = Some(contexts);
+        self
     }
 
     /// `material`'s own colour, from the cache once resolved (errors too).
@@ -607,7 +623,16 @@ impl<'m> ColourResolver<'m> {
 
     /// The Body's items, with mapped representations expanded.
     fn leaves(&self, product: EntityId) -> Result<Vec<Leaf>, ColourError> {
-        let Some(body) = select_shape_representation(self.model, product)? else {
+        let body = match &self.contexts {
+            Some(contexts) => select_representation_in_contexts(
+                self.model,
+                product,
+                RepresentationPurpose::Body,
+                contexts,
+            )?,
+            None => select_shape_representation(self.model, product)?,
+        };
+        let Some(body) = body else {
             return Ok(Vec::new());
         };
         let entity = self.entity(product, product)?;

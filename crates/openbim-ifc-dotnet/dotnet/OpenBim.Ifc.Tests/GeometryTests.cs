@@ -85,6 +85,10 @@ public class GeometryTests
             Assert.Equal(mesh.Mesh.TriangleCount * 3, (long)mesh.Indices.Length);
             Assert.True(mesh.Indices.Length >= 36);
             Assert.Equal(2.0, (double)mesh.Positions.Where((_, i) => i % 3 == 0).Max(), 4);
+            // By context (#457): the wall's, and none of a type it lacks.
+            Assert.Equal(mesh.Mesh, Assert.Single(model.ProductMeshes(null, "Body", new[] { "Plan", "Model" })).Mesh);
+            Assert.Empty(Assert.Single(model.ProductMeshes(null, "Body", new[] { "Plan" })).Indices);
+            Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.ProductMeshes(null, "Body", new[] { "/" })).Code);
         }
         catch (IfcException error)
         {

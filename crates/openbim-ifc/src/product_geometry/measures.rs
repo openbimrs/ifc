@@ -7,10 +7,10 @@
 
 #![cfg(feature = "measure")]
 
-use ifc_geometry::compile::{measure_product, Tolerance};
+use ifc_geometry::compile::{measure_product, measure_product_in_contexts, Tolerance};
 pub use ifc_geometry::compile::{MeasureSource, Measured, NoVolume, ProductMeasures};
 use ifc_geometry::lower::LayerBody;
-use ifc_geometry::{geometric_products, GeometryResult};
+use ifc_geometry::{geometric_products, ContextSelector, GeometryResult};
 use ifc_model::{EntityId, Model};
 
 /// The measures of each of `products`' Bodies, gross or net of the openings
@@ -38,12 +38,32 @@ pub fn product_measures(
     products: Option<&[EntityId]>,
     body: LayerBody,
 ) -> Vec<(EntityId, GeometryResult<Option<ProductMeasures>>)> {
+    each(model, products, |product| {
+        measure_product(model, product, body, Tolerance::MILLIMETRE)
+    })
+}
+
+/// [`product_measures`] of the Body in the representation contexts `contexts`
+/// asks for (#457), best first; `Ok(None)` for a product without one there.
+pub fn product_measures_in_contexts(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    contexts: &ContextSelector,
+    body: LayerBody,
+) -> Vec<(EntityId, GeometryResult<Option<ProductMeasures>>)> {
+    each(model, products, |product| {
+        measure_product_in_contexts(model, product, body, contexts, Tolerance::MILLIMETRE)
+    })
+}
+
+fn each<T>(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    measure: impl Fn(EntityId) -> T,
+) -> Vec<(EntityId, T)> {
     let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
     products
         .into_iter()
-        .map(|product| {
-            let found = measure_product(model, product, body, Tolerance::MILLIMETRE);
-            (product, found)
-        })
+        .map(|product| (product, measure(product)))
         .collect()
 }

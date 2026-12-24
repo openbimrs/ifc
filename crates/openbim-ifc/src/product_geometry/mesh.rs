@@ -40,13 +40,13 @@
 #![cfg(feature = "mesh")]
 
 use ifc_geometry::compile::{
-    compile_product_mesh_for_with, compile_product_mesh_net_with_options, default_backend,
-    MeshClosure, Tolerance,
+    compile_product_mesh_for_with, compile_product_mesh_in_contexts_with,
+    compile_product_mesh_net_with_options, default_backend, MeshClosure, Tolerance,
 };
 pub use ifc_geometry::lower::LayerBody;
 use ifc_geometry::{
-    geometric_products, products_world_transforms, units, GeometryError, GeometryResult,
-    RepresentationPurpose, Transform,
+    geometric_products, products_world_transforms, units, ContextSelector, GeometryError,
+    GeometryResult, RepresentationPurpose, Transform,
 };
 use ifc_model::{EntityId, Model};
 
@@ -178,6 +178,46 @@ pub fn product_meshes_with(
     products: Option<&[EntityId]>,
     options: ProductMeshOptions,
 ) -> Vec<(EntityId, GeometryResult<ProductMesh>)> {
+    meshes(model, products, None, options)
+}
+
+/// [`product_meshes_with`] from the representation contexts `contexts` asks
+/// for (#457), best first: a file's fine Bodies, or those of a sketch view,
+/// instead of the first Body each product authors.
+///
+/// A product without the representation in any of them has an empty mesh and
+/// no refusal; end the selector with
+/// [`ContextFilter::any`](ifc_geometry::ContextFilter::any) to take what there
+/// is. An opening of a net mesh is taken from any context when it has no Body
+/// in those.
+///
+/// ```no_run
+/// # use ifc::geometry::{ContextFilter, ContextSelector};
+/// # use ifc::{product_meshes_in_contexts, Model, ProductMeshOptions};
+/// # fn draw(model: &Model) {
+/// let fine = ContextSelector::new(ContextFilter::identified("Fine")).or(ContextFilter::any());
+/// for (product, mesh) in
+///     product_meshes_in_contexts(model, None, &fine, ProductMeshOptions::default())
+/// {
+///     println!("{product}: {}", mesh.is_ok());
+/// }
+/// # }
+/// ```
+pub fn product_meshes_in_contexts(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    contexts: &ContextSelector,
+    options: ProductMeshOptions,
+) -> Vec<(EntityId, GeometryResult<ProductMesh>)> {
+    meshes(model, products, Some(contexts), options)
+}
+
+fn meshes(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    contexts: Option<&ContextSelector>,
+    options: ProductMeshOptions,
+) -> Vec<(EntityId, GeometryResult<ProductMesh>)> {
     let ProductMeshOptions { purpose, body } = options;
     let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
     let scale = match units::resolve(model) {
@@ -192,7 +232,13 @@ pub fn product_meshes_with(
     let backend = default_backend();
     // Only the Body carries a colour; the other purposes never build the
     // resolver.
-    let resolver = (purpose == RepresentationPurpose::Body).then(|| ColourResolver::new(model));
+    let resolver = (purpose == RepresentationPurpose::Body).then(|| {
+        let resolver = ColourResolver::new(model)?;
+        Ok::<_, ColourError>(match contexts {
+            Some(contexts) => resolver.with_contexts(contexts.clone()),
+            None => resolver,
+        })
+    });
     let colour = |product| match &resolver {
         Some(Ok(resolver)) => resolver.product_colour(product),
         Some(Err(error)) => Err(error.clone()),
@@ -202,8 +248,21 @@ pub fn product_meshes_with(
         .into_iter()
         .map(|(product, world)| {
             let mesh = world.and_then(|world| {
-                let compiled = match body {
-                    LayerBody::Net(net) if purpose == RepresentationPurpose::Body => {
+                let of_body = purpose == RepresentationPurpose::Body;
+                let compiled = match (contexts, body) {
+                    (Some(contexts), _) if of_body || body == LayerBody::Gross => {
+                        compile_product_mesh_in_contexts_with(
+                            &backend,
+                            model,
+                            product,
+                            purpose,
+                            body,
+                            contexts,
+                            Tolerance::MILLIMETRE,
+                        )?
+                        .map(|net| (net.mesh, net.closure, net.openings, net.taken_as_applied))
+                    }
+                    (None, LayerBody::Net(net)) if of_body => {
                         compile_product_mesh_net_with_options(
                             &backend,
                             model,
@@ -213,7 +272,7 @@ pub fn product_meshes_with(
                         )?
                         .map(|net| (net.mesh, net.closure, net.openings, net.taken_as_applied))
                     }
-                    LayerBody::Gross => compile_product_mesh_for_with(
+                    (None, LayerBody::Gross) => compile_product_mesh_for_with(
                         &backend,
                         model,
                         product,

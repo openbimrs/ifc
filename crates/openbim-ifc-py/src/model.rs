@@ -229,16 +229,20 @@ impl NativeModel {
     /// default), releasing the GIL while they compile: record dicts with
     /// `positions` (native-endian `f32`) and `indices` (native-endian
     /// `u32`) as bytes.
-    #[pyo3(signature = (ids = None, representation = "Body"))]
+    #[pyo3(signature = (ids = None, representation = "Body", contexts = None))]
     fn product_meshes<'py>(
         &self,
         py: Python<'py>,
         ids: Option<Vec<u64>>,
         representation: &str,
+        contexts: Option<Vec<String>>,
     ) -> PyResult<Bound<'py, PyList>> {
         let inner = &self.inner;
         let meshes = py
-            .detach(|| inner.product_meshes_for(ids.as_deref(), representation))
+            .detach(|| {
+                let contexts = contexts.unwrap_or_default();
+                inner.product_meshes_in(ids.as_deref(), representation, &contexts)
+            })
             .map_err(py_err)?;
         geometry::meshes_to_py(py, &meshes)
     }

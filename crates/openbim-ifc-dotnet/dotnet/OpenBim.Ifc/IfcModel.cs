@@ -386,7 +386,15 @@ public sealed unsafe class IfcModel : IDisposable
     /// <summary>The surfaces and solids of each product's <paramref name="representation"/> as one mesh (#458): <c>Body</c> as <see cref="ProductMeshes(IReadOnlyList{ulong})"/>, or <c>Surface</c>, <c>Plan</c>, <c>Axis</c>, <c>FootPrint</c>, <c>Annotation</c>, <c>Reference</c>.</summary>
     /// <remarks>Curves are left to <see cref="ProductCurves(IReadOnlyList{ulong}, string)"/>; <see cref="ProductMesh.Closure"/> says <c>solid</c> or <c>surface</c>. A product without the representation, or with curves only, has an empty mesh and no refusal; only a Body mesh carries a colour. Throws <c>invalid-value</c> for another name, and <c>feature-disabled</c> as the Body call does.</remarks>
     public IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)
+        => ProductMeshes(ids, representation, Array.Empty<string>());
+
+    /// <summary><see cref="ProductMeshes(IReadOnlyList{ulong}, string)"/> from the representation contexts <paramref name="contexts"/> names, best first (#457): <c>#12</c>, <c>ContextType/ContextIdentifier/TargetView</c> with parts left empty or off (<c>Model/Body</c>, <c>/Fine</c>), or <c>*</c> for any; none is the first Body authored.</summary>
+    /// <remarks>A product without the representation in any of them has an empty mesh and no refusal. Throws <c>invalid-value</c> for another text.</remarks>
+    public IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation, IReadOnlyList<string> contexts)
     {
+        var filters = (contexts ?? throw new ArgumentNullException(nameof(contexts))).Select(Calls.Encode).ToArray();
+        var lengths = filters.Select(filter => (nuint)filter.Length).ToArray();
+        var filterBytes = filters.SelectMany(filter => filter).ToArray();
         var name = Calls.Encode(representation ?? throw new ArgumentNullException(nameof(representation)));
         var selection = ids?.ToArray();
         if (selection is { Length: 0 })
@@ -399,8 +407,10 @@ public sealed unsafe class IfcModel : IDisposable
             var m = lease.Model;
             fixed (ulong* p = selection)
             fixed (byte* r = name)
+            fixed (byte* f = filterBytes)
+            fixed (nuint* l = lengths)
             {
-                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_meshes_for(m, p, (nuint)(selection?.Length ?? 0), r, (nuint)name.Length, &meshes));
+                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_meshes_in(m, p, (nuint)(selection?.Length ?? 0), r, (nuint)name.Length, f, l, (nuint)lengths.Length, &meshes));
             }
         }
         // A copy for the lambda: a captured local cannot have its address taken.

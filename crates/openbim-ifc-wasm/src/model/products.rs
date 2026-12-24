@@ -66,7 +66,10 @@ impl IfcModel {
     /// `refusal`. `representation` meshes another one instead (#458), such
     /// as `"Surface"`; its curves are left to `productCurves`, and
     /// `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a
-    /// colour. Opt-in: a build without the `mesh` feature (the npm
+    /// colour. `contexts` names the representation contexts to take it from,
+    /// best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"`
+    /// with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for
+    /// any; without, the first Body authored. Opt-in: a build without the `mesh` feature (the npm
     /// package's default entry) throws `feature-disabled`; import
     /// `@openbim/ifc/mesh` for it.
     #[wasm_bindgen(js_name = productMeshes, unchecked_return_type = "ProductMesh[]")]
@@ -76,12 +79,14 @@ impl IfcModel {
         ids: &JsValue,
         #[wasm_bindgen(unchecked_param_type = "RepresentationName | undefined")]
         representation: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "string[] | undefined")] contexts: &JsValue,
     ) -> Result<Array, JsValue> {
         let ids = geometry::ids(ids).map_err(js_error)?;
         let representation = geometry::representation(representation, "Body").map_err(js_error)?;
+        let contexts = geometry::contexts(contexts).map_err(js_error)?;
         let meshes = self
             .0
-            .product_meshes_for(ids.as_deref(), &representation)
+            .product_meshes_in(ids.as_deref(), &representation, &contexts)
             .map_err(js_error)?;
         Ok(geometry::meshes_to_js(&meshes))
     }

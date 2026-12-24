@@ -59,6 +59,9 @@ pub(crate) fn lower_product_net_leaves(
     options: NetOptions,
 ) -> GeometryResult<Option<NetLeaves>> {
     let voidings = options.voidings(session.model(), product)?;
+    for voiding in &voidings {
+        session.subtracts(voiding.opening);
+    }
     let gross_only = |leaves: Vec<LeafRoot>| NetLeaves {
         leaves: leaves
             .into_iter()
@@ -70,7 +73,7 @@ pub(crate) fn lower_product_net_leaves(
         openings: Vec::new(),
         taken_as_applied: Vec::new(),
     };
-    if voidings.is_empty() && !boolean_body::body_holds_boolean(session.model(), product) {
+    if voidings.is_empty() && !boolean_body::body_holds_boolean(session, product) {
         return Ok(lower_product_leaves(session, product)?.map(gross_only));
     }
     let Some(frame) = NetFrame::for_host(session, product, &voidings)? else {

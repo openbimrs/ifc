@@ -79,6 +79,23 @@ pub(crate) fn representation(value: &JsValue, default: &str) -> Result<String, B
     })
 }
 
+/// Representation contexts (#457) as a `string[]`; none for
+/// `undefined`/`null`. The core reads them.
+pub(crate) fn contexts(value: &JsValue) -> Result<Vec<String>, BindingError> {
+    if value.is_undefined() || value.is_null() {
+        return Ok(Vec::new());
+    }
+    let error =
+        || BindingError::InvalidValue("contexts must be an array of strings or undefined".into());
+    if !Array::is_array(value) {
+        return Err(error());
+    }
+    Array::from(value)
+        .iter()
+        .map(|text| text.as_string().ok_or_else(error))
+        .collect()
+}
+
 /// A boolean argument called `name`; `undefined`/`null` is `false`.
 pub(crate) fn flag(value: &JsValue, name: &str) -> Result<bool, BindingError> {
     if value.is_undefined() || value.is_null() {
