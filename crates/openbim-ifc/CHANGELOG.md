@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#489)
+
+- Feature `costing`, module `costing`: `cost_of` works out a cost item from its quantities, or those of the elements it is assigned to, and the formulas, unit bases, dates and categories of its values. `work_of` computes a resource's work from its productivity.
+
+Semver: minor (additive).
+
 ### Fixed (#471)
 
 - `apply_append` shares a material layer, profile or constituent with the target only together with its set. An equal layer in a set that was not equal became part of two sets, which IFC forbids.

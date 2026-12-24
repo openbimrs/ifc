@@ -57,7 +57,7 @@ mod slot {
 
 /// How an applied value combines its components.
 ///
-/// `IfcArithmeticOperatorEnum`, verified against IFC4 EXPRESS.
+/// `IfcArithmeticOperatorEnum`, verified against IFC4 and IFC4X3 EXPRESS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ArithmeticOperator {
@@ -65,6 +65,9 @@ pub enum ArithmeticOperator {
     Add,
     /// `.DIVIDE.`
     Divide,
+    /// `.MODULO.`, IFC4X3 only: the remainder of dividing two positive
+    /// integers.
+    Modulo,
     /// `.MULTIPLY.`
     Multiply,
     /// `.SUBTRACT.`
@@ -78,6 +81,7 @@ impl ArithmeticOperator {
         Some(match token {
             "ADD" => Self::Add,
             "DIVIDE" => Self::Divide,
+            "MODULO" => Self::Modulo,
             "MULTIPLY" => Self::Multiply,
             "SUBTRACT" => Self::Subtract,
             _ => return None,
@@ -92,7 +96,7 @@ impl ArithmeticOperator {
     /// convention rather than reading one.
     #[must_use]
     pub fn is_order_sensitive(self) -> bool {
-        matches!(self, Self::Divide | Self::Subtract)
+        matches!(self, Self::Divide | Self::Modulo | Self::Subtract)
     }
 }
 

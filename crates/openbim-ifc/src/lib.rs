@@ -469,6 +469,10 @@ pub mod selector;
 // itself on `sheet` with an inner `#![cfg]`.
 pub mod sheet;
 
+// Costs from quantities and work from productivity (#489); gates itself on
+// `costing`.
+pub mod costing;
+
 // Changes to a whole model as one checked step each (#471). The module gates
 // itself on `recipe` with an inner `#![cfg]`.
 pub mod recipe;
