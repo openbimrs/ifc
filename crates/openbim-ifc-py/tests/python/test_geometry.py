@@ -278,6 +278,14 @@ class MeshTests(unittest.TestCase):
         extent = [max(wall.positions[axis::3]) for axis in range(3)]
         for got, want in zip(extent, (2.0, 0.1, 2.8)):
             self.assertAlmostEqual(got, want, places=4)
+        # By context (#457): the fixture's Body, and none of a type it lacks.
+        (same,) = model.product_meshes([36], contexts=["Plan", "Model"])
+        self.assertEqual(same, wall)
+        (none,) = model.product_meshes([36], contexts=["Plan"])
+        self.assertEqual((len(none.indices), none.refusal), (0, None))
+        with self.assertRaises(IfcError) as raised:
+            model.product_meshes([36], contexts=["/"])
+        self.assertEqual(raised.exception.code, "invalid-value")
         self.assertEqual(wall.transform, model.product_placements([36])[0].transform)
         # The binding fixture states no style and no material.
         self.assertIsNone(wall.colour)

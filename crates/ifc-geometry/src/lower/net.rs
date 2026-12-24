@@ -389,13 +389,13 @@ fn lower_net_in_frame(
     always_host: bool,
 ) -> GeometryResult<Option<NetInner>> {
     let voidings = options.voidings(session.model(), product)?;
+    for voiding in &voidings {
+        session.subtracts(voiding.opening);
+    }
     // A Body with a boolean or a clip is lowered in the product's frame even
     // without openings (#655); any other opening-less Body stays in world
     // coordinates, unchanged.
-    if !always_host
-        && voidings.is_empty()
-        && !boolean_body::body_holds_boolean(session.model(), product)
-    {
+    if !always_host && voidings.is_empty() && !boolean_body::body_holds_boolean(session, product) {
         let Some(gross) =
             lower_product_representation(session, product, RepresentationPurpose::Body)?
         else {

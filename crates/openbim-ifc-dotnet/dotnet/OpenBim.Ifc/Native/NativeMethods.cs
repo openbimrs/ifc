@@ -303,6 +303,9 @@ internal static unsafe partial class NativeMethods
     internal static extern IfcStatus openbim_ifc_v0_1_model_product_meshes(ulong model, ulong* ids, nuint id_count, ulong* out_meshes);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    internal static extern IfcStatus openbim_ifc_v0_1_model_product_meshes_in(ulong model, ulong* ids, nuint id_count, byte* representation, nuint representation_len, byte* contexts, nuint* context_lens, nuint context_count, ulong* out_meshes);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     internal static extern IfcStatus openbim_ifc_v0_1_model_product_meshes_for(ulong model, ulong* ids, nuint id_count, byte* representation, nuint representation_len, ulong* out_meshes);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

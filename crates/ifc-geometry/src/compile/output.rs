@@ -63,7 +63,7 @@ pub use axiolid_mesh_compile_contract::{ChordDeviation, MeshClosure, PolylineCom
 
 use super::{refused, CompiledMesh, Tolerance};
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::context::representation_frame_resolved;
+use crate::input::context_selector::ContextSelector;
 use crate::lower::context::lower_product_representation_leaving_out;
 use crate::lower::curve::lower_curve_node;
 use crate::lower::fill_area::boundaries;
@@ -209,7 +209,7 @@ pub fn compile_product_curves_with<B: PolylineCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ProductPolylines>> {
-    let Some((split, left_out)) = lower_split(model, product, purpose, true)? else {
+    let Some((split, left_out)) = lower_split(model, product, purpose, None, true)? else {
         return Ok(None);
     };
     let skipped: Vec<SkippedItem> = left_out
@@ -257,14 +257,7 @@ fn compile_fill_areas<B: PolylineCompiler>(
     }
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(frame) = representation_frame_resolved(
-        model,
-        &scale,
-        product,
-        purpose,
-        session.linear_resolution(),
-    )?
-    else {
+    let Some(frame) = session.frame(product, purpose)? else {
         return Ok(Vec::new());
     };
     let mut rings = Vec::with_capacity(areas.len());
@@ -349,7 +342,7 @@ pub fn compile_product_polylines_with<B: PolylineCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<Vec<CompiledPolyline>>> {
-    let Some((Some(split), _)) = lower_split(model, product, purpose, false)? else {
+    let Some((Some(split), _)) = lower_split(model, product, purpose, None, false)? else {
         return Ok(None);
     };
     compile_split(backend, &split, product, tolerance).map(Some)
@@ -419,7 +412,19 @@ pub fn compile_product_mesh_for_with<B: MeshCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<CompiledMesh>> {
-    let Some((Some(split), _)) = lower_split(model, product, purpose, false)? else {
+    purpose_mesh(backend, model, product, purpose, None, tolerance)
+}
+
+/// [`compile_product_mesh_for_with`] from the contexts asked for, if any.
+pub(super) fn purpose_mesh<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+    contexts: Option<&ContextSelector>,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<CompiledMesh>> {
+    let Some((Some(split), _)) = lower_split(model, product, purpose, contexts, false)? else {
         return Ok(None);
     };
     let Some(root) = split.mesh else {
@@ -469,10 +474,14 @@ fn lower_split(
     model: &Model,
     product: EntityId,
     purpose: RepresentationPurpose,
+    contexts: Option<&ContextSelector>,
     leave_out_non_curves: bool,
 ) -> GeometryResult<Option<(Option<Split>, LeftOut)>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
+    if let Some(contexts) = contexts {
+        session = session.with_contexts(contexts);
+    }
     let (root, left_out) = if leave_out_non_curves {
         let Some((root, left_out)) =
             lower_product_representation_leaving_out(&mut session, product, purpose, |name| {

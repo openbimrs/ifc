@@ -433,6 +433,20 @@ if (!mesh) {
     );
   });
 
+  test("meshes come from the contexts asked for (#457)", () => {
+    const model = IfcModel.parse(bytes);
+    const triangles = (contexts) =>
+      model.productMeshes([36n], undefined, contexts)[0].triangleCount;
+    assert.equal(triangles(["Plan", "Model"]), triangles(undefined));
+    assert.equal(triangles(["Plan"]), 0);
+    for (const slip of [["/"], "Model", [1]]) {
+      assert.throws(
+        () => triangles(slip),
+        (error) => error.name === "IfcError" && error.code === "invalid-value",
+      );
+    }
+  });
+
   test("meshes report their closure and select a representation (#458)", () => {
     const model = IfcModel.parse(bytes);
     assert.deepEqual(

@@ -374,3 +374,77 @@ pub extern "C" fn openbim_ifc_v0_1_meshes_destroy(meshes: OpenbimIfcMeshes) -> O
         }
     })
 }
+
+/// `openbim_ifc_v0_1_model_product_meshes_for`, taking each product's
+/// representation from the representation contexts `contexts` names (#457),
+/// best first: `context_count` UTF-8 texts back to back in `contexts`, their
+/// lengths in `context_lens`. Each is `#id`,
+/// `ContextType/ContextIdentifier/TargetView` with parts left empty or off
+/// (`Model/Body`, `/Fine`), or `*` for any. With `context_count` 0 the first
+/// Body authored is taken, as there.
+///
+/// A product without the representation in any of them has an empty mesh and no
+/// refusal. `InvalidValue` for another text; otherwise as there.
+///
+/// # Safety
+/// As for `openbim_ifc_v0_1_model_product_meshes_for`; `context_lens` valid for
+/// `context_count` reads and `contexts` for as many bytes as they add up to.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_meshes_in(
+    model: OpenbimIfcModel,
+    ids: *const u64,
+    id_count: usize,
+    representation: *const u8,
+    representation_len: usize,
+    contexts: *const u8,
+    context_lens: *const usize,
+    context_count: usize,
+    out_meshes: *mut OpenbimIfcMeshes,
+) -> OpenbimIfcStatus {
+    boundary(|| {
+        if out_meshes.is_null() {
+            return OpenbimIfcStatus::NullPointer;
+        }
+        // SAFETY: caller contract above.
+        let lens = match unsafe { slice(context_lens, context_count) } {
+            Ok(lens) => lens,
+            Err(status) => return status,
+        };
+        let Some(total) = lens
+            .iter()
+            .try_fold(0usize, |sum, len| sum.checked_add(*len))
+        else {
+            return OpenbimIfcStatus::InvalidArgument;
+        };
+        // SAFETY: caller contract above.
+        let inputs = unsafe {
+            (
+                selection(ids, id_count),
+                text(representation, representation_len),
+                text(contexts, total),
+            )
+        };
+        let (ids, representation, mut rest) = match inputs {
+            (Ok(ids), Ok(representation), Ok(contexts)) => (ids, representation, contexts),
+            (Err(status), _, _) | (_, Err(status), _) | (_, _, Err(status)) => return status,
+        };
+        let mut names = Vec::with_capacity(lens.len());
+        for len in lens {
+            // A length inside a character is no text of its own.
+            let Some((name, after)) = rest.split_at_checked(*len) else {
+                return OpenbimIfcStatus::InvalidArgument;
+            };
+            names.push(name);
+            rest = after;
+        }
+        with_model(model, |m| {
+            let found = m.product_meshes_in(ids, representation, &names)?;
+            let handle = registry::insert_meshes(found);
+            // SAFETY: checked non-null; caller contract above.
+            Ok(unsafe { put(out_meshes, handle) }
+                .err()
+                .unwrap_or(OpenbimIfcStatus::Ok))
+        })
+    })
+}

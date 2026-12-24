@@ -29,7 +29,7 @@
 //! - **Located failures.** Graph construction faults are translated into
 //!   [`GeometryError`] values that name the offending IFC entity.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_model::{GeometryGraphBuilder, GeometryNode, GraphError, NodeId};
 use ifc_model::{EntityId, Model};
@@ -38,6 +38,11 @@ use ifc_model::{EntityId, Model};
 use crate::constraint::placement::CachedPositionPolicy;
 use crate::constraint::placement::LinearResolution;
 use crate::error::{GeometryError, GeometryResult};
+use crate::input::context::frame_of;
+use crate::input::context_selector::ContextSelector;
+use crate::input::representation::{
+    select_product_representation, select_representation_in_contexts, RepresentationPurpose,
+};
 use crate::lower::{LoweredGeometry, ProvenanceMap};
 use crate::slots::Slots;
 use crate::transform::Transform;
@@ -186,6 +191,11 @@ pub struct LoweringSession<'a> {
     relations: BTreeMap<NodeId, GeometryNode>,
     /// What to do with a collapsed poly-loop face (#46).
     face_policy: DegenerateFacePolicy,
+    /// The contexts to take representations from (#457); `None` for the
+    /// default choice.
+    contexts: Option<&'a ContextSelector>,
+    /// The openings of a net lowering, which fall back on the default choice.
+    openings: BTreeSet<EntityId>,
     /// How a product's `IfcLinearPlacement` is resolved (#353).
     linear: LinearResolution<'a>,
     /// What to do with a cached `CartesianPosition` once an evaluator is
@@ -286,6 +296,8 @@ impl<'a> LoweringSession<'a> {
             active: Vec::new(),
             provenance: ProvenanceMap::default(),
             texture_maps: None,
+            contexts: None,
+            openings: BTreeSet::new(),
             shapes: BTreeMap::new(),
             curves: BTreeMap::new(),
             relations: BTreeMap::new(),
@@ -338,9 +350,51 @@ impl<'a> LoweringSession<'a> {
         false
     }
 
-    /// How this session resolves a product's `IfcLinearPlacement`.
-    pub(crate) fn linear_resolution(&self) -> LinearResolution<'a> {
-        self.linear
+    /// Take every product's representation from the contexts `contexts` asks
+    /// for (#457) instead of the first of its purpose. A product without one
+    /// there has none.
+    ///
+    /// An opening subtracted from a host is the exception: its Body is taken
+    /// from those contexts when it has one there, and by the default choice
+    /// otherwise, since a file seldom repeats its openings in each context of
+    /// their hosts.
+    #[must_use]
+    pub fn with_contexts(mut self, contexts: &'a ContextSelector) -> Self {
+        self.contexts = Some(contexts);
+        self
+    }
+
+    /// Let the Body of `opening` come from any context.
+    pub(crate) fn subtracts(&mut self, opening: EntityId) {
+        self.openings.insert(opening);
+    }
+
+    /// The representation of `product` this session lowers for `purpose`.
+    pub(crate) fn select(
+        &self,
+        product: EntityId,
+        purpose: RepresentationPurpose,
+    ) -> GeometryResult<Option<EntityId>> {
+        if let Some(contexts) = self.contexts {
+            let found = select_representation_in_contexts(self.model, product, purpose, contexts)?;
+            if found.is_some() || !self.openings.contains(&product) {
+                return Ok(found);
+            }
+        }
+        select_product_representation(self.model, product, purpose)
+    }
+
+    /// The world frame of that representation, in metres.
+    pub(crate) fn frame(
+        &self,
+        product: EntityId,
+        purpose: RepresentationPurpose,
+    ) -> GeometryResult<Option<Transform>> {
+        self.select(product, purpose)?
+            .map(|representation| {
+                frame_of(self.model, self.units, product, representation, self.linear)
+            })
+            .transpose()
     }
 
     /// Set what lowering does with a collapsed poly-loop face (#46).

@@ -10,6 +10,7 @@
 
 use ifc_model::{Entity, EntityId, Model};
 
+use super::context_selector::ContextSelector;
 use crate::error::{GeometryError, GeometryResult};
 use crate::slots::Slots;
 
@@ -109,35 +110,42 @@ pub fn select_shape_representation(
     model: &Model,
     product: EntityId,
 ) -> GeometryResult<Option<EntityId>> {
+    Ok(shape_among(model, &candidates(model, product)?))
+}
+
+/// The representations of `product`, in authored order; none without a shape.
+fn candidates(model: &Model, product: EntityId) -> GeometryResult<Vec<EntityId>> {
     let entity = model.get(product).ok_or(GeometryError::MissingEntity {
         referrer: product,
         missing: product,
     })?;
     let Some(shape_id) = super::product::Product::new(product, entity).representation() else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
-
     let shape_entity = model.get(shape_id).ok_or(GeometryError::MissingEntity {
         referrer: product,
         missing: shape_id,
     })?;
-    let candidates = ProductShape::new(shape_id, shape_entity).representations()?;
+    ProductShape::new(shape_id, shape_entity).representations()
+}
 
+/// [`select_shape_representation`] among `candidates`.
+fn shape_among(model: &Model, candidates: &[EntityId]) -> Option<EntityId> {
     for wanted in SOLID_IDENTIFIERS {
-        for &candidate in &candidates {
+        for &candidate in candidates {
             let Some(entity) = model.get(candidate) else {
                 continue;
             };
             let identifier = Representation::new(candidate, entity).identifier();
             if identifier.as_deref() == Some(*wanted) {
-                return Ok(Some(candidate));
+                return Some(candidate);
             }
         }
     }
 
     // No named solid representation: accept an unnamed one, since some
     // authors omit the identifier entirely, but never an Axis/FootPrint.
-    for &candidate in &candidates {
+    for &candidate in candidates {
         let Some(entity) = model.get(candidate) else {
             continue;
         };
@@ -145,10 +153,10 @@ pub fn select_shape_representation(
             .identifier()
             .is_none()
         {
-            return Ok(Some(candidate));
+            return Some(candidate);
         }
     }
-    Ok(None)
+    None
 }
 
 /// Representation identifiers that carry 2D drawing geometry, best first.
@@ -245,42 +253,52 @@ pub fn select_product_representation(
     product: EntityId,
     purpose: RepresentationPurpose,
 ) -> GeometryResult<Option<EntityId>> {
-    match purpose.identifier() {
-        Some(identifier) => select_identified_representation(model, product, identifier),
-        None if purpose == RepresentationPurpose::Plan => {
-            select_plan_representation(model, product)
-        }
-        None => select_shape_representation(model, product),
-    }
+    Ok(among(model, &candidates(model, product)?, purpose))
 }
 
-/// The first of the product's representations whose identifier is
-/// `identifier`, in authored order (#458).
-fn select_identified_representation(
+/// [`select_product_representation`] among the representations authored in the
+/// contexts `contexts` asks for (#457): those of its first filter that hold
+/// one for `purpose`. `Ok(None)` when none does.
+///
+/// # Errors
+///
+/// As [`select_product_representation`].
+pub fn select_representation_in_contexts(
     model: &Model,
     product: EntityId,
-    identifier: &str,
+    purpose: RepresentationPurpose,
+    contexts: &ContextSelector,
 ) -> GeometryResult<Option<EntityId>> {
-    let entity = model.get(product).ok_or(GeometryError::MissingEntity {
-        referrer: product,
-        missing: product,
-    })?;
-    let Some(shape_id) = super::product::Product::new(product, entity).representation() else {
-        return Ok(None);
-    };
-    let shape_entity = model.get(shape_id).ok_or(GeometryError::MissingEntity {
-        referrer: product,
-        missing: shape_id,
-    })?;
-    let candidates = ProductShape::new(shape_id, shape_entity).representations()?;
-    Ok(candidates.into_iter().find(|&candidate| {
-        model.get(candidate).is_some_and(|entity| {
-            Representation::new(candidate, entity)
-                .identifier()
-                .as_deref()
-                == Some(identifier)
-        })
+    let candidates = candidates(model, product)?;
+    Ok(contexts.filters().iter().find_map(|filter| {
+        let wanted: Vec<EntityId> = candidates
+            .iter()
+            .copied()
+            .filter(|&id| filter.matches(model, super::context::context_of(model, id).as_ref()))
+            .collect();
+        among(model, &wanted, purpose)
     }))
+}
+
+/// The one of `candidates` for `purpose`.
+fn among(
+    model: &Model,
+    candidates: &[EntityId],
+    purpose: RepresentationPurpose,
+) -> Option<EntityId> {
+    match purpose.identifier() {
+        // The first with the identifier, in authored order (#458).
+        Some(identifier) => candidates.iter().copied().find(|&candidate| {
+            model.get(candidate).is_some_and(|entity| {
+                Representation::new(candidate, entity)
+                    .identifier()
+                    .as_deref()
+                    == Some(identifier)
+            })
+        }),
+        None if purpose == RepresentationPurpose::Plan => plan_among(model, candidates),
+        None => shape_among(model, candidates),
+    }
 }
 
 /// Pick the representation a 2D drawing should use for this product.
@@ -310,22 +328,14 @@ pub fn select_plan_representation(
     model: &Model,
     product: EntityId,
 ) -> GeometryResult<Option<EntityId>> {
-    let entity = model.get(product).ok_or(GeometryError::MissingEntity {
-        referrer: product,
-        missing: product,
-    })?;
-    let Some(shape_id) = super::product::Product::new(product, entity).representation() else {
-        return Ok(None);
-    };
-    let shape_entity = model.get(shape_id).ok_or(GeometryError::MissingEntity {
-        referrer: product,
-        missing: shape_id,
-    })?;
-    let candidates = ProductShape::new(shape_id, shape_entity).representations()?;
+    Ok(plan_among(model, &candidates(model, product)?))
+}
 
+/// [`select_plan_representation`] among `candidates`.
+fn plan_among(model: &Model, candidates: &[EntityId]) -> Option<EntityId> {
     // 1. Drawable AND explicitly targeted at a plan.
     for wanted in PLAN_IDENTIFIERS {
-        for &candidate in &candidates {
+        for &candidate in candidates {
             let Some(entity) = model.get(candidate) else {
                 continue;
             };
@@ -340,7 +350,7 @@ pub fn select_plan_representation(
                 continue;
             };
             if context.is_plan_view() {
-                return Ok(Some(candidate));
+                return Some(candidate);
             }
         }
     }
@@ -348,7 +358,7 @@ pub fn select_plan_representation(
     // 2. Drawable in any context.
 
     for wanted in PLAN_IDENTIFIERS {
-        for &candidate in &candidates {
+        for &candidate in candidates {
             let Some(entity) = model.get(candidate) else {
                 continue;
             };
@@ -357,9 +367,9 @@ pub fn select_plan_representation(
                 .as_deref()
                 == Some(*wanted)
             {
-                return Ok(Some(candidate));
+                return Some(candidate);
             }
         }
     }
-    Ok(None)
+    None
 }
