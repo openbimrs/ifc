@@ -3,10 +3,10 @@
 //! `benchmarks/baseline.md` for the measured comparison.
 //!
 //! ```text
-//! cargo bench -p openbim-ifc --features authoring,ifc4x3,mesh --bench mesh_subset -- \
+//! cargo bench -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset -- \
 //!     [--scale mesh-1k,mesh-10k,mesh-50k] [--bench-only NAME,...]
 //!     [--samples N] [--warmup N] [--json out.json]
-//! cargo test -p openbim-ifc --features authoring,ifc4x3,mesh --bench mesh_subset   # the smoke run
+//! cargo test -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset   # the smoke run
 //! ```
 //!
 //! | Benchmark | Measures |

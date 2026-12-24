@@ -19,6 +19,10 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive).
 
+### Performance (#707)
+
+- `lower_product_layers`, and with it `compile_product_layer_meshes`: a layer of a single `IfcExtrudedAreaSolid` is stated as an extrusion instead of a boolean when the planes run parallel to the profile (a slab, any profile) or along the sweep of a convex straight-edged profile (a wall, mitred ends included). Same parts, volumes and closure, 13 times faster for a four-layer wall (`benchmarks/baseline.md`); the triangulation of a part may differ. Every other Body, and a layer that would be empty or thinner than a micrometre, is cut by booleans as before.
+
 ### Fixed (#747)
 
 - `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.

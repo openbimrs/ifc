@@ -363,7 +363,7 @@ PACKAGE=openbim-ifc BENCH=authoring FEATURES=authoring,ifc4x3 \
 ## Meshing a subset (#608)
 
 `crates/openbim-ifc/benches/mesh_subset/`, run by `cargo bench -p openbim-ifc
---features authoring,ifc4x3,mesh --bench mesh_subset`: what meshing and
+--features authoring,ifc4,ifc4x3,mesh --bench mesh_subset`: what meshing and
 colouring one product costs as the model grows. It compiles in the harness
 modules of the codec bench and the wall workload of the authoring bench by
 path.
@@ -382,8 +382,8 @@ colour. A subset must cost the subset: the 50k/1k ratio of every row stays
 within 10.
 
 ```sh
-cargo test -p openbim-ifc --features authoring,ifc4x3,mesh --bench mesh_subset   # the smoke run, in the gate
-PACKAGE=openbim-ifc BENCH=mesh_subset FEATURES=authoring,ifc4x3,mesh \
+cargo test -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset   # the smoke run, in the gate
+PACKAGE=openbim-ifc BENCH=mesh_subset FEATURES=authoring,ifc4,ifc4x3,mesh \
     SCALES="mesh-1k mesh-10k mesh-50k" benchmarks/run-baseline.sh out-dir
 ```
 

@@ -99,7 +99,7 @@ impl Prism {
 
         let world = Vec3::from_array(normal);
         let local = transform.matrix3.transpose() * world;
-        let offset = world.dot(transform.translation.into());
+        let offset = world.dot(transform.translation);
         let length = local.length();
         if !(length.is_finite() && length > 0.0 && direction.is_finite()) {
             return Ok(None);
@@ -318,7 +318,7 @@ fn contour(polygon: &[[f64; 2]]) -> Profile {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{clip, is_convex, signed_area};
 
     #[test]
     fn only_a_convex_ring_is_convex() {
