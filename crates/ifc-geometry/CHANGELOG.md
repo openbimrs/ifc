@@ -12,6 +12,17 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#665)
+
+- With `compile`: `compile_product_item_meshes_net_with` / `compile_product_item_meshes_net`, one mesh per leaf item of a Body with every voiding opening subtracted from each, as `ItemNetMeshes { items, openings, taken_as_applied }`. Without openings the items are the gross ones bit for bit. A refusal names the opening, or the item when it is a surface.
+
+### Added (#711, #712)
+
+- With `compile`: `compile_product_mesh_net_with_options` takes `NetOptions`, and `NetMesh::taken_as_applied` lists the openings taken as already applied.
+- `LoweringSession::finish_roots` freezes a graph with several output roots, in order.
+
+Semver: minor (additive).
+
 ### Fixed (#694)
 
 - `StartParam`/`EndParam` over an `IfcIndexedPolyCurve` directrix are read in the curve's own parameter, 1 per straight edge and each arc's angle in the plane-angle unit (IFC4 ADD2 TC1, Figure 392), and applied by cutting its segments. They were scaled as lengths. A range past the curve is `Degenerate`. An `IfcPointOnCurve` parameter on an indexed curve with `Segments` is refused as `Unsupported`.

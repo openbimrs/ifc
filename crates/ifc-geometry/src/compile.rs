@@ -59,8 +59,10 @@ mod window;
 pub use directrix::compile_sweep_directrix;
 pub use directrix::compile_sweep_directrix_with;
 #[cfg(feature = "compile-reference-backend")]
-pub use items::compile_product_item_meshes;
-pub use items::{compile_product_item_meshes_with, ItemMesh};
+pub use items::{compile_product_item_meshes, compile_product_item_meshes_net};
+pub use items::{
+    compile_product_item_meshes_net_with, compile_product_item_meshes_with, ItemMesh, ItemNetMeshes,
+};
 #[cfg(feature = "compile-reference-backend")]
 pub use layers::compile_product_layer_meshes;
 pub use layers::{compile_product_layer_meshes_with, LayerMesh, LayerMeshes};
@@ -90,7 +92,7 @@ use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
 use crate::lower::{
-    lower_product_net, lower_product_representation, LoweringSession, NetLowering,
+    lower_product_net_with, lower_product_representation, LoweringSession, NetLowering, NetOptions,
     RepresentationPurpose,
 };
 use crate::units;
@@ -296,6 +298,10 @@ pub struct NetMesh {
     pub mesh: TriMesh,
     /// The openings subtracted, in ascending id. Empty when none void it.
     pub openings: Vec<EntityId>,
+    /// The openings the Body already carries, in ascending id. Always empty
+    /// unless [`compile_product_mesh_net_with_options`] was asked to take
+    /// them as applied.
+    pub taken_as_applied: Vec<EntityId>,
     /// Whether `mesh` bounds a solid. A net body is [`MeshClosure::Solid`]
     /// whenever a subtraction ran, since a boolean refuses a surface operand;
     /// a host with no openings keeps whatever its gross body reported.
@@ -343,12 +349,29 @@ pub fn compile_product_mesh_net_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<NetMesh>> {
+    compile_product_mesh_net_with_options(backend, model, product, NetOptions::default(), tolerance)
+}
+
+/// [`compile_product_mesh_net_with`] with explicit [`NetOptions`]: what to do
+/// with an opening that has only a `Reference` representation (#351).
+///
+/// # Errors
+///
+/// As [`compile_product_mesh_net_with`].
+pub fn compile_product_mesh_net_with_options<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(net) = lower_product_net(&mut session, product)? else {
+    let Some(net) = lower_product_net_with(&mut session, product, options)? else {
         return Ok(None);
     };
     let openings = net.openings();
+    let taken_as_applied = net.taken_as_applied.iter().map(|a| a.opening).collect();
     let lowered = session.finish(net.root)?;
     let options = ExecutionOptions::new(tolerance);
 
@@ -357,6 +380,7 @@ pub fn compile_product_mesh_net_with<B: MeshCompiler>(
             closure: outcome.closure,
             mesh: outcome.mesh,
             openings,
+            taken_as_applied,
         })),
         Err(error) => Err(attribute_net_refusal(
             backend, &lowered, &net, &options, product, error,

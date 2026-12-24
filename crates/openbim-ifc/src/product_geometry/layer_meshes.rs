@@ -30,7 +30,7 @@ use ifc_geometry::lower::LayerCut;
 use ifc_geometry::{product_representation_frame, units, RepresentationPurpose, Transform};
 use ifc_model::{EntityId, Model};
 
-pub use ifc_geometry::lower::LayerBody;
+use ifc_geometry::lower::LayerBody;
 
 use super::layers::{material_layer_bounds, LayerBounds, LayerBoundsError};
 use super::mesh::Inverse;

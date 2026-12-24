@@ -106,7 +106,7 @@ use axiolid_model::{GeometryNode, Instance, NodeId, SolidOperation};
 use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::openings::voidings_of;
+use crate::input::openings::{voidings_of, Voiding};
 use crate::input::product::Product;
 use crate::input::representation::{ProductShape, Representation};
 use crate::lower::session::NodeShape;
@@ -114,6 +114,8 @@ use crate::lower::{lower_product_representation, LoweringSession, Representation
 
 mod boolean_body;
 mod frame;
+#[cfg(feature = "compile")]
+pub(crate) mod items;
 
 use frame::NetFrame;
 
@@ -404,37 +406,15 @@ fn lower_net_in_frame(
             opening: voiding.opening,
             cause: Box::new(cause),
         };
-        if voiding.opening == product {
-            // A host voiding itself would subtract to nothing. That is a broken
-            // relation, not a request for an empty solid.
-            return Err(refuse(degenerate(
-                session,
-                voiding.relation,
-                "IfcRelVoidsElement names the same element as host and opening",
-            )));
-        }
-        let body = match frame.lower_opening(session, voiding.opening) {
-            Ok(Some(body)) => body,
-            Ok(None) => {
-                if options.reference_only_openings == ReferenceOnlyOpenings::TakeAsApplied
-                    && reference_only_opening(session.model(), voiding.opening).map_err(refuse)?
-                {
-                    taken_as_applied.push(TakenAsApplied {
-                        opening: voiding.opening,
-                        relation: voiding.relation,
-                        reason: AppliedReason::ReferenceRepresentationOnly,
-                    });
-                    continue;
-                }
-                return Err(refuse(degenerate(
-                    session,
-                    voiding.opening,
-                    "the opening has no Body representation, so there is nothing to subtract",
-                )));
-            }
-            Err(error) => return Err(refuse(error)),
+        let Some((body, tools)) = opening_tools(session, &frame, product, &voiding, options)?
+        else {
+            taken_as_applied.push(TakenAsApplied {
+                opening: voiding.opening,
+                relation: voiding.relation,
+                reason: AppliedReason::ReferenceRepresentationOnly,
+            });
+            continue;
         };
-        let tools = solid_parts(session, body, voiding.opening).map_err(refuse)?;
         let heads = match &mut heads {
             Some(heads) => heads,
             None => heads.insert(solid_parts(session, local_gross, product)?),
@@ -481,6 +461,51 @@ fn lower_net_in_frame(
         to_world,
         host_frame,
     }))
+}
+
+/// The body of the opening `voiding` names, lowered in `frame`, and its solid
+/// parts; `None` when `options` take the opening as already applied.
+///
+/// Every refusal is [`GeometryError::OpeningNotSubtracted`] naming it.
+fn opening_tools(
+    session: &mut LoweringSession<'_>,
+    frame: &NetFrame,
+    product: EntityId,
+    voiding: &Voiding,
+    options: NetOptions,
+) -> GeometryResult<Option<(NodeId, Vec<NodeId>)>> {
+    let refuse = |cause: GeometryError| GeometryError::OpeningNotSubtracted {
+        host: product,
+        opening: voiding.opening,
+        cause: Box::new(cause),
+    };
+    if voiding.opening == product {
+        // A host voiding itself would subtract to nothing. That is a broken
+        // relation, not a request for an empty solid.
+        return Err(refuse(degenerate(
+            session,
+            voiding.relation,
+            "IfcRelVoidsElement names the same element as host and opening",
+        )));
+    }
+    let body = match frame.lower_opening(session, voiding.opening) {
+        Ok(Some(body)) => body,
+        Ok(None) => {
+            if options.reference_only_openings == ReferenceOnlyOpenings::TakeAsApplied
+                && reference_only_opening(session.model(), voiding.opening).map_err(refuse)?
+            {
+                return Ok(None);
+            }
+            return Err(refuse(degenerate(
+                session,
+                voiding.opening,
+                "the opening has no Body representation, so there is nothing to subtract",
+            )));
+        }
+        Err(error) => return Err(refuse(error)),
+    };
+    let tools = solid_parts(session, body, voiding.opening).map_err(refuse)?;
+    Ok(Some((body, tools)))
 }
 
 /// Is `opening` an `IfcOpeningElement` whose every representation is

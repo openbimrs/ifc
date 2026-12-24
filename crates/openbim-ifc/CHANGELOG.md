@@ -12,6 +12,20 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#711)
+
+- `product_meshes_with(model, products, ProductMeshOptions)`: the meshes of `product_meshes` with the representation (`purpose`) and `body: LayerBody` chosen. `LayerBody::Net` subtracts each product's openings; the frame, the `f32` narrowing and the colour are those of the gross mesh. `ProductMesh` gains `openings` and `taken_as_applied`. `LayerBody` is available with `mesh` alone.
+
+### Added (#712)
+
+- With `geometry-wire`: `product_net_graphs(model, products, NetOptions)`, the net Body as a neutral geometry graph whose roots are the gross Body and the Body after each opening, in order.
+
+### Added (#665, #722)
+
+- Through `ifc-geometry` and `ifc-georef`: net meshes per Body item, and `ProjectToMap::project_point`.
+
+Semver: minor (additive).
+
 ### Changed (#598, #599, #600, #602)
 
 - Edits of large models cost less. An append finds the entities it may reuse by hash instead of comparing every one of a type (1,000 materials into 100,000: 41 ms instead of 16.5 s), and looks a `GlobalId` that does not parse up in one scan per batch. Property edits use the reverse and `GlobalId` indexes the model keeps. Which entity is reused or refused is unchanged.

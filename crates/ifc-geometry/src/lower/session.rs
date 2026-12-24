@@ -635,10 +635,29 @@ impl<'a> LoweringSession<'a> {
 
     /// Freeze the graph with `root` as its single output root.
     pub fn finish(self, root: NodeId) -> GeometryResult<LoweredGeometry> {
+        self.finish_roots(vec![root])
+    }
+
+    /// Freeze the graph with `roots` as its output roots, in that order, so
+    /// that each stays addressable in the graph and in its encodings: the
+    /// steps of a net lowering, say (#712). [`LoweredGeometry::root`] is the
+    /// last one.
+    ///
+    /// # Errors
+    ///
+    /// `Degenerate` for no roots, and for whatever the graph refuses.
+    pub fn finish_roots(self, roots: Vec<NodeId>) -> GeometryResult<LoweredGeometry> {
         let entity = self.current_entity();
+        let Some(&root) = roots.last() else {
+            return Err(GeometryError::Degenerate {
+                entity,
+                type_name: "geometry graph".to_string(),
+                detail: "a graph needs at least one root".to_string(),
+            });
+        };
         let graph = self
             .builder
-            .finish(vec![root])
+            .finish(roots)
             .map_err(|error| graph_error(entity, error))?;
         Ok(LoweredGeometry {
             graph,
