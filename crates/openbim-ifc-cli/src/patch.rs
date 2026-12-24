@@ -230,7 +230,7 @@ fn file_name(name: &str) -> String {
     format!("-{}", name.trim().chars().map(safe).collect::<String>())
 }
 
-fn entities(ids: &[EntityId]) -> Json {
+pub(crate) fn entities(ids: &[EntityId]) -> Json {
     Json::Array(ids.iter().map(|id| Json::uint(id.0)).collect())
 }
 
@@ -261,7 +261,7 @@ fn moved(model: &mut Model, how: &ModelMove) -> CliResult<Changes> {
     ])
 }
 
-fn refusal(error: RecipeError) -> CliError {
+pub(crate) fn refusal(error: RecipeError) -> CliError {
     let detail = error.to_string();
     match error {
         RecipeError::Schema { .. } => CliError::UnsupportedSchema(detail),

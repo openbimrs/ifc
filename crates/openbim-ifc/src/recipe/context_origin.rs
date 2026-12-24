@@ -122,7 +122,7 @@ pub fn reset_context_origin(
 }
 
 /// Every context that is no sub-context, with its frame in file units.
-pub(super) fn root_contexts(model: &Model) -> Result<Vec<(EntityId, Transform)>, RecipeError> {
+pub(crate) fn root_contexts(model: &Model) -> Result<Vec<(EntityId, Transform)>, RecipeError> {
     let mut found = Vec::new();
     for context in all_contexts(model) {
         if context.is_sub_context() {

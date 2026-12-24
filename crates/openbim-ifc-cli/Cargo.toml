@@ -60,7 +60,7 @@ mesh = ["openbim-ifc/mesh"]
 # the PSD/QTO catalog, which refuses them without it. `cost` and `schedule`
 # are the views of the commands of those names (#472). `authoring` is the
 # checked removal behind `convert --include` and `--exclude` (#473), and
-# `recipe` with it the changes of `patch` (#471).
+# `doctor` (#734) with the recipes of `patch` (#471).
 openbim-ifc = { workspace = true, features = [
     "step",
     "ifcxml",
@@ -75,7 +75,7 @@ openbim-ifc = { workspace = true, features = [
     "schedule",
     "geometry-select",
     "authoring",
-    "recipe",
+    "doctor",
     "selector",
     "sheet-xlsx",
     "cost-sheet",

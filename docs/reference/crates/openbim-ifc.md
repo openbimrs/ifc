@@ -36,6 +36,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | `cost` |  | [`ifc-cost`](./ifc-cost): Cost semantics as a borrowed view over the IFC model. |
 | `cost-sheet` |  | Cost schedules as tables (`ifc::cost_sheet`, #476): build an `IfcCostSchedule` from CSV, TSV or XLSX with nested items, costs by category and quantities linked to elements by a selector, and write one worked out; what does not carry over is reported. |
 | `costing` |  | Costs computed from what a model states (`ifc::costing`, #489): an item's quantities summed over its own or its elements' quantity sets, applied-value formulas evaluated, unit costs multiplied out, and a resource's work from its productivity. Whatever the standard leaves undefined is refused by name. |
+| `doctor` |  | What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry. |
 | `domains` |  | Every domain view, plus authoring and spatial traversal. |
 | `element-type` |  | [`ifc-element-type`](./ifc-element-type): Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | `full` |  | Everything: codecs and ifcZIP, schema tables, every domain, catalogues, geometry and meshes, georeferencing and alignment. |

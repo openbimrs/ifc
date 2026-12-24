@@ -142,6 +142,7 @@ and `.github/workflows/nix.yml` builds the flake.
 | `materials FILE [QUERY]` | The material definition of each selected entity, with its layers, profiles or constituents | `human`, `json` |
 | `cost FILE` | Every cost schedule as a tree of cost items, with values and totals | `human`, `json` |
 | `schedule FILE` | Every work schedule and work plan as a tree of tasks, with scheduled times | `human`, `json` |
+| `doctor REFERENCE FILE...` | What is wrong with a valid model beside the others of its project, and the fixes that fit | `human`, `json` |
 | `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, measured from another origin, extracted from, split or merged | STEP, ifcXML, ifcZIP; report `human`, `json` |
 | `export-costs FILE TABLE` | A cost schedule worked out, one row for each item | CSV, TSV, XLSX |
 | `import-costs FILE TABLE` | A cost schedule from such a table, with quantities linked to elements | STEP, ifcXML, ifcZIP |
@@ -466,6 +467,39 @@ every such value listed, and nothing is written. The report goes to
 standard error, or with `--dry-run` to standard output while nothing is
 written.
 
+### doctor
+
+```bash
+openbim-ifc doctor architecture.ifc electrical.ifc structure.ifc
+openbim-ifc doctor electrical.ifc
+openbim-ifc doctor architecture.ifc electrical.ifc --fix context-origin -o fixed.ifc
+```
+
+Finds what no schema check can: a file that is valid and still wrong beside
+the other models. The first file, or `--reference`, is taken to be right. A
+single file is examined on its own. The run exits 1 on findings.
+
+| Problem | Meaning | Fix |
+| --- | --- | --- |
+| `context-origin` | The contexts state another origin than the reference's, and only one way to read that puts the models together | Clear it, keeping the numbers or the positions |
+| `local-origins` | The models are measured from different origins, and their map conversions agree | Measure from the reference's origin |
+| `objects-apart` | The stated frames agree and the objects lie elsewhere | Move by the distance of the middles |
+| `turned` | The model lies on the reference once turned by a quarter, or by the difference of the true norths | Turn |
+| `length-unit` | The model is larger or smaller by about a factor between units | None yet |
+| `site-place` | The sites state places more than 2 km apart | State the reference's |
+| `storeys-shifted` | The storeys have the reference's spacing more than 0.5 m higher or lower | Move up or down |
+| `far-from-origin` | The objects lie more than 10 km from the origin | Measure from a point near them |
+| `outliers` | A few objects lie more than 1 km from all others | None |
+
+Nothing is fixed without `--fix`. The report says "fix" when the measurements
+leave only one, and "possible fix" when a person should look first: the middle
+of a model tells the direction of a move, not its exact length. Where two
+models overlap only in part, the doctor reports nothing, because it cannot
+tell.
+
+It reads placements and stated values, not geometry, and takes a few seconds
+for a file of 100 MB.
+
 ### patch
 
 ```bash
@@ -549,7 +583,7 @@ assigned to elements but state no quantity. IFC4 and IFC4X3 only.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success; for `validate` and `lint`, nothing that fails the run; for `export`, every product written |
-| 1 | `validate` or `lint` found something that fails the run, or `export` left out a product it could not mesh |
+| 1 | `validate`, `lint` or `doctor` found something, or `export` left out a product it could not mesh |
 | 2 | A usage error, an unreadable or unparseable file, or a refusal |
 | 3 | `edit` or `import-table` refused a planned change; nothing was written |
 

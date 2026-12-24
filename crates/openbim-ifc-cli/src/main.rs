@@ -9,7 +9,7 @@
 //! | Code | Meaning |
 //! | --- | --- |
 //! | 0 | Success; for `validate` and `lint`, no findings that fail the run |
-//! | 1 | `validate` or `lint` reported findings that fail the run, or `export` left out a product |
+//! | 1 | `validate`, `lint` or `doctor` reported findings that fail the run, or `export` left out a product |
 //! | 2 | Usage error, unreadable file, parse error, or a typed refusal |
 //! | 3 | `edit` or `import-table` refused a planned change; nothing written |
 //!
@@ -30,6 +30,7 @@
 //! | `output` | Writing a model: the format a path implies, edits beside or over the input |
 //! | `report` | The changes and refusals of `edit` and `import-table` |
 //! | `validate`, `convert`, `info`, `psets`, `tree`, `lint`, `select`, `edit`, `convert_units` | One command each |
+//! | `doctor` | What is wrong with a valid model beside the others |
 //! | `patch` | The recipes that change a whole model |
 //! | `export` | Meshes through `gltf` and `obj`, one writer each |
 //! | `filter`, `log` | `--include`, `--exclude` and `--log-format` of `convert` and `export` |
@@ -42,6 +43,7 @@ mod convert;
 mod convert_units;
 mod cost;
 mod cost_table;
+mod doctor;
 mod edit;
 mod error;
 #[cfg(feature = "mesh")]
@@ -96,6 +98,7 @@ fn main() -> ExitCode {
         cli::Command::Lint(args) => lint::run(&args, &mut out),
         cli::Command::Select(args) => select::run(&args, &mut out),
         cli::Command::ConvertUnits(args) => convert_units::run(&args, &mut out),
+        cli::Command::Doctor(args) => doctor::run(&args, &mut out),
         cli::Command::Patch(args) => patch::run(&args, &mut out),
         cli::Command::Edit(args) => edit::run(&args, &mut out),
         cli::Command::ExportTable(args) => table::run_export(&args, &mut out),

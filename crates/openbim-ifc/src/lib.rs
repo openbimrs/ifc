@@ -480,6 +480,10 @@ pub mod cost_sheet;
 // itself on `recipe` with an inner `#![cfg]`.
 pub mod recipe;
 
+// What is wrong with a valid model beside the others (#734); gates itself on
+// `doctor`.
+pub mod doctor;
+
 // ifcZIP (#450): a STEP or ifcXML model in a ZIP archive, `IfcZipCodec`
 // and its typed refusals. It wraps both codecs, siblings that never depend
 // on each other, so it lives in this orchestration layer. The signature
