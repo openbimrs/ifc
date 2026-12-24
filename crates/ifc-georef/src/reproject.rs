@@ -25,6 +25,12 @@
 //! Without either, a transformation between datums is refused rather than made
 //! with a shift nobody chose. Every answer states its [`Method`] and accuracy.
 //!
+//! # Heights
+//!
+//! [`SpatialReprojector`] does the same for points with heights, between
+//! ellipsoidal heights, a national height system by a geoid grid the caller
+//! supplies, and geocentric coordinates (EPSG:4978) (#724).
+//!
 //! # Axes
 //!
 //! A [`MapCoordinate`] names its easting and northing. EPSG lists the
@@ -35,16 +41,22 @@
 //!
 //! - `mercator.rs`: the transverse Mercator projection.
 //! - `ntv2.rs`: reading and interpolating an NTv2 grid.
-//! - `helmert.rs`: the seven-parameter shift.
+//! - `helmert.rs`: the seven-parameter shift, and geocentric coordinates.
+//! - `geoid.rs`: reading and interpolating a geoid grid.
+//! - `spatial.rs`: points with heights.
 
+mod geoid;
 mod helmert;
 mod mercator;
 mod ntv2;
+mod spatial;
 
 use std::fmt;
 
+pub use geoid::{GeoidError, GeoidGrid};
 pub use helmert::Helmert;
 pub use ntv2::{Ntv2Error, Ntv2Grid};
+pub use spatial::{HeightReference, SpatialPoint, SpatialReprojector, SpatialSystem};
 
 use mercator::TransverseMercator;
 
@@ -157,6 +169,38 @@ pub enum DatumShift {
     Helmert(Helmert),
 }
 
+impl DatumShift {
+    /// `point` on the other datum, `forward` from DHDN.
+    fn apply(
+        &self,
+        point: Geographic,
+        forward: bool,
+    ) -> Result<(Geographic, Method, Option<f64>), ReprojectError> {
+        let (from, to) = if forward {
+            (Datum::Dhdn, Datum::Etrs89)
+        } else {
+            (Datum::Etrs89, Datum::Dhdn)
+        };
+        match self {
+            Self::None => Err(ReprojectError::ShiftNeeded { from, to }),
+            Self::Ntv2(grid) => {
+                let (moved, accuracy) =
+                    grid.shift(point, forward)
+                        .ok_or_else(|| ReprojectError::OutsideGrid {
+                            latitude: point.latitude.to_degrees(),
+                            longitude: point.longitude.to_degrees(),
+                        })?;
+                Ok((moved, Method::Ntv2, accuracy))
+            }
+            Self::Helmert(parameters) => {
+                let ellipsoids = (from.ellipsoid(), to.ellipsoid());
+                let moved = parameters.shift(point, ellipsoids, forward);
+                Ok((moved, Method::Helmert, parameters.accuracy))
+            }
+        }
+    }
+}
+
 /// What an answer was computed with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -167,6 +211,10 @@ pub enum Method {
     Ntv2,
     /// The caller's Helmert parameters.
     Helmert,
+    /// The caller's geoid grid, for the height.
+    Geoid,
+    /// WGS 84 taken as ETRS89 (EPSG:1149).
+    Wgs84AsEtrs89,
 }
 
 /// A transformed point and how good it is.
@@ -201,7 +249,23 @@ pub enum ReprojectError {
     /// A point too far from the system's zone for its projection to mean
     /// anything, such as one in another unit or with swapped axes.
     OutsideProjection(MapCoordinate),
-    /// A point the grid does not cover, in degrees on its source datum.
+    /// Heights above the ellipsoid were asked for in this DHDN system, which
+    /// has none.
+    EllipsoidalHeight(u32),
+    /// The systems have different height references and no geoid grid was given.
+    GeoidNeeded,
+    /// Geocentric coordinates far below or above the ground, such as ones in
+    /// another unit.
+    NotOnEarth([f64; 3]),
+    /// A position too far from the target system's zone to be projected there,
+    /// in degrees.
+    OutsideZone {
+        /// Latitude, north.
+        latitude: f64,
+        /// Longitude, east.
+        longitude: f64,
+    },
+    /// A point a grid does not cover, in degrees on its source datum.
     OutsideGrid {
         /// Latitude, north.
         latitude: f64,
@@ -223,11 +287,30 @@ impl fmt::Display for ReprojectError {
                     "from {from:?} to {to:?} needs a grid or Helmert parameters"
                 )
             }
+            Self::EllipsoidalHeight(code) => {
+                write!(
+                    f,
+                    "EPSG:{code} is on DHDN, which has no ellipsoidal heights"
+                )
+            }
+            Self::GeoidNeeded => {
+                f.write_str("ellipsoidal heights to or from a height system need a geoid grid")
+            }
+            Self::NotOnEarth([x, y, z]) => {
+                write!(f, "geocentric {x}, {y}, {z} is nowhere near the ground")
+            }
             Self::NonFinite => f.write_str("a coordinate is not a finite number"),
             Self::OutsideProjection(point) => write!(
                 f,
                 "easting {}, northing {} is far outside the system's zone",
                 point.easting, point.northing
+            ),
+            Self::OutsideZone {
+                latitude,
+                longitude,
+            } => write!(
+                f,
+                "latitude {latitude:.6}, longitude {longitude:.6} is far outside the target zone"
             ),
             Self::OutsideGrid {
                 latitude,
@@ -288,29 +371,7 @@ impl Reprojector {
             (source, Method::Projection, Some(PROJECTION_ACCURACY))
         } else {
             // Shifts are stated from DHDN; the other way undoes them.
-            let forward = self.from.datum == Datum::Dhdn;
-            match &self.shift {
-                DatumShift::None => {
-                    return Err(ReprojectError::ShiftNeeded {
-                        from: self.from.datum,
-                        to: self.to.datum,
-                    })
-                }
-                DatumShift::Ntv2(grid) => {
-                    let (target, accuracy) =
-                        grid.shift(source, forward)
-                            .ok_or_else(|| ReprojectError::OutsideGrid {
-                                latitude: source.latitude.to_degrees(),
-                                longitude: source.longitude.to_degrees(),
-                            })?;
-                    (target, Method::Ntv2, accuracy)
-                }
-                DatumShift::Helmert(parameters) => {
-                    let ellipsoids = (self.from.datum.ellipsoid(), self.to.datum.ellipsoid());
-                    let target = parameters.shift(source, ellipsoids, forward);
-                    (target, Method::Helmert, parameters.accuracy)
-                }
-            }
+            self.shift.apply(source, self.from.datum == Datum::Dhdn)?
         };
         let point = self.to.projection.projected(target).ok_or_else(outside)?;
         Ok(Reprojected {
