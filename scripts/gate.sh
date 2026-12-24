@@ -290,6 +290,10 @@ gate_features() {
     # Entity creation (#330) is a feature too: the `ifc4` run above refuses
     # it with `feature-disabled`; this one authors with the IFC4 table alone.
     cargo test -p openbim-ifc-binding-core --no-default-features --features ifc4,author
+    # Each tool of `run_tool` (#801) alone: the others refuse by name.
+    for tool in recipes doctor costing cost-sheet plan-exchange cobie; do
+        cargo clippy -p openbim-ifc-binding-core --no-default-features --features "ifc4,$tool" --lib -- -D warnings
+    done
     # Geometry (#328): the `ifc4` run above refuses placements and meshes
     # with `feature-disabled`; this one places with the IFC4 table alone and
     # meshes through the reference backend, which no default build links.

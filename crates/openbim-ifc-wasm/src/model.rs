@@ -34,6 +34,7 @@ mod selector;
 mod structural;
 mod styles;
 mod table;
+mod tools;
 mod types;
 mod units;
 mod validation;

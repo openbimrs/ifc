@@ -2,7 +2,12 @@
 //! `&mut self` mutator is one entry, undo restores the exact bytes and redo
 //! the exact result; a scan of `src/` fails when a mutator is added that
 //! this table does not exercise.
-#![cfg(all(feature = "author", feature = "properties-write", feature = "ifc4"))]
+#![cfg(all(
+    feature = "author",
+    feature = "properties-write",
+    feature = "recipes",
+    feature = "ifc4"
+))]
 
 mod support;
 
@@ -13,7 +18,7 @@ use openbim_ifc_binding_core::property_edit::{PropertyEdit, PropertyEditOptions}
 use openbim_ifc_binding_core::value::Tagged;
 use openbim_ifc_binding_core::{
     AppendOptions, CopyProductOptions, IfcModel, LengthUnitOptions, Plain, PurgeOptions,
-    RemoveProductOptions,
+    RemoveProductOptions, ToolInput,
 };
 use support::{code, create, text};
 
@@ -238,6 +243,12 @@ fn cases() -> Vec<Case> {
         case("purge", Cascade, |m| {
             let report = m.purge(PurgeOptions::new()).expect("purges");
             assert!(report.applied);
+        }),
+        case("run_tool", Cascade, |m| {
+            let by = [1.0, 2.0, 0.0].map(Plain::Real).to_vec();
+            let arguments = vec![("by".to_owned(), Plain::List(by))];
+            let moved = m.run_tool("move", arguments, ToolInput::default());
+            assert!(moved.expect("moves").report.applied);
         }),
         case("remove_representation", Cascade, |m| {
             m.remove_representation(25, false).expect("removes");

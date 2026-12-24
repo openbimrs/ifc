@@ -569,6 +569,29 @@ as does `dry_run`. An unchanged table changes nothing. The
 [cookbook](/cookbook/python#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.run_tool(name, **arguments)` runs a [tool](/guide/tools) and returns its
+`ToolReport` and the files it wrote as a `dict` of names and `bytes`:
+
+<!-- SNIPPET:py-tools -->
+
+```python
+report, files = model.run_tool("export-cobie", format="xlsx")
+for note in report.notes:  # what the handover still lacks
+    print(note.code, note.entities, note.message)
+workbook = files["cobie.xlsx"]
+
+model.run_tool("import-costs", data=costs, name="Estimate")
+model.run_tool("merge", other=structure)
+report, _ = model.run_tool("migrate", to="ifc4x3")
+```
+
+<!-- /SNIPPET -->
+
+`data` is the table or schedule an import reads, `other` the model `merge`
+joins or the reference of `doctor`.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):
@@ -1270,6 +1293,7 @@ class, record and function of the package with its docstring and types.
 | `model.set_value(entity: Union[int, Entity], path: str, value: Assignable) -> None` | Write `value` at `path` of `entity` (#464), as one checked transaction: an attribute (`"Name"`, `"type.Name"`) coerced as :meth:`set_attribute_by_name_plain` coerces it, or a property (`"Pset_WallCommon.FireRating"`) from a typed value, or a plain one when the property already states its type. A refused write changes nothing; a path naming no single value raises `invalid-value`. |
 | `model.export_table(query: str, columns: Sequence[str], *, format: str = 'csv', key: Optional[str] = None, null: str = '') -> bytes` | The entities selector `query` selects as a table (#474): `format` `"csv"`, `"tsv"` or `"xlsx"`, the key column first (`"GlobalId"`, or `"id"` with `key="id"`), then one column per value path of `columns` (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell the value the path reads as text and `NULL` as `null`. |
 | `model.import_table(data: Union[bytes, str], *, format: str = 'csv', key: Optional[str] = None, null: str = '', dry_run: bool = False) -> TableImport` | Apply a table (`bytes`, or `str` for CSV and TSV) back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one, and a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. |
+| `model.run_tool(name: str, *, data: Union[bytes, str, None] = None, other: Optional[IfcModel] = None) -> Tuple[ToolReport, Dict[str, bytes]]` | Run a tool that takes a whole model (#801) by name: its report, and the files it wrote by name. |
 | `model.id_by_guid(global_id: str) -> Optional[int]` | The id of the entity whose `GlobalId` is `global_id`, or `None`. The first lookup indexes every `GlobalId` once; later ones reuse it until the model changes. Raises `invalid-value` for text that is not a `GlobalId` and `invalid-model` when several entities carry it. :meth:`by_guid` returns the :class:`Entity`. |
 | `model.duplicate_global_ids() -> List[DuplicateGlobalId]` | Every `GlobalId` several entities carry, with its holders; empty for a conformant file. |
 | `model.type_object(id: int) -> Optional[int]` | The type object of occurrence `id` (`IfcRelDefinesByType`), or `None`. Raises `wrong-entity-type` for a non-`IfcObject` and `invalid-model` when the file states two types. |

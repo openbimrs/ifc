@@ -210,3 +210,10 @@ class NativeModel:
     @staticmethod
     def handle(index: int) -> int: ...
     def dangling_references(self) -> List[Tuple[int, int]]: ...
+def run_tool(
+    model: NativeModel,
+    name: str,
+    arguments: Dict[str, Any],
+    data: Optional[bytes] = ...,
+    other: Optional[NativeModel] = ...,
+) -> Tuple[Dict[str, Any], List[bytes]]: ...

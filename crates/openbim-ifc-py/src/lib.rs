@@ -24,6 +24,7 @@ mod schedule;
 mod schema_info;
 mod structural;
 mod styles;
+mod tools;
 mod units;
 
 use pyo3::prelude::*;
@@ -63,6 +64,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     units::register(module)?;
     schema_info::register(module)?;
     alignments::register(module)?;
+    tools::register(module)?;
     styles::register(module)?;
     structural::register(module)?;
     resources::register(module)?;

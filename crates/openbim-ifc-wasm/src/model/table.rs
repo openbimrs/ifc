@@ -12,8 +12,8 @@ use crate::records;
 #[wasm_bindgen]
 impl IfcModel {
     /// The entities selector `query` selects as a table (#474), as bytes:
-    /// `options.format` `"csv"` (default), `"tsv"` or `"xlsx"` (only in a
-    /// build with `sheet-xlsx`; the npm package throws
+    /// `options.format` `"csv"` (default), `"tsv"` or `"xlsx"` (in
+    /// `@openbim/ifc/mesh`; the default entry throws
     /// `feature-disabled`), the key column first (`"GlobalId"`, or `"id"`
     /// with `options.key`), then one column per value path of `columns`
     /// (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell

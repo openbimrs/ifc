@@ -518,7 +518,7 @@ log(model.importTable(bad).refusals.map((r) => [r.row, r.column, r.code])); // [
 
 <!-- /SNIPPET -->
 
-`exportTable` returns a `Uint8Array`; `importTable` reports every change and refusal without throwing. The npm package writes CSV and TSV; XLSX needs a build with `sheet-xlsx`. A cell whose text is what its path reads changes nothing;
+`exportTable` returns a `Uint8Array`; `importTable` reports every change and refusal without throwing. The default entry writes CSV and TSV; `@openbim/ifc/mesh` writes XLSX too. A cell whose text is what its path reads changes nothing;
 any refused cell refuses the whole table.
 
 ## Remove a product and purge

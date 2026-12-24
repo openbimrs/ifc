@@ -981,6 +981,77 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Run a tool that takes a whole model (#801) by name with named arguments.</summary>
+    /// <remarks>
+    /// The tools and their arguments: <c>global-ids</c> (<c>all</c>), <c>move</c> (<c>by</c> in metres, <c>turn</c> in degrees), <c>origin</c> (<c>at</c>), <c>context-origin</c> (<c>keep</c>: <c>numbers</c>, <c>positions</c>), <c>absolute-coordinates</c> (<c>beyond</c>), <c>migrate</c> (<c>to</c>: <c>ifc2x3</c>, <c>ifc4</c>, <c>ifc4x3</c>), <c>extract</c> (<c>include</c>, <c>exclude</c>: selectors), <c>merge</c> (<c>separate</c>), <c>split</c>, <c>doctor</c> (<c>fix</c>), <c>cost</c> (<c>item</c>, <c>quantity</c>, <c>on</c>), <c>work</c> (<c>resource</c>), <c>export-costs</c> (<c>schedule</c>, <c>format</c>, <c>quantity</c>, <c>on</c>), <c>import-costs</c> (<c>name</c>, <c>format</c>, <c>predefined_type</c>, <c>decimal_comma</c>), <c>export-plan</c> (<c>schedule</c>, <c>format</c>: <c>msproject</c>, <c>p6</c>), <c>import-plan</c> (<c>created</c>), <c>export-cobie</c> (<c>format</c>, <c>phase</c>, <c>include</c>, <c>attribute_category</c>). Every one takes <c>dry_run</c>.
+    /// Throws <c>invalid-value</c> for an unknown tool or argument, and as the tool refuses; the model is then unchanged.
+    /// </remarks>
+    /// <param name="name">The tool.</param>
+    /// <param name="arguments">Its arguments by name: booleans, numbers, strings and lists of them.</param>
+    /// <param name="data">The table or schedule an import reads.</param>
+    /// <param name="other">Another model, not this one: the one <c>merge</c> joins, or the reference of <c>doctor</c>.</param>
+    public ToolOutcome RunTool(string name, IReadOnlyDictionary<string, object?>? arguments = null, byte[]? data = null, IfcModel? other = null)
+    {
+        var text = Calls.Encode(name);
+        var tape = new TapeWriter();
+        tape.WriteListHead(arguments?.Count ?? 0);
+        foreach (var argument in arguments ?? new Dictionary<string, object?>())
+        {
+            tape.WriteListHead(2);
+            tape.WriteString(Kind.Text, argument.Key);
+            tape.WritePlain(argument.Value);
+        }
+        var nodes = tape.Nodes;
+        var strings = tape.Strings;
+        ulong outcome;
+        using (var lease = handle.Acquire())
+        {
+            var second = other?.handle.Acquire();
+            try
+            {
+                fixed (byte* t = text)
+                fixed (ValueNode* n = nodes)
+                fixed (byte* s = strings)
+                fixed (byte* d = data)
+                {
+                    Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_run_tool(lease.Model, t, (nuint)text.Length, n, (nuint)nodes.Length, s, (nuint)strings.Length, d, (nuint)(data?.Length ?? 0), second?.Model ?? 0, &outcome));
+                }
+            }
+            finally
+            {
+                second?.Dispose();
+            }
+        }
+        // A copy for the lambdas: a captured local cannot have its address taken.
+        var set = outcome;
+        try
+        {
+            var status = Calls.Tape((n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_tool_outcome_report(set, n, nc, nr, s, sc, sr), out var filled);
+            if (status != IfcStatus.Ok)
+            {
+                throw Calls.Error(status, null);
+            }
+            var report = RecordDecoder.Decode<ToolReport>(filled.One());
+            var files = new Dictionary<string, byte[]>();
+            for (var i = 0; i < report.Files.Count; i++)
+            {
+                var index = (nuint)i;
+                status = Calls.Bytes((buffer, capacity, required) => NativeMethods.openbim_ifc_v0_1_tool_outcome_file(set, index, buffer, capacity, required), 1 << 16, out var bytes, out var length);
+                if (status != IfcStatus.Ok)
+                {
+                    throw Calls.Error(status, null);
+                }
+                Array.Resize(ref bytes, length);
+                files[report.Files[i]] = bytes;
+            }
+            return new ToolOutcome(report, files);
+        }
+        finally
+        {
+            NativeMethods.openbim_ifc_v0_1_tool_outcome_destroy(set);
+        }
+    }
+
     private static uint TableFormat(string format) => (format ?? "").ToLowerInvariant() switch
     {
         "csv" => 0u,

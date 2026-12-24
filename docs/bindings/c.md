@@ -415,6 +415,10 @@ query runs the read.
 | `MapConversion` | operation, kind, source, source kind, target CRS, eastings, northings, orthogonal height, x axis, scale, factors, project unit, map unit, map unit declared, linear (three columns), translation |
 | `ProjectedCrs` | id, name, description, geodetic datum, vertical datum, map projection, map zone, well-known text |
 | `LengthUnit` | name, metres per unit |
+| `ToolReport` | tool, applied (`BOOL`), entity, changes (`LIST` of `ToolChange`), notes (`LIST` of `ToolNote`), values (`LIST` of `ToolValue`), files (`LIST` of `TEXT`) |
+| `ToolChange` | what, entities |
+| `ToolNote` | code, entities, message, fixes |
+| `ToolValue` | name, entity, amount |
 
 Refusals keep the codes every host shares, with new statuses
 `INVALID_MODEL` (19), `MISSING_REFERENCE` (21), `BUDGET_EXCEEDED` (22),
@@ -541,6 +545,21 @@ message, span). Any refusal means nothing was written, as does
 `OPENBIM_IFC_TABLE_DRY_RUN`; a size query or a short buffer plans the
 import and writes nothing. The
 [cookbook](/cookbook/c#export-a-table-and-import-it-back) has a recipe.
+
+## Tools for a whole model
+
+`openbim_ifc_v0_1_model_run_tool` runs a [tool](/guide/tools) by name. Its
+arguments are a tape: one `LIST` of `LIST(TEXT name, value)` pairs of plain
+values. `data` is the table or schedule an import reads, `other` the handle of
+the model `merge` joins or the reference of `doctor`, or 0.
+
+A tool runs once, also when you do not yet know how large its answer is: the
+call gives a handle to the outcome.
+`openbim_ifc_v0_1_tool_outcome_report` fills a `ToolReport` tape and
+`openbim_ifc_v0_1_tool_outcome_file` the bytes of each file, both with the
+usual size query. Destroy the outcome with
+`openbim_ifc_v0_1_tool_outcome_destroy`; until then it stays valid, also after
+the model is gone.
 
 ## Geometry
 

@@ -142,8 +142,9 @@ spreadsheet application; the header row is bold, frozen and filterable.
 Reading takes the first worksheet from cell A1: a number typed into a cell
 reads as the shortest decimal of its value, a boolean as `TRUE` or `FALSE`,
 and a date, a duration or an error cell is refused by row and column. The
-command line, Python, C and .NET carry XLSX; the npm package leaves it out
-for size and refuses it with `feature-disabled`. ODS is not supported.
+command line, Python, C and .NET carry XLSX, and so does the npm entry
+`@openbim/ifc/mesh`; the default npm entry leaves it out for size and refuses
+it with `feature-disabled`. ODS is not supported.
 
 ## Compared with IfcOpenShell's ifccsv
 

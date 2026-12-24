@@ -499,10 +499,37 @@ checked transaction and returns a `TableImport`: `applied`, every
 `TableChange` and every `TableRefusal` by row and column, with `code` and,
 for a header that does not parse, `span`. Refusals are data, not
 exceptions: any refusal means nothing was written, as does `dryRun`. The
-npm package leaves XLSX out (`feature-disabled`); a build of the crate with
-`sheet-xlsx` carries it. The
+`@openbim/ifc/mesh` entry reads and writes XLSX too; the default entry leaves
+it out (`feature-disabled`). The
 [cookbook](/cookbook/javascript#export-a-table-and-import-it-back) has a
 recipe.
+
+## Tools for a whole model
+
+`model.runTool(name, args, data)` runs a [tool](/guide/tools) and returns `{
+report, files }`, each file a `name` and its `data`. `model.runToolWith(name,
+other, args)` takes another model: the one `merge` joins, or the reference of
+`doctor`. The arguments are in camelCase, and `ToolArguments` types them:
+
+<!-- SNIPPET:js-tools -->
+
+```js
+const handover = model.runTool("export-cobie", { format: "xlsx" });
+for (const note of handover.report.notes) {
+  console.log(note.code, note.entities, note.message); // what it still lacks
+}
+const workbook = handover.files[0].data; // a Uint8Array
+
+model.runTool("import-costs", { name: "Estimate" }, costs);
+model.runToolWith("merge", structure);
+const { report } = model.runTool("migrate", { to: "ifc4x3" });
+```
+
+<!-- /SNIPPET -->
+
+Import `IfcModel` from `@openbim/ifc/mesh`, the entry with the tools; the
+default one throws `feature-disabled`, so that a page that only reads files does not load them
+([sizes](#module-size)).
 
 ## Geometry
 
@@ -1291,6 +1318,25 @@ it is opt-in. Beside `mesh`, which links the lowering already, it adds
 286 KB (88 KB under `gzip -9`, 46 KB under brotli), so the mesh entry
 carries both.
 
+The tools ([#801](https://github.com/openbimrs/ifc/issues/801)), measured on
+2026-12-24 the same way (`gzip` level 9):
+
+| Features | Raw | gzip -9 |
+| --- | ---: | ---: |
+| default | 5,307,458 | 1,840,956 |
+| default + `recipes` | 5,606,772 | 1,949,367 |
+| default + `doctor` (brings the recipes it applies) | 5,404,920 | 1,876,887 |
+| default + `costing` | 5,352,813 | 1,858,262 |
+| default + `cost-sheet` (brings `costing`) | 5,420,141 | 1,883,754 |
+| default + `plan-exchange` | 5,469,057 | 1,898,995 |
+| default + `cobie` | 5,609,266 | 1,939,318 |
+| default + `tools` (all of them and `sheet-xlsx`) | 7,147,096 | 2,507,837 |
+| default + `mesh,graph` | 11,669,691 | 4,194,352 |
+| default + `mesh,graph,tools` (the mesh entry) | 13,486,053 | 4,848,636 |
+
+With XLSX they add 1.8 MB to a module (0.67 MB under `gzip -9`), a third of the
+default entry, so only the mesh entry carries them.
+
 EXPRESS rules ([#538](https://github.com/openbimrs/ifc/issues/538)),
 measured on 2026-10-26 the same way (`gzip -9` from the `gzip` command,
 brotli 11 from `node:zlib`), at the commit that added `validate-express`:
@@ -1483,8 +1529,10 @@ class, interface and type the package's `.d.ts` declares.
 | `model.setValue(id: bigint, path: string, value: IfcValue \| IfcPlainValue): void` | yes | Write `value` at `path` of entity `id` as one checked transaction: an attribute coerced as `setAttributeByName` coerces a plain value, or a property from a typed value, or a plain one when the property already states its type. A refused write changes nothing. |
 | `IfcModel.canonicalSelector(query: string): string` | yes | Selector `query` in its canonical form: spacing, quoting and aliases normalised. Throws `invalid-selector`. |
 | `IfcModel.selectorGrammarVersion(): string` |  | The version of the selector grammar this build parses (`"1.0"`). |
-| `model.exportTable(query: string, columns: string[], options: TableOptions \| undefined): Uint8Array` | yes | The entities selector `query` selects as a table (#474), as bytes: `options.format` `"csv"` (default), `"tsv"` or `"xlsx"` (only in a build with `sheet-xlsx`; the npm package throws `feature-disabled`), the key column first (`"GlobalId"`, or `"id"` with `options.key`), then one column per value path of `columns` (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell the value the path reads as text, `NULL` as `options.null` (empty by default). Throws `invalid-selector` for a query or path that does not parse, `invalid-value` for an unknown format or key, and `wrong-entity-type` for an entity without a `GlobalId` in a table keyed by it. |
+| `model.exportTable(query: string, columns: string[], options: TableOptions \| undefined): Uint8Array` | yes | The entities selector `query` selects as a table (#474), as bytes: `options.format` `"csv"` (default), `"tsv"` or `"xlsx"` (in `@openbim/ifc/mesh`; the default entry throws `feature-disabled`), the key column first (`"GlobalId"`, or `"id"` with `options.key`), then one column per value path of `columns` (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell the value the path reads as text, `NULL` as `options.null` (empty by default). Throws `invalid-selector` for a query or path that does not parse, `invalid-value` for an unknown format or key, and `wrong-entity-type` for an entity without a `GlobalId` in a table keyed by it. |
 | `model.importTable(data: Uint8Array, options: TableImportOptions \| undefined): TableImport` | yes | Apply a table (`Uint8Array`) back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one; a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. The answer lists every change and every refusal by row and column; any refusal means nothing was written, as does `options.dryRun`. Throws only for a call that cannot start: an unknown format or key, bytes that are no table of the format. |
+| `model.runTool(name: keyof ToolArguments, args: ToolArgumentsOf<keyof ToolArguments> \| undefined, data: Uint8Array \| undefined): ToolOutcome` | yes | Run a tool that takes a whole model (#801) by name with named arguments: `ToolArguments` lists them, and each also takes `dryRun`, which reports what would change. `data` is the table or schedule an import reads. The answer is the report and the files written; a refused call leaves the model unchanged. |
+| `model.runToolWith(name: keyof ToolArguments, other: IfcModel, args: ToolArgumentsOf<keyof ToolArguments> \| undefined): ToolOutcome` | yes | `runTool` with another model: the one `merge` joins, or the reference of `doctor`. That model is not changed. |
 | `IfcModel.convertUnit(value: number, from: string, to: string): number` | yes | Convert `value` from the unit named `from` to the unit named `to`: an SI unit with its prefix (`METRE`, `MILLIMETRE`, `MILLI METRE`, `SQUARE_MILLIMETRE`, `KILOGRAM`) or a named unit of IFC4 Table 673 with exact factors (`inch`, `foot`, `square foot`, `gallon US`, `pound` ...). Throws `type-mismatch` for units of different dimensions, `invalid-value` for an unknown unit, `unsupported` for a unit with an offset (degree Fahrenheit, #110). |
 | `IfcModel.formatLength(value: number, unit: string, options: LengthFormatOptions \| undefined): string` | yes | Write `value`, a length in the unit named `unit`, as text: decimal in `displayUnit`, or feet and inches with fractions (`5' - 6 1/2"`). |
 | `model.convertUnitValue(value: number, from: bigint, to: bigint): number` | yes | Convert `value` from unit entity `from` to unit entity `to` of this model (`IfcSIUnit`, `IfcConversionBasedUnit`, `IfcDerivedUnit`). |

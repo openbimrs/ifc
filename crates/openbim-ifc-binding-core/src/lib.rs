@@ -81,6 +81,11 @@
 //! a dry run. XLSX needs feature `sheet-xlsx` (default; the browser
 //! package leaves it out and refuses with `feature-disabled`).
 //!
+//! Tools that take a whole model (#801, [`tools`]) run by name with named
+//! arguments ([`IfcModel::run_tool`]): moving, extracting, merging, splitting
+//! and migrating, diagnosis, costing, and the exchange of cost tables, work
+//! schedules and COBie sheets.
+//!
 //! `INVERSE` attributes read by name too ([`inverse`], #462):
 //! `attribute_by_name(wall, "IsDefinedBy")` follows the declared release's
 //! `FOR` clause through a reverse index built on first use and rebuilt
@@ -119,6 +124,7 @@ pub mod structural;
 pub mod styles;
 pub mod systems;
 pub mod table;
+pub mod tools;
 pub mod units;
 pub mod unreachable;
 pub mod validation;
@@ -149,6 +155,7 @@ pub use record::{Field, Record, ToRecord};
 pub use relations::{name_based_guid, new_guid, DuplicateGlobalId};
 pub use selector::{canonical_selector, Selected, SELECTOR_GRAMMAR_VERSION};
 pub use table::{TableChange, TableImport, TableRefusal};
+pub use tools::{ToolChange, ToolFile, ToolInput, ToolNote, ToolOutcome, ToolReport, ToolValue};
 pub use units::{
     convert_unit, format_length, ConvertedValues, KeptValues, LengthUnitOptions, LengthUnitReport,
 };

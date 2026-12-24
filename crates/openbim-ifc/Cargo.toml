@@ -145,6 +145,10 @@ getrandom = "0.3.4"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 getrandom = { version = "0.3.4", optional = true, features = ["wasm_js"] }
+# `rust_xlsxwriter` reads the clock whenever it makes a workbook, although
+# `ifc::sheet` pins the time it writes. The target has no clock and panics
+# (#801) unless `wasm` takes the JavaScript host's. Only `sheet-xlsx` links it.
+rust_xlsxwriter = { version = "0.100", optional = true, default-features = false, features = ["wasm"] }
 
 [features]
 # Reading STEP is what almost everyone wants; nothing else is assumed.

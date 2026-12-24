@@ -1555,6 +1555,56 @@ class TableImport:
 
 
 @dataclass(frozen=True)
+class ToolChange:
+    """Entities :meth:`IfcModel.run_tool` changed in one way (#801);
+    ``what`` is that way in words that stay the same."""
+
+    what: str
+    entities: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ToolNote:
+    """Something :meth:`IfcModel.run_tool` found or could not carry over.
+
+    ``code`` is a short name for its kind that stays the same. ``fixes``
+    names how ``doctor`` can fix it, each to pass as ``fix``.
+    """
+
+    code: str
+    entities: Tuple[int, ...]
+    message: str
+    fixes: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ToolValue:
+    """A number ``cost`` or ``work`` of :meth:`IfcModel.run_tool` worked out;
+    ``None`` when the model does not say."""
+
+    name: str
+    entity: Optional[int]
+    amount: Optional[float]
+
+
+@dataclass(frozen=True)
+class ToolReport:
+    """What :meth:`IfcModel.run_tool` did.
+
+    ``applied`` says whether the model was changed, ``entity`` is the schedule
+    an import made, and ``files`` names the files written.
+    """
+
+    tool: str
+    applied: bool
+    entity: Optional[int]
+    changes: Tuple[ToolChange, ...]
+    notes: Tuple[ToolNote, ...]
+    values: Tuple[ToolValue, ...]
+    files: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Approval:
     """An ``IfcApproval``."""
 
@@ -2448,6 +2498,10 @@ _RECORDS = {
         LengthUnitReport,
         TableChange,
         TableRefusal,
+        ToolChange,
+        ToolNote,
+        ToolReport,
+        ToolValue,
         TableImport,
     )
 }

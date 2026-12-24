@@ -41,7 +41,11 @@ suites here cover only the JS conversion itself.
 | `alignments` | yes | `openbim-ifc-binding-core/alignments` |
 | `author` | yes | `openbim-ifc-binding-core/author` |
 | `classification` | yes | `openbim-ifc-binding-core/classification` |
+| `cobie` |  | `openbim-ifc-binding-core/cobie` |
 | `cost` | yes | `openbim-ifc-binding-core/cost` |
+| `cost-sheet` |  | `openbim-ifc-binding-core/cost-sheet` |
+| `costing` |  | `openbim-ifc-binding-core/costing` |
+| `doctor` |  | `openbim-ifc-binding-core/doctor` |
 | `georef` | yes | `openbim-ifc-binding-core/georef` |
 | `governance` | yes | `openbim-ifc-binding-core/governance` |
 | `graph` |  | `openbim-ifc-binding-core/graph` |
@@ -54,10 +58,12 @@ suites here cover only the JS conversion itself.
 | `material` | yes | `openbim-ifc-binding-core/material` |
 | `mesh` |  | `openbim-ifc-binding-core/mesh` |
 | `placements` | yes | `openbim-ifc-binding-core/placements` |
+| `plan-exchange` |  | `openbim-ifc-binding-core/plan-exchange` |
 | `properties` | yes | `openbim-ifc-binding-core/properties` |
 | `properties-write` | yes | `openbim-ifc-binding-core/properties-write` |
 | `property-catalog` |  | `openbim-ifc-binding-core/property-catalog` |
 | `property-catalog-runtime` | yes | `openbim-ifc-binding-core/property-catalog-runtime` |
+| `recipes` |  | `openbim-ifc-binding-core/recipes` |
 | `resources` | yes | `openbim-ifc-binding-core/resources` |
 | `schedule` | yes | `openbim-ifc-binding-core/schedule` |
 | `sheet-xlsx` |  | `openbim-ifc-binding-core/sheet-xlsx` |
@@ -65,6 +71,7 @@ suites here cover only the JS conversion itself.
 | `structural` | yes | `openbim-ifc-binding-core/structural` |
 | `styles` | yes | `openbim-ifc-binding-core/styles` |
 | `systems` | yes | `openbim-ifc-binding-core/systems` |
+| `tools` |  | `recipes`, `doctor`, `costing`, `cost-sheet`, `plan-exchange`, `cobie`, `sheet-xlsx` |
 | `unreachable` | yes | `openbim-ifc-binding-core/unreachable` |
 | `validate` | yes | `openbim-ifc-binding-core/validate` |
 | `validate-express` | yes | `openbim-ifc-binding-core/validate-express` |

@@ -43,6 +43,7 @@ from .domains import (
     SpatialTree,
     Systems,
     TableImport,
+    ToolReport,
 )
 from .entity import (
     Assignable,
@@ -667,6 +668,49 @@ class IfcModel(ModelAccess):
         return domains._from_wire(
             self._native.import_table(data, format, key, null, dry_run)
         )
+
+    def run_tool(
+        self,
+        name: str,
+        /,
+        *,
+        data: Union[bytes, str, None] = None,
+        other: Optional["IfcModel"] = None,
+        **arguments: Any,
+    ) -> Tuple[ToolReport, Dict[str, bytes]]:
+        """Run a tool that takes a whole model (#801) by name: its report,
+        and the files it wrote by name.
+
+        Changes: ``global-ids`` (``all``), ``move`` (``by`` in metres,
+        ``turn`` in degrees), ``origin`` (``at``), ``context-origin``
+        (``keep``: ``numbers`` or ``positions``), ``absolute-coordinates``
+        (``beyond``), ``migrate`` (``to``: ``ifc2x3``, ``ifc4``, ``ifc4x3``),
+        ``extract`` (``include``, ``exclude``: selectors), ``merge``
+        (``separate``; joins ``other``).
+
+        Reads: ``split`` (a STEP file for each storey), ``doctor`` (what is
+        wrong with a valid model, beside ``other`` if given; ``fix`` applies
+        one), ``cost`` (``item``, ``quantity``, ``on``), ``work``
+        (``resource``), ``export-costs`` (``schedule``, ``format``,
+        ``quantity``, ``on``), ``export-plan`` (``schedule``, ``format``:
+        ``msproject`` or ``p6``), ``export-cobie`` (``format``, ``phase``,
+        ``include``, ``attribute_category``).
+
+        Imports of ``data``: ``import-costs`` (``name``, ``format``,
+        ``predefined_type``, ``decimal_comma``), ``import-plan``
+        (``created``).
+
+        Every one takes ``dry_run``, which reports what would change. A
+        refused call raises and leaves the model unchanged:
+        ``invalid-value`` for an unknown tool or argument, and as the tool
+        refuses.
+        """
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        native = None if other is None else other._native
+        wire, files = _native.run_tool(self._native, name, arguments, data, native)
+        report: ToolReport = domains._from_wire(wire)
+        return report, dict(zip(report.files, files))
 
     def id_by_guid(self, global_id: str) -> Optional[int]:
         """The id of the entity whose ``GlobalId`` is ``global_id``, or
