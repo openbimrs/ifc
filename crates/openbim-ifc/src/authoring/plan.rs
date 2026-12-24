@@ -104,7 +104,11 @@ impl<'m, 's> Planner<'m, 's> {
                 None
             }
             AuthorOp::RemoveProduct { product, options } => {
-                self.report = Some(self.remove_product(product, options)?);
+                self.report = Some(self.remove_products(&[product], options)?);
+                None
+            }
+            AuthorOp::RemoveProducts { products, options } => {
+                self.report = Some(self.remove_products(&products, options)?);
                 None
             }
             AuthorOp::RemoveRelationship { relationship } => {

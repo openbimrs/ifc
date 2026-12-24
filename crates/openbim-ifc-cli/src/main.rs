@@ -31,6 +31,7 @@
 //! | `report` | The changes and refusals of `edit` and `import-table` |
 //! | `validate`, `convert`, `info`, `psets`, `tree`, `lint`, `select`, `edit`, `convert_units` | One command each |
 //! | `export` | Meshes through `gltf` and `obj`, one writer each |
+//! | `filter`, `log` | `--include`, `--exclude` and `--log-format` of `convert` and `export` |
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
 //! | `table` | `export-table` and `import-table` |
 
@@ -42,12 +43,14 @@ mod edit;
 mod error;
 #[cfg(feature = "mesh")]
 mod export;
+mod filter;
 #[cfg(feature = "mesh")]
 mod gltf;
 mod info;
 mod input;
 mod json;
 mod lint;
+mod log;
 mod materials;
 #[cfg(feature = "mesh")]
 mod obj;
@@ -71,6 +74,7 @@ fn main() -> ExitCode {
     let cli = cli::Cli::parse();
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
+    let log_format = cli.command.log_format();
     let result = match cli.command {
         cli::Command::Validate(args) => validate::run(&args, &mut out),
         cli::Command::Convert(args) => convert::run(&args, &mut out),
@@ -100,7 +104,7 @@ fn main() -> ExitCode {
     match result {
         Ok(outcome) => ExitCode::from(outcome.code()),
         Err(error) => {
-            eprintln!("openbim-ifc: {error}");
+            log::failure(log_format, &error);
             ExitCode::from(error.exit_code())
         }
     }

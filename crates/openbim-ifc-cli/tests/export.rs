@@ -10,23 +10,15 @@ const NET: &str = "synthetic-lowering/flush_openings_site_placements.ifc";
 const COLOURS: &str = "synthetic-colour/material_colour.ifc";
 const BINDINGS: &str = "synthetic-bindings/binding_geometry.ifc";
 
-/// A path in a directory of its own, removed with the guard.
+/// A directory of the test's own.
 struct Scratch(std::path::PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("openbim-ifc-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&path).expect("a scratch directory");
-        Self(path)
+        Self(support::scratch(&format!("export-{name}")))
     }
     fn file(&self, name: &str) -> String {
         self.0.join(name).display().to_string()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -164,7 +156,7 @@ fn openings_are_subtracted_unless_gross_and_never_drawn_unasked() {
     );
     let (gross, _) = triangles("gross.glb", &["--gross"]);
     assert!(net > gross, "{net} triangles net, {gross} gross");
-    let (_, openings) = triangles("openings.glb", &["--select", "IfcOpeningElement"]);
+    let (_, openings) = triangles("openings.glb", &["--include", "IfcOpeningElement"]);
     assert!(!openings.is_empty());
     assert!(openings.iter().all(|class| class == "IfcOpeningElement"));
 }
@@ -173,7 +165,7 @@ fn openings_are_subtracted_unless_gross_and_never_drawn_unasked() {
 fn an_obj_states_world_coordinates_and_its_materials() {
     let scratch = Scratch::new("obj");
     let out = scratch.file("model.obj");
-    let done = run(&["export", &fixture(BINDINGS), &out, "--select", "IfcWall"]);
+    let done = run(&["export", &fixture(BINDINGS), &out, "--include", "IfcWall"]);
     assert_eq!(done.code, 0, "{}", done.stderr);
     let object = std::fs::read_to_string(&out).expect("written");
     assert!(object.contains("mtllib model.mtl\n"));
@@ -231,7 +223,7 @@ fn contexts_choose_the_shape_and_slips_are_refused() {
         vec!["export", &file, "-", "--to", "obj"],
         vec!["export", &file, "model.stl"],
         vec!["export", &file, &out, "--force", "--context", "/"],
-        vec!["export", &file, &out, "--force", "--select", "IfcWal"],
+        vec!["export", &file, &out, "--force", "--include", "IfcWal"],
     ] {
         assert_eq!(run(&arguments).code, 2, "{arguments:?}");
     }
@@ -242,4 +234,141 @@ fn contexts_choose_the_shape_and_slips_are_refused() {
     let document: Value =
         serde_json::from_slice(&std::fs::read(&empty).expect("written")).expect("JSON");
     assert!(document.get("meshes").is_none() && document.get("buffers").is_none());
+}
+
+/// The vertices of an OBJ of the wall, moved by `extra`.
+fn wall(scratch: &Scratch, name: &str, extra: &[&str]) -> Vec<[f64; 3]> {
+    let out = scratch.file(name);
+    let file = fixture(BINDINGS);
+    let mut arguments = vec!["export", &file, &out, "--include", "IfcWall"];
+    arguments.extend(extra);
+    let done = run(&arguments);
+    assert_eq!(done.code, 0, "{}", done.stderr);
+    std::fs::read_to_string(&out)
+        .expect("written")
+        .lines()
+        .filter_map(|line| line.strip_prefix("v "))
+        .map(|line| {
+            let mut numbers = line.split(' ').map(|n| n.parse().expect("a number"));
+            [(); 3].map(|()| numbers.next().expect("three numbers"))
+        })
+        .collect()
+}
+
+#[test]
+fn the_model_is_turned_then_moved() {
+    let scratch = Scratch::new("placed");
+    let plain = wall(&scratch, "plain.obj", &[]);
+    let near = |found: &[[f64; 3]], expected: &dyn Fn([f64; 3]) -> [f64; 3]| {
+        assert_eq!(found.len(), plain.len());
+        for (found, point) in found.iter().zip(&plain) {
+            for (a, b) in found.iter().zip(expected(*point)) {
+                assert!((a - b).abs() < 2e-6, "{found:?} from {point:?}");
+            }
+        }
+    };
+    let moved = wall(&scratch, "moved.obj", &["--offset", "-512000,-5403000.5,2"]);
+    near(&moved, &|[x, y, z]| {
+        [x - 512_000.0, y - 5_403_000.5, z + 2.0]
+    });
+    // Counter-clockwise from above, before the offset.
+    let turned = wall(
+        &scratch,
+        "turned.obj",
+        &["--rotate", "90", "--offset", "1,2,3"],
+    );
+    near(&turned, &|[x, y, z]| [1.0 - y, 2.0 + x, 3.0 + z]);
+    let back = wall(&scratch, "back.obj", &["--rotate", "-90"]);
+    near(&back, &|[x, y, z]| [y, -x, z]);
+    let centred = wall(&scratch, "centred.obj", &["--center"]);
+    for axis in 0..3 {
+        let (min, max) = centred.iter().fold((f64::MAX, f64::MIN), |(min, max), p| {
+            (min.min(p[axis]), max.max(p[axis]))
+        });
+        assert!((min + max).abs() < 1e-5, "axis {axis}: {min} to {max}");
+    }
+    let file = fixture(BINDINGS);
+    for slip in [
+        vec!["--offset", "1,2"],
+        vec!["--offset", "nan,0,0"],
+        vec!["--center", "--offset", "1,2,3"],
+        vec!["--threads", "0"],
+    ] {
+        let mut arguments = vec!["export", &file, "slip.obj"];
+        arguments.extend(slip.iter());
+        assert_eq!(run(&arguments).code, 2, "{slip:?}");
+    }
+}
+
+/// A model of many chunks gives the same bytes on any number of threads.
+#[test]
+fn threads_do_not_change_the_output() {
+    let scratch = Scratch::new("threads");
+    let source =
+        std::fs::read_to_string(support::root().join(fixture(BINDINGS))).expect("readable");
+    let wall = source
+        .lines()
+        .find(|line| line.starts_with("#36="))
+        .expect("the wall");
+    let guid = wall.split('\'').nth(1).expect("a GlobalId");
+    let copies: String = (0..100)
+        .map(|n| {
+            let copy = format!("{}{n:03}", &guid[..19]);
+            let record = wall.replace("#36=", &format!("#{}=", 10_000 + n));
+            record.replace(guid, &copy) + "\n"
+        })
+        .collect();
+    let many = scratch.file("many.ifc");
+    let at = source.rfind("ENDSEC;").expect("a data section");
+    let text = format!("{}{copies}{}", &source[..at], &source[at..]);
+    std::fs::write(&many, text).expect("written");
+    let export = |name: &str, threads: &str| {
+        let out = scratch.file(name);
+        let done = run(&["export", &many, &out, "-j", threads]);
+        assert!(done.stderr.contains("102 products"), "{}", done.stderr);
+        std::fs::read(&out).expect("written")
+    };
+    assert!(export("one.glb", "1") == export("seven.glb", "7"));
+}
+
+#[test]
+fn filters_combine_and_the_log_can_be_json() {
+    let scratch = Scratch::new("filters");
+    let out = scratch.file("model.glb");
+    let file = fixture(BINDINGS);
+    let done = run(&[
+        "export",
+        &file,
+        &out,
+        "--include",
+        "IfcWall",
+        "--include",
+        "IfcSlab",
+        "--exclude",
+        "IfcWall",
+        "--log-format",
+        "json",
+    ]);
+    assert_eq!(done.code, 0, "{}", done.stderr);
+    let (document, _) = open_glb(&out);
+    let nodes = products(&document);
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0]["extras"]["class"], "IfcSlab");
+    let done = run(&["export", &file, &out, "--force", "--log-format", "json"]);
+    let lines: Vec<Value> = done
+        .stderr
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("each line is JSON"))
+        .collect();
+    let refused = lines
+        .iter()
+        .find(|line| line["entity"] == 65)
+        .expect("the member");
+    assert_eq!(
+        (&refused["level"], &refused["class"]),
+        (&"error".into(), &"IfcMember".into())
+    );
+    let failed = run(&["export", &file, &out, "--log-format", "json"]);
+    let line: Value = serde_json::from_str(failed.stderr.trim()).expect("JSON");
+    assert_eq!(line["kind"], "usage");
 }

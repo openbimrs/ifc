@@ -91,6 +91,22 @@ pub enum AuthorOp {
         /// What to do where the removal would otherwise be refused.
         options: RemoveProductOptions,
     },
+    /// [`Self::RemoveProduct`] for many products as one step (#473): what
+    /// only the products removed together use goes with them, and each
+    /// relationship they share, such as a storey's containment, is changed
+    /// once. The cost is the products and what they own, where as many
+    /// single removals would copy that relationship each time. Produces
+    /// nothing; the batch outcome carries one
+    /// [`RemovalReport`](super::RemovalReport) for all.
+    ///
+    /// Refused as [`Self::RemoveProduct`] is; a type object may go together
+    /// with all its occurrences.
+    RemoveProducts {
+        /// The `IfcProduct`s and `IfcTypeObject`s to remove.
+        products: Vec<EntityId>,
+        /// What to do where the removal would otherwise be refused.
+        options: RemoveProductOptions,
+    },
     /// Remove an objectified relationship with the resources only it uses,
     /// by the cascade rules of [`Self::RemoveProduct`] (#721). Produces
     /// nothing; the batch outcome carries a
@@ -599,6 +615,7 @@ impl AuthorOp {
                     ids.push(placement);
                 }
             }
+            Self::RemoveProducts { products, .. } => ids.extend(products),
             Self::CopyEntity { entity, .. } => ids.push(entity),
         }
         ids

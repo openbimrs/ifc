@@ -228,13 +228,32 @@ times its compressed size once larger than 1 MiB, as `budget-exceeded`,
 before it is held in memory. `info` names the format as, for example,
 `STEP in ifcZIP (model.ifc)`.
 
+#### Leaving elements out
+
+```bash
+openbim-ifc convert model.ifc walls.ifc --include IfcWall --include IfcSlab
+openbim-ifc convert model.ifc shell.ifc --exclude IfcFurniture --log-format json
+```
+
+`--include` keeps only the elements a [selector](/guide/selectors) selects, and
+`--exclude` all but them; both may be repeated. The others are removed with what
+only they use, as one checked transaction. The spatial structure, types and
+shared definitions stay. An opening goes or stays with its host. A whole stays
+while one of its parts does, and the parts of a kept whole stay unless they are
+excluded.
+
+With `--log-format json`, `convert` and `export` write one JSON object per line to
+standard error: `level`, `message`, and `entity` and `class` or an error's `kind`
+where they apply.
+
 ### export
 
 ```bash
 openbim-ifc export model.ifc model.glb
-openbim-ifc export model.ifc walls.gltf --select 'IfcWall, Pset_WallCommon.IsExternal=TRUE'
+openbim-ifc export model.ifc walls.gltf --include 'IfcWall, Pset_WallCommon.IsExternal=TRUE'
 openbim-ifc export model.ifc fine.glb --context /Fine --context Model/Body
-openbim-ifc export model.ifc model.obj --gross
+openbim-ifc export model.ifc model.obj --gross --exclude IfcFurniture
+openbim-ifc export site.ifc site.glb --center --threads 8
 ```
 
 `export` needs a build with the geometry backend, which the default one leaves
@@ -245,12 +264,19 @@ cargo install openbim-ifc-cli --features mesh
 ```
 
 Meshes are compiled within a millimetre. Every product with a shape is
-written except openings and spatial elements such as spaces; `--select` writes
-exactly what a [selector](/guide/selectors) selects instead. Openings are
+written except openings and spatial elements such as spaces; `--include` writes
+exactly what a [selector](/guide/selectors) selects instead, and `--exclude`
+takes from either. Both may be repeated. Openings are
 subtracted from their hosts unless `--gross` is given. `--context` takes shapes
 from a representation context, best first: `#12`,
 `ContextType/ContextIdentifier/TargetView` with parts left empty or off, or `*`
 for any.
+
+`--rotate DEGREES` turns the model about the vertical axis through the origin,
+counter-clockwise from above, and `--offset X,Y,Z` then moves it by metres.
+`--center` moves it so that the middle of its bounds is the origin, and reports
+the offset; use it for a georeferenced site, whose coordinates are too large for
+viewers. `--threads` changes the speed and never the output.
 
 In glTF each product is a node named after it, with its placement as the matrix
 and its STEP id, class and `globalId` in `extras`. OBJ has no placements, so its

@@ -7,26 +7,29 @@
 //!
 //! # What is written
 //!
-//! Without `--select`, every product with a shape except the volumes that
+//! Without `--include`, every product with a shape except the volumes that
 //! stand for something absent or empty: openings and other subtractions
 //! (`IfcFeatureElementSubtraction`) and spatial elements such as `IfcSpace`.
-//! With it, exactly what it selects. Openings are subtracted from their hosts
+//! With it, exactly what it selects; `--exclude` takes from either. Openings are subtracted from their hosts
 //! unless `--gross` is given.
 //!
 //! A product that is refused is reported on standard error and left out; the
 //! file holds the others and the run exits 1, so an incomplete export never
 //! looks complete.
 
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use ifc::geometry::{geometric_products, ContextSelector};
-use ifc::selector::{Selector, SelectorIndex};
+use ifc::geometry::{geometric_products, ContextSelector, Transform};
 use ifc::{EntityId, LayerBody, Model, ProductMeshOptions, Schema};
 
 use crate::cli::{ExportArgs, MeshFormat};
 use crate::error::{CliError, CliResult, Outcome};
-use crate::{gltf, input, obj, select};
+use crate::filter::Filter;
+use crate::log::{self, Level};
+use crate::{gltf, input, obj};
 
 /// How far from the origin, in metres, a viewer's 32-bit coordinates still
 /// resolve a millimetre.
@@ -70,25 +73,51 @@ pub(crate) fn run(args: &ExportArgs, out: &mut impl Write) -> CliResult<Outcome>
             }
         }
     }
+    let say = |level, entity: Option<(EntityId, &str)>, message: &str| {
+        log::write(args.log_format, level, entity, message);
+    };
+    let offset = match args.offset.as_slice() {
+        [] => None,
+        [x, y, z] => Some([*x, *y, *z]),
+        _ => {
+            return Err(CliError::Usage(
+                "--offset takes three numbers in metres, such as 100,-20.5,0".to_owned(),
+            ))
+        }
+    };
+    if !args.rotate.is_finite() || offset.is_some_and(|o| o.iter().any(|v| !v.is_finite())) {
+        return Err(CliError::Usage(
+            "--rotate and --offset take finite numbers".to_owned(),
+        ));
+    }
+    let filter = Filter::new(&args.filter)?;
     let contexts = ContextSelector::parse(&args.contexts)
         .map_err(|error| CliError::Usage(format!("--context {error}")))?;
 
     let loaded = input::read(&args.input, args.input_options.input_layout)?;
     let model = &loaded.model;
     let schema = input::declared_schema(model)?;
-    let products = chosen(model, schema, args.select.as_deref())?;
+    let shaped = geometric_products(model);
+    let chosen = filter.apply(model, schema, || drawn(model, schema, &shaped))?;
+    let products: Vec<EntityId> = shaped
+        .iter()
+        .copied()
+        .filter(|id| chosen.contains(id))
+        .collect();
     let body = if args.gross {
         LayerBody::Gross
     } else {
         LayerBody::Net(ifc::geometry::lower::NetOptions::default())
     };
     let options = ProductMeshOptions::default().body(body);
-    let meshes = match &contexts {
-        Some(contexts) => {
-            ifc::product_meshes_in_contexts(model, Some(&products), contexts, options)
-        }
-        None => ifc::product_meshes_with(model, Some(&products), options),
-    };
+    let threads = args
+        .threads
+        .or_else(|| std::thread::available_parallelism().ok())
+        .map_or(1, std::num::NonZeroUsize::get);
+    let meshes = in_parallel(&products, threads, |products| match &contexts {
+        Some(contexts) => ifc::product_meshes_in_contexts(model, Some(products), contexts, options),
+        None => ifc::product_meshes_with(model, Some(products), options),
+    });
 
     let (mut items, mut refused, mut empty) = (Vec::new(), 0usize, 0usize);
     for (id, mesh) in meshes {
@@ -97,7 +126,8 @@ pub(crate) fn run(args: &ExportArgs, out: &mut impl Write) -> CliResult<Outcome>
             Ok(mesh) if mesh.indices.is_empty() => empty += 1,
             Ok(mesh) => {
                 if let Err(error) = &mesh.colour {
-                    eprintln!("openbim-ifc: {id} {class}: written without a colour: {error}");
+                    let message = format!("written without a colour: {error}");
+                    say(Level::Warning, Some((id, class.as_str())), &message);
                 }
                 let text = |attribute| text(model, schema, id, attribute);
                 items.push(Item {
@@ -110,16 +140,25 @@ pub(crate) fn run(args: &ExportArgs, out: &mut impl Write) -> CliResult<Outcome>
             }
             Err(error) => {
                 refused += 1;
-                eprintln!("openbim-ifc: {id} {class}: not exported: {error}");
+                let message = format!("not exported: {error}");
+                say(Level::Error, Some((id, class.as_str())), &message);
             }
         }
     }
+    place(&mut items, args.rotate, offset.unwrap_or([0.0; 3]));
+    if args.center {
+        let [x, y, z] = middle(&items).map(|value| -value);
+        place(&mut items, 0.0, [x, y, z]);
+        // `{:?}` reads back as the same number.
+        say(Level::Info, None, &format!("moved by {x:?},{y:?},{z:?}"));
+    }
     if format != MeshFormat::Obj && items.iter().any(is_far) {
-        eprintln!(
-            "openbim-ifc: some products lie more than {} km from the origin, where viewers that \
-             use 32-bit coordinates lose millimetres",
+        let message = format!(
+            "some products lie more than {} km from the origin, where viewers that use 32-bit \
+             coordinates lose millimetres; --center or --offset moves them",
             FAR / 1000.0
         );
+        say(Level::Warning, None, &message);
     }
 
     let written = |path: &Path, bytes: &[u8]| {
@@ -146,15 +185,15 @@ pub(crate) fn run(args: &ExportArgs, out: &mut impl Write) -> CliResult<Outcome>
         written(&args.output, &bytes)?;
         args.output.display().to_string()
     };
-    eprintln!(
-        "openbim-ifc: {} products, {} triangles -> {target}; {empty} without a mesh, {refused} \
-         refused",
+    let message = format!(
+        "{} products, {} triangles -> {target}; {empty} without a mesh, {refused} refused",
         items.len(),
         items
             .iter()
             .map(|item| item.mesh.indices.len() / 3)
             .sum::<usize>(),
     );
+    say(Level::Info, None, &message);
     Ok(if refused == 0 {
         Outcome::Clean
     } else {
@@ -180,32 +219,101 @@ fn format_of(path: &Path) -> CliResult<MeshFormat> {
     }
 }
 
-/// The products to export: what `query` selects, or the default ones.
-fn chosen(model: &Model, schema: &Schema, query: Option<&str>) -> CliResult<Vec<EntityId>> {
-    let shaped = geometric_products(model);
-    let Some(query) = query else {
-        return Ok(shaped
-            .into_iter()
-            .filter(|&id| {
-                model.get(id).is_some_and(|entity| {
-                    ![
-                        "IfcFeatureElementSubtraction",
-                        "IfcSpatialElement",
-                        "IfcSpatialStructureElement",
-                    ]
-                    .iter()
-                    .any(|left_out| schema.is_a(&entity.type_name, left_out))
-                })
-            })
-            .collect());
+/// The products with a shape that are drawn unless asked otherwise.
+fn drawn(model: &Model, schema: &Schema, shaped: &[EntityId]) -> BTreeSet<EntityId> {
+    const LEFT_OUT: [&str; 3] = [
+        "IfcFeatureElementSubtraction",
+        "IfcSpatialElement",
+        "IfcSpatialStructureElement",
+    ];
+    let is_drawn = |id: &EntityId| {
+        model.get(*id).is_some_and(|entity| {
+            !LEFT_OUT
+                .iter()
+                .any(|class| schema.is_a(&entity.type_name, class))
+        })
     };
-    let selector = Selector::parse(query)
-        .map_err(|error| CliError::InvalidSelector(format!("{query:?}: {error}")))?;
-    let mut selected = SelectorIndex::new(model, schema)
-        .select(&selector)
-        .map_err(|error| select::selector_error(query, error))?;
-    selected.retain(|id| shaped.binary_search(id).is_ok());
-    Ok(selected)
+    shaped.iter().copied().filter(is_drawn).collect()
+}
+
+/// `mesh` over `products` on `threads` threads, in the order of `products`.
+/// Each takes the next chunk when it is done, so one heavy product holds up
+/// only its own thread.
+fn in_parallel<T: Send>(
+    products: &[EntityId],
+    threads: usize,
+    mesh: impl Fn(&[EntityId]) -> Vec<T> + Sync,
+) -> Vec<T> {
+    const CHUNK: usize = 16;
+    let chunks: Vec<&[EntityId]> = products.chunks(CHUNK).collect();
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        loop {
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            let Some(chunk) = chunks.get(index) else {
+                return done;
+            };
+            done.push((index, mesh(chunk)));
+        }
+    };
+    let mut done = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads.min(chunks.len()))
+            .map(|_| scope.spawn(work))
+            .collect();
+        let mut done = Vec::with_capacity(chunks.len());
+        for worker in workers {
+            match worker.join() {
+                Ok(part) => done.extend(part),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        done
+    });
+    done.sort_unstable_by_key(|(index, _)| *index);
+    done.into_iter().flat_map(|(_, part)| part).collect()
+}
+
+/// Turn every product by `degrees` about the vertical axis, then move it by
+/// `offset`.
+fn place(items: &mut [Item], degrees: f64, offset: [f64; 3]) {
+    let (sin, cos) = quarter_exact(degrees);
+    let moved = Transform {
+        basis: [[cos, sin, 0.0], [-sin, cos, 0.0], [0.0, 0.0, 1.0]],
+        origin: offset,
+    };
+    for item in items {
+        item.mesh.world = moved.compose(&item.mesh.world);
+    }
+}
+
+/// Sine and cosine, exact for quarter turns.
+fn quarter_exact(degrees: f64) -> (f64, f64) {
+    match degrees.rem_euclid(360.0) {
+        0.0 => (0.0, 1.0),
+        90.0 => (1.0, 0.0),
+        180.0 => (0.0, -1.0),
+        270.0 => (-1.0, 0.0),
+        other => other.to_radians().sin_cos(),
+    }
+}
+
+/// The middle of the bounds of all vertices in world coordinates.
+fn middle(items: &[Item]) -> [f64; 3] {
+    let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for item in items {
+        for point in item.mesh.positions.as_chunks::<3>().0 {
+            let world = item.mesh.world.apply(point.map(f64::from));
+            for axis in 0..3 {
+                min[axis] = min[axis].min(world[axis]);
+                max[axis] = max[axis].max(world[axis]);
+            }
+        }
+    }
+    if min[0] > max[0] {
+        return [0.0; 3];
+    }
+    [0, 1, 2].map(|axis| f64::midpoint(min[axis], max[axis]))
 }
 
 /// The entity's class as the schema spells it.

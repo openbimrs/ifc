@@ -559,3 +559,67 @@ ENDSEC;\nEND-ISO-10303-21;\n"
         assert!(model.get(EntityId(id)).is_some(), "#{id}");
     }
 }
+
+/// Removing products together (#473) leaves what removing them one by one in
+/// a batch does, for every subset, and each shared relationship once.
+#[test]
+fn products_go_together_as_they_go_one_by_one() {
+    const PRODUCTS: [u64; 5] = [20, 40, 100, 130, 150];
+    let options = RemoveProductOptions::new().rebase_placements(true);
+    each_release(|name, model, schema| {
+        let survivors = |left: &Model| -> Vec<(u64, String)> {
+            // Ids the file has: re-basing creates placements of its own.
+            model
+                .ids()
+                .filter_map(|id| Some((id.0, left.get(id)?.type_name.to_string())))
+                .collect()
+        };
+        for subset in 1u32..1 << PRODUCTS.len() {
+            let chosen: Vec<u64> = PRODUCTS
+                .iter()
+                .enumerate()
+                .filter(|(bit, _)| subset & 1 << bit != 0)
+                .map(|(_, id)| *id)
+                .collect();
+            let (mut single, mut together) = (model.clone(), model.clone());
+            let ops: Vec<_> = chosen
+                .iter()
+                .map(|id| remove_product(*id, options))
+                .collect();
+            apply(&mut single, schema, &ops);
+            let products = chosen.iter().copied().map(EntityId).collect();
+            let op = AuthorOp::RemoveProducts { products, options };
+            let reports = apply(&mut together, schema, &[op]);
+            assert_eq!(
+                survivors(&together),
+                survivors(&single),
+                "{name}: {chosen:?}"
+            );
+            assert_valid(&format!("{name}: {chosen:?}"), &together, schema);
+            for id in &chosen {
+                assert!(removed(&reports[0]).contains(id), "{name}: {chosen:?}");
+            }
+        }
+    });
+}
+
+/// A type goes together with every object it types, and not without one.
+#[test]
+fn a_type_goes_with_all_its_occurrences() {
+    let options = RemoveProductOptions::new().rebase_placements(true);
+    each_release(|name, mut model, schema| {
+        let op = |ids: &[u64]| AuthorOp::RemoveProducts {
+            products: ids.iter().copied().map(EntityId).collect(),
+            options,
+        };
+        let failure = refusal(&mut model, schema, op(&[20, 66]));
+        assert!(
+            matches!(&failure, AuthoringFailure::TypeHasOccurrences { occurrences, .. }
+                if *occurrences == [EntityId(40)]),
+            "{name}: {failure:?}"
+        );
+        apply(&mut model, schema, &[op(&[20, 40, 66])]);
+        assert!(model.get(EntityId(66)).is_none(), "{name}");
+        assert_valid(name, &model, schema);
+    });
+}
