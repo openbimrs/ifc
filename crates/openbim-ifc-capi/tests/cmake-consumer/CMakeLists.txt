@@ -53,6 +53,9 @@ foreach(smoke IN ITEMS smoke_c smoke_cxx)
       VERBATIM)
   endif()
 endforeach()
+# Both copy the DLL to one folder; built in parallel, one copy fails while the
+# other writes.
+add_dependencies(smoke_cxx smoke_c)
 
 enable_testing()
 add_test(NAME smoke_c COMMAND smoke_c)
