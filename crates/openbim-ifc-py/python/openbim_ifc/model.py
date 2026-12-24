@@ -20,6 +20,7 @@ from .domains import (
     RemovalReport,
     Classification,
     Cost,
+    Alignment,
     Styles,
     StructuralAnalysis,
     ConstructionResource,
@@ -445,6 +446,10 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def alignments(self) -> Tuple[Alignment, ...]:
+        """Every alignment, in file order, with its layouts and stationing."""
+        return domains._from_wire(_native.alignments(self._native))
 
     def styles(self) -> Styles:
         """Every presentation layer, styled item and surface, curve, fill and

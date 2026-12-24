@@ -557,6 +557,16 @@ test("styles and layers cross as one record (#491)", () => {
   assert.deepEqual(styles.layers.map((layer) => layer.isOn), [undefined, true]);
 });
 
+test("alignments cross as records in metres and radians (#491)", () => {
+  const [railway, track] = openFixture("synthetic-alignments/alignments_ifc4x3.ifc").alignments();
+  const [line, curve] = railway.horizontal;
+  assert.deepEqual([line.predefinedType, curve.startPoint], ["LINE", [0, 100]]);
+  assert.ok(Math.abs(line.startDirection - Math.PI / 2) < 1e-12);
+  assert.ok(Math.abs(railway.railHeadDistance - 1.5) < 1e-12);
+  assert.equal(railway.stations[0].incomingStation, undefined);
+  assert.deepEqual([track.parent, track.horizontalLayout, track.horizontal], [20n, 30n, []]);
+});
+
 test("schedules, working days and the critical path (#491)", () => {
   const file = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

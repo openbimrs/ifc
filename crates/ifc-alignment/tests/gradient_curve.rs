@@ -2,6 +2,7 @@
 //!
 //! Heights are checked against values computed by hand from the IFC
 //! definition, not by re-running the same code path that produced them.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use axiolid_curve::{Curve3, ElevationLaw};
 use axiolid_model::GeometryNode;

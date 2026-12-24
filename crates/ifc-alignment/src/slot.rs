@@ -219,5 +219,12 @@ pub(crate) mod property_single_value {
     pub const ARITY: usize = 4;
 }
 
-#[cfg(test)]
+#[cfg(all(
+    test,
+    feature = "ifc2x3",
+    feature = "ifc4",
+    feature = "ifc4x1",
+    feature = "ifc4x2",
+    feature = "ifc4x3"
+))]
 mod tests;

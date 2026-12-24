@@ -8,6 +8,8 @@
 //! release this authoring supports. The records are written to STEP, read
 //! back with `ifc-step` and resolved by `station_equations`; the STEP text
 //! is asserted directly.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
+
 // Keeps exercising the deprecated model-wide `station_equations`, which
 // must go on working until it is removed.
 #![allow(deprecated)]

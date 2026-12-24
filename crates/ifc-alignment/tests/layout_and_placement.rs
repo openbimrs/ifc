@@ -1,4 +1,6 @@
 //! `IfcAlignmentHorizontal`/`IfcLinearPlacement` layout resolution and placement.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
+
 // Keeps exercising the deprecated model-wide `station_equations`, which
 // must go on working until it is removed.
 #![allow(deprecated)]

@@ -1449,6 +1449,37 @@ OpenbimIfcStatus openbim_ifc_v0_1_meshes_records(OpenbimIfcMeshes meshes,
                                                  size_t *out_strings_required);
 
 /**
+ * Every alignment, in file order, with its layouts and stationing. A `LIST` of
+ * `Alignment` records; `out_count` gets their number.
+ *
+ * `Alignment`: id, global id, name, parent, children (`LIST`), horizontal
+ * layout, horizontal (`LIST`), vertical (`LIST`), cant (`LIST`), rail head
+ * distance, stations (`LIST`), positioned (`LIST`). `AlignmentStation`: referent,
+ * distance, station, incoming station, is increasing. `CantSegment`: id,
+ * predefined type, start distance, length, start cant left, end cant left,
+ * start cant right, end cant right. `VerticalSegment`: id, predefined type,
+ * start distance, length, start height, start gradient, end gradient, radius
+ * of curvature. `HorizontalSegment`: id, predefined type, start point
+ * (`LIST`), start direction, start radius, end radius, length, gravity center
+ * line height.
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_alignments(OpenbimIfcModel model,
+                                                   size_t *out_count,
+                                                   OpenbimIfcValueNode *nodes,
+                                                   size_t node_capacity,
+                                                   size_t *out_nodes_required,
+                                                   uint8_t *strings,
+                                                   size_t string_capacity,
+                                                   size_t *out_strings_required);
+
+/**
  * Copy the `id_count` entities `ids` of model `source` into model
  * `target` with what belongs to them, as one checked transaction: what
  * they reference, their property sets, type, material and classification,

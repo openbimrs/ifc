@@ -8,6 +8,7 @@
 //! This crate adds calling-convention glue only. IFC behaviour belongs in
 //! `openbim-ifc`, shared binding behaviour in `openbim-ifc-binding-core`.
 
+mod alignments;
 mod authoring;
 mod convert;
 mod edits;
@@ -59,6 +60,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(name_based_guid, module)?)?;
     module.add_function(wrap_pyfunction!(canonical_selector, module)?)?;
     units::register(module)?;
+    alignments::register(module)?;
     styles::register(module)?;
     structural::register(module)?;
     resources::register(module)?;

@@ -87,6 +87,7 @@
 //! only after an edit; [`IfcModel::inverse_references`] and
 //! [`IfcModel::total_inverses`] list and count every referrer.
 
+pub mod alignments;
 mod attribute;
 pub mod authoring;
 pub mod catalog;

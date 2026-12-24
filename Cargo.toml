@@ -50,7 +50,7 @@ ifc-tabular = { path = "crates/ifc-tabular", version = "0.4.0" }
 ifc-constraint = { path = "crates/ifc-constraint", version = "0.4.0", default-features = false }
 ifc-georef = { path = "crates/ifc-georef", version = "0.8.3", default-features = false }
 ifc-systems = { path = "crates/ifc-systems", version = "0.6.0", default-features = false }
-ifc-alignment = { path = "crates/ifc-alignment", version = "0.11.0" }
+ifc-alignment = { path = "crates/ifc-alignment", version = "0.11.0", default-features = false }
 ifc-validate = { path = "crates/ifc-validate", version = "0.8.0", default-features = false }
 ifc-author = { path = "crates/ifc-author", version = "0.4.0" }
 ifc-spatial = { path = "crates/ifc-spatial", version = "0.6.0", default-features = false }

@@ -105,6 +105,10 @@ const EXPECTED: &[(&str, u64)] = &[
         0x09612b07b5ecb5a5,
     ),
     (
+        "synthetic-alignments/alignments_ifc4x3.ifc",
+        0x09612b07b5ecb5a5,
+    ),
+    (
         "synthetic-bindings/binding_geometry.ifc",
         0xd3fb71b40df46293,
     ),

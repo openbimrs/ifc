@@ -278,6 +278,22 @@ fn styles_cross_as_the_core_record() {
 }
 
 #[test]
+fn alignments_cross_as_the_core_records() {
+    let bytes = fixture("synthetic-alignments/alignments_ifc4x3.ifc");
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    // SAFETY (closure): the helper's buffers; `count` outlives every call.
+    let found = tape(|n, nc, nr, s, sc, sr| unsafe {
+        openbim_ifc_v0_1_model_alignments(model, count_out, n, nc, nr, s, sc, sr)
+    });
+    assert_eq!(count, 2);
+    let expected = core.alignments().unwrap();
+    assert_eq!(found.unwrap(), list(to_records(&expected)));
+}
+
+#[test]
 fn classification_and_material_cross_and_no_material_is_null() {
     let core = IfcModel::parse(CLASSIFIED).unwrap();
     let model = parse(CLASSIFIED);

@@ -1,4 +1,5 @@
 //! Exact lowering of horizontal line and circular-arc segments to neutral curves.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::sync::Arc;
 

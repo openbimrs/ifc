@@ -26,6 +26,16 @@ IFC4x3 adds 14 alignment entities plus spiral curve types (`IfcClothoid`,
 `IfcCosineSpiral`). Isolated in its own crate because building-only
 consumers should never compile spiral curve laws.
 
+## Features
+
+| Feature | Default | Enables |
+| --- | --- | --- |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+
 ## Depends on
 
 - [`ifc-model`](./ifc-model)

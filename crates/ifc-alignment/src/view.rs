@@ -18,7 +18,7 @@
 use std::collections::HashSet;
 
 use ifc_model::{EntityId, Model};
-use ifc_schema::{ifc4x3, Schema, SchemaVersion};
+use ifc_schema::{for_version, Schema, SchemaVersion};
 
 use crate::error::{AlignmentError, AlignmentResult};
 use crate::slot;
@@ -85,10 +85,11 @@ impl<'m> AlignmentView<'m> {
                 token: token.clone(),
             });
         }
-        Ok(Self {
-            model,
-            schema: ifc4x3(),
-        })
+        // Refused too when the build leaves the release out.
+        let schema = for_version(version).map_err(|_| AlignmentError::UnsupportedSchema {
+            token: token.clone(),
+        })?;
+        Ok(Self { model, schema })
     }
 
     /// Entity ids whose declared type is `ancestor` or a subtype of it.
