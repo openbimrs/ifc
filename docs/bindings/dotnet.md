@@ -816,6 +816,17 @@ each, and change nothing. The
 [cookbook](/cookbook/dotnet#convert-units-and-the-model-s-length-unit) has a
 recipe.
 
+## Send a change instead of the file
+
+`model.PatchFrom(earlier)` gives the change from `earlier` to `model` as a
+`byte[]`, and `ApplyPatch` turns another copy of `earlier` into `model`: both then
+write the same file ([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that
+is not the version the patch was made from throws `patch-mismatch`
+(`IfcStatus.PatchMismatch`) and stays as it is: send the whole file, or the
+patches between. The patch recognises its base by all of it; `touchedOnly: true`
+states only what it replaces or removes, the header and the number of entities,
+which is cheaper and does not notice a difference elsewhere.
+
 ## Undo and redo
 
 History is off until `model.SetHistoryLimit(n)` bounds the undo entries (0
@@ -860,6 +871,8 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `byte[] Write()` | Serialize as STEP bytes. |
 | `byte[] WriteIfcXml(string? xsdProfile = null)` | Serialize as ifcXML bytes, in the layout `ParseIfcXml` reads; an XSD-layout write refuses with `write` what the layout cannot carry. |
 | `byte[] WriteIfcZip(string inner = "step", string? xsdProfile = null)` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or with `inner` `ifcxml` ifcXML (`model.ifcXML`) in the layout `xsdProfile` names, as for `WriteIfcXml`; `Parse` reads it back. Refuses with `invalid-value` another `inner`, or a profile with STEP inside. |
+| `byte[] PatchFrom(IfcModel earlier, bool touchedOnly = false)` | The change from `earlier`, an earlier version of this model or any other, to this model (#708), for `ApplyPatch` on another copy of it. |
+| `void ApplyPatch(byte[] patch)` | Turn this copy of the version a patch was made from into the version it leads to: both then write the same file (#708). One undo entry while history is on. |
 | `Header Header { get; set; }` | The STEP file header; assign a changed copy (`with`) to replace it. |
 | `ValidationReport Validate(int? maxFindings = null)` | Validate against the schema the header declares; findings sorted by severity, rule, entity and slot. `maxFindings` caps the report (default 10,000). |
 | `ValidationReport ValidateExpress(string express, int? maxFindings = null)` | Validate with the EXPRESS rules of the declared release, read from `express`, the text of that release's `.exp` file, which the caller supplies (the schemas are CC BY-ND and not bundled). Every WHERE, type and global rule is evaluated; `ValidationReport.Indeterminate` counts the rules that evaluated to UNKNOWN. The text is parsed on every call. Refuses with `express-mismatch` text that declares another schema than the model's or disagrees with the release's tables, and with `invalid-express` text that does not parse. `maxFindings` caps the report (default 10,000). |

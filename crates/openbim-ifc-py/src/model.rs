@@ -22,7 +22,7 @@ use crate::reports;
 /// use a Rust panic (`PanicException`, uncatchable by `except Exception`).
 #[pyclass(module = "openbim_ifc._native", name = "NativeModel")]
 pub struct NativeModel {
-    inner: IfcModel,
+    pub(crate) inner: IfcModel,
 }
 
 #[pymethods]

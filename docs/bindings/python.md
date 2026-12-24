@@ -1098,6 +1098,33 @@ the whole conversion with `unsupported`, naming each; the model is then
 unchanged. The [cookbook](/cookbook/python#convert-units-and-a-model-s-length-unit)
 has a recipe.
 
+## Send a change instead of the file
+
+`model.patch_from(base)` gives the change from `base` to `model` as bytes, and
+`apply_patch` turns another copy of `base` into `model`: both then write the same
+file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:py-patch -->
+
+```python
+before = openbim_ifc.open(path)
+model = openbim_ifc.open(path)
+model.remove_product(20, rebase_placements=True)
+patch = model.patch_from(before)  # bytes: send these, not the file
+
+copy = openbim_ifc.open(path)  # the receiver's
+copy.apply_patch(patch)
+assert copy.write() == model.write()
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from raises `patch-mismatch`
+and stays as it is: send the whole file, or the patches between. The patch
+recognises its base by all of it; `touched_only=True` states only what it replaces
+or removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
+
 ## Undo and redo
 
 History is off until `model.set_history_limit(n)` bounds the undo entries
@@ -1130,6 +1157,8 @@ class, record and function of the package with its docstring and types.
 | `model.write() -> bytes` | Serialize as STEP bytes. |
 | `model.write_ifcxml(*, xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcXML bytes, in the layout `parse_ifcxml` reads. |
 | `model.write_ifczip(*, inner: str = 'step', xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or, with `inner="ifcxml"`, ifcXML (`model.ifcXML`) in the layout `xsd_profile` names, as for :meth:`write_ifcxml`. :meth:`parse` and :meth:`open` read it back. |
+| `model.patch_from(base: IfcModel, *, touched_only: bool = False) -> bytes` | The change from `base`, an earlier version of this model or any other, to this model (#708), for :meth:`apply_patch` on another copy. |
+| `model.apply_patch(patch: bytes) -> None` | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. |
 | `model.header: Header` | The STEP file header: description, name, time stamp, author, ... |
 | `model.set_header(header: Header) -> None` | Replace the STEP file header, e.g. with `dataclasses.replace`. |
 | `model.validate(max_findings: Optional[int] = None) -> ValidationReport` | Validate against the schema the header declares. |
