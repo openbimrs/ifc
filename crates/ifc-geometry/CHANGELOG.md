@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#470)
+
+- `measure_product` refused bent pipes and handrails, whose triangles seen nearly edge-on the projection rejects (axiolid/kernel#564).
+- Measuring a boolean of several round parts, or of a revolved or swept one, took seconds. Its footprint now states no deviation, as with a sphere; its volume and area keep theirs.
+
+Semver: patch.
+
 ### Changed (#470)
 
 - `measure_product` gives exact volumes and areas for CSG primitives, alone and in booleans. The footprint of a boolean with a sphere or a torus states no deviation, because certifying one takes seconds. Needs `axiolid-mesh-compile` 0.3.66.

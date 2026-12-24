@@ -363,3 +363,37 @@ fn primitives_are_exact() {
         }
     }
 }
+
+/// A bent handrail has triangles seen nearly edge-on (axiolid/kernel#564). Its
+/// footprint is what is seen of it, and its volume does not depend on that.
+#[test]
+fn a_bent_bar_has_a_footprint() {
+    let mut measured = 0;
+    for site in SITES {
+        for radius in [0.02, 0.025, 0.04, 0.06, 0.11] {
+            for rise in [0.0, 0.5, 1.0] {
+                let text = StepCodec.write_bytes(&model(site)).expect("writes");
+                let text = String::from_utf8(text).expect("text").replace(
+                    "#73=IFCSPHERE(#8,500.);",
+                    &format!(
+                        "#73=IFCSWEPTDISKSOLID(#900,{:?},$,$,$);
+#900=IFCPOLYLINE((#7,#901,#902));
+#901=IFCCARTESIANPOINT((2000.,0.,{rise:?}));
+#902=IFCCARTESIANPOINT((2000.,2000.,{rise:?}));",
+                        radius * 1000.0,
+                        rise = rise * 1000.0
+                    ),
+                );
+                let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+                let found = measure(&model, 70, LayerBody::Gross).footprint_area;
+                // Two strips as wide as the bar, their corner once; the end of
+                // a rising one is seen too.
+                let strips = 2.0 * radius * 4.0;
+                let slack = 0.02 * strips + 2.0 * radius * radius * rise + 0.01;
+                close(found.value, strips, slack);
+                measured += 1;
+            }
+        }
+    }
+    assert_eq!(measured, 30);
+}
