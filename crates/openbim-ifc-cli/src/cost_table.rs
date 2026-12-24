@@ -24,22 +24,7 @@ pub(crate) fn run_export(args: &ExportCostsArgs, out: &mut impl Write) -> CliRes
         )));
     }
     let model = input::read(&args.file, args.input.input_layout)?.model;
-    let schedule = match (&args.schedule, model.ids_of_type("IFCCOSTSCHEDULE")) {
-        (Some(named), _) => input::find_entity(&model, input::declared_schema(&model)?, named)?,
-        (None, [only]) => *only,
-        (None, []) => {
-            return Err(CliError::MissingEntity(
-                "the model has no IfcCostSchedule".to_owned(),
-            ))
-        }
-        (None, several) => {
-            let ids: Vec<String> = several.iter().map(|id| format!("#{}", id.0)).collect();
-            return Err(CliError::Usage(format!(
-                "the model has several cost schedules; name one with --schedule: {}",
-                ids.join(", ")
-            )));
-        }
-    };
+    let schedule = input::only(&model, "IfcCostSchedule", args.schedule.as_deref())?;
     let mut options = CostingOptions::new();
     options.quantity.clone_from(&args.quantity);
     options.on.clone_from(&args.on);

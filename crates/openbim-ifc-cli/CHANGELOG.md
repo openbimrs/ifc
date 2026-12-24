@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#475)
+
+- `import-plan` and `export-plan`: work schedules from and to Microsoft Project XML and Primavera P6 XML.
+
+Semver: minor (additive).
+
 ### Added (#476)
 
 - `import-costs` and `export-costs`: cost schedules from and to CSV, TSV and XLSX tables.

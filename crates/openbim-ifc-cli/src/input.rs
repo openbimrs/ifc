@@ -225,6 +225,24 @@ pub(crate) fn declared_schema(model: &Model) -> CliResult<&'static Schema> {
         .map_err(|refused| CliError::UnsupportedSchema(format!("{token}: {refused}")))
 }
 
+/// The entity `named`, or the only one of `class`.
+pub(crate) fn only(model: &Model, class: &str, named: Option<&str>) -> CliResult<EntityId> {
+    if let Some(named) = named {
+        return find_entity(model, declared_schema(model)?, named);
+    }
+    match model.ids_of_type(&class.to_ascii_uppercase()) {
+        [only] => Ok(*only),
+        [] => Err(CliError::MissingEntity(format!("the model has no {class}"))),
+        several => {
+            let ids: Vec<String> = several.iter().map(|id| format!("#{}", id.0)).collect();
+            Err(CliError::Usage(format!(
+                "the model has several; name one with --schedule: {}",
+                ids.join(", ")
+            )))
+        }
+    }
+}
+
 /// The entity `reference` names: `#12`, `12`, or a 22-character `GlobalId`.
 pub(crate) fn find_entity(model: &Model, schema: &Schema, reference: &str) -> CliResult<EntityId> {
     let trimmed = reference.trim();
