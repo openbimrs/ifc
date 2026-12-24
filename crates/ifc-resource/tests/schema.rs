@@ -1,4 +1,5 @@
 //! Bundled-schema `IfcConstructionResource` slot contract checks.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

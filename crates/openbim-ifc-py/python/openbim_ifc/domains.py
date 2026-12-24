@@ -1664,6 +1664,114 @@ class Control:
     objects: Tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class ResourceTime:
+    """An ``IfcResourceTime``. Dates and durations are ISO 8601 text, usages a
+    ratio: 2 is two of it at once."""
+
+    #: Its entity id.
+    id: int
+    #: ``ScheduleWork``.
+    schedule_work: Optional[str]
+    #: ``ScheduleUsage``.
+    schedule_usage: Optional[float]
+    #: ``ScheduleStart``.
+    schedule_start: Optional[str]
+    #: ``ScheduleFinish``.
+    schedule_finish: Optional[str]
+    #: ``LevelingDelay``.
+    leveling_delay: Optional[str]
+    #: ``IsOverAllocated``.
+    is_over_allocated: Optional[bool]
+    #: ``ActualWork``.
+    actual_work: Optional[str]
+    #: ``ActualUsage``.
+    actual_usage: Optional[float]
+    #: ``RemainingWork``.
+    remaining_work: Optional[str]
+    #: ``RemainingUsage``.
+    remaining_usage: Optional[float]
+    #: ``Completion``.
+    completion: Optional[float]
+
+
+@dataclass(frozen=True)
+class ConstructionResource:
+    """An ``IfcConstructionResource``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case, such as ``IFCLABORRESOURCE``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification`` (IFC2X3 ``ResourceIdentifier``).
+    identification: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: The resource it is nested in (``IfcRelNests``), such as its crew.
+    parent: Optional[int]
+    #: Resources nested in it, in authored order.
+    children: Tuple[int, ...]
+    #: ``Usage``.
+    usage: Optional[ResourceTime]
+    #: ``BaseCosts``: ``IfcAppliedValue``s.
+    base_costs: Tuple[int, ...]
+    #: ``BaseQuantity``: an ``IfcPhysicalQuantity``, in IFC2X3 an
+    #: ``IfcMeasureWithUnit``.
+    base_quantity: Optional[int]
+    #: What it is assigned to (``IfcRelAssignsToResource``), such as the tasks it
+    #: works on, in file order.
+    objects: Tuple[int, ...]
+    #: IFC2X3 ``ResourceGroup``.
+    resource_group: Optional[str]
+    #: IFC2X3 ``ResourceConsumption``.
+    resource_consumption: Optional[str]
+    #: IFC2X3 ``SkillSet`` of labour.
+    skill_set: Optional[str]
+    #: IFC2X3 ``Suppliers`` of a material.
+    suppliers: Tuple[int, ...]
+    #: IFC2X3 ``UsageRatio`` of a material.
+    usage_ratio: Optional[float]
+    #: IFC2X3 ``SubContractor`` of a subcontract.
+    sub_contractor: Optional[int]
+    #: IFC2X3 ``JobDescription`` of a subcontract.
+    job_description: Optional[str]
+
+
+@dataclass(frozen=True)
+class Inventory:
+    """An ``IfcInventory``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``PredefinedType`` (IFC2X3 ``InventoryType``).
+    predefined_type: Optional[str]
+    #: ``Jurisdiction``: the actor who owns it.
+    jurisdiction: Optional[int]
+    #: ``ResponsiblePersons``.
+    responsible_persons: Tuple[int, ...]
+    #: ``LastUpdateDate``: text, or in IFC2X3 a reference to an
+    #: ``IfcCalendarDate``.
+    last_update_date: Optional["Value"]
+    #: ``CurrentValue``: an ``IfcCostValue``.
+    current_value: Optional[int]
+    #: ``OriginalValue``: an ``IfcCostValue``.
+    original_value: Optional[int]
+    #: What it lists (``IfcRelAssignsToGroup``), in file order.
+    items: Tuple[int, ...]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -1697,6 +1805,9 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        ResourceTime,
+        ConstructionResource,
+        Inventory,
         Approval,
         Constraint,
         Control,

@@ -122,6 +122,16 @@ class Domains(unittest.TestCase):
         permit, order = model.controls()
         self.assertEqual((permit.identification, order.objects), ("P-7", (11, 10)))
 
+    def test_resources_and_inventories(self):
+        model = fixture("synthetic-resources/resources_ifc4.ifc")
+        crew, mason, mixer = model.resources()
+        self.assertEqual((crew.children, crew.objects), ((22, 21), (10,)))
+        self.assertEqual((mason.parent, mason.usage.schedule_work), (20, "PT64H"))
+        self.assertIsNone(mixer.usage)
+        (furniture,) = model.inventories()
+        self.assertEqual(furniture.last_update_date, Text("2027-02-01"))
+        self.assertEqual(furniture.items, (11,))
+
     def test_schedules_working_days_and_the_critical_path(self):
         printed = []
         print = printed.append  # noqa: A001

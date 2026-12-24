@@ -21,6 +21,7 @@ const TYPES: &str = "crates/openbim-ifc-wasm/src/model/types.rs";
 const MODEL_PARTS: &[&str] = &[
     "crates/openbim-ifc-wasm/src/model/copying.rs",
     "crates/openbim-ifc-wasm/src/model/governance.rs",
+    "crates/openbim-ifc-wasm/src/model/resources.rs",
     "crates/openbim-ifc-wasm/src/model/history.rs",
     "crates/openbim-ifc-wasm/src/model/inverse.rs",
     "crates/openbim-ifc-wasm/src/model/patch.rs",

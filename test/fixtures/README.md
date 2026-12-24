@@ -131,6 +131,8 @@ manifest is checked and the prose is not.
   `python3 tools/gen_lowering_fixtures.py test/fixtures/synthetic-lowering`.
 - `synthetic-governance/` -- 1 file, hand-written (#491): `governance_ifc4.ifc`,
   approvals, constraints and controls with what they apply to, for the bindings.
+- `synthetic-resources/` -- 1 file, hand-written (#491): `resources_ifc4.ifc`,
+  a crew with its members, usage and task, and an inventory, for the bindings.
 - `synthetic-schedule/` -- 1 file, hand-written (#491): `schedule_ifc4.ifc`, an
   `IfcWorkSchedule` over nested tasks with sequences, a lag, an event, and an
   `IfcWorkCalendar` of five-day weeks with a day off, for the bindings' schedule

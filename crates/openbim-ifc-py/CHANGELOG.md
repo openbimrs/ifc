@@ -10,6 +10,12 @@ a release here does not imply a release of any other crate in the family.
 
 ### Added (#491)
 
+- `IfcModel.resources` and `inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
 - `IfcModel.approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
 
 Semver: minor (additive).

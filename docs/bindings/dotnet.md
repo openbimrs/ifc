@@ -277,6 +277,9 @@ at the call.
   objectives) and `Controls()` (permits, project orders, action requests and
   performance histories), each with the objects it applies to. They are strict:
   a record that does not fit its release refuses the call and is named.
+- **Resources.** `Resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `Inventories()` with
+  what each lists. Strict as the approvals are.
 - **Schedules.** `Schedule()` returns the work plans and schedules, tasks
   with their times and nesting, sequences, calendars and events; dates and
   durations as authored. `WorkingDays(calendar, from, to)` and
@@ -939,6 +942,8 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<Approval> Approvals()` | Every approval, in file order. |
 | `IReadOnlyList<Constraint> Constraints()` | Every metric and objective, in id order. |
 | `IReadOnlyList<Control> Controls()` | Every permit, project order, action request and performance history, in id order. |
+| `IReadOnlyList<ConstructionResource> Resources()` | Every construction resource, in file order. |
+| `IReadOnlyList<Inventory> Inventories()` | Every inventory, in file order. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

@@ -3,6 +3,7 @@
 //! The fixture is STEP text with a real `FILE_SCHEMA(('IFC2X3'))` header and
 //! IFC2X3 attribute layouts; every assertion runs on the parsed model and
 //! again after a STEP write/read round trip.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Codec, EntityId, Model, Value};
 use ifc_resource::{ResourceEditor, ResourceError, ResourceKind, ResourceView};

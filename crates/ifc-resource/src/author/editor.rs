@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use ifc_model::{Budget, Entity, EntityId, Model, Transaction, Value};
-use ifc_schema::{ifc4, Schema, TypeKind};
+use ifc_schema::{Schema, TypeKind};
 
 use crate::author::draft::{AllocationDraft, NestingDraft, ResourceDraft, ResourceTimeDraft};
 use crate::error::{ResourceError, ResourceResult};
@@ -34,10 +34,8 @@ impl<'m> ResourceEditor<'m> {
                 token: view.schema().name().to_owned(),
             });
         }
-        Ok(Self {
-            model,
-            schema: ifc4(),
-        })
+        let schema = view.schema();
+        Ok(Self { model, schema })
     }
 
     pub(crate) fn validate_new_global_id(&self, value: &str) -> ResourceResult<()> {

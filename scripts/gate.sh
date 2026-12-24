@@ -310,9 +310,9 @@ gate_features() {
     # links the IFC4 table alone. `cargo tree -e normal` leaves out the
     # dev-dependencies, whose `ifc-schema/default` would bundle every release
     # into test builds and hide a leak.
-    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,governance,georef,author,placements"
+    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,resources,governance,georef,author,placements"
     for crate in ifc-validate ifc-spatial ifc-geometry ifc-properties ifc-classification \
-        ifc-material ifc-systems ifc-cost ifc-schedule ifc-approval ifc-constraint ifc-control ifc-georef; do
+        ifc-material ifc-systems ifc-cost ifc-schedule ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef; do
         cargo test -p "$crate" --no-default-features --features ifc4 --lib
         cargo clippy -p "$crate" --no-default-features --features ifc4 --all-targets -- -D warnings
     done

@@ -12,6 +12,18 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#491)
+
+- `ResourceEditor` checks an IFC4X3 model against the IFC4X3 table; it used IFC4's.
+
+Semver: patch.
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
 ## [0.5.2] - 2026-10-28
 
 ### Changed
