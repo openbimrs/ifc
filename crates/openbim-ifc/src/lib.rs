@@ -479,6 +479,9 @@ pub mod plan_exchange;
 // Cost schedules as tables (#476); gates itself on `cost-sheet`.
 pub mod cost_sheet;
 
+// Handover tables for facility management (#477); gates itself on `cobie`.
+pub mod cobie;
+
 // Changes to a whole model as one checked step each (#471). The module gates
 // itself on `recipe` with an inner `#![cfg]`.
 pub mod recipe;

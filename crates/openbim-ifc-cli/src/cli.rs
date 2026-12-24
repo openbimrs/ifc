@@ -12,8 +12,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 mod whole;
 
 pub(crate) use whole::{
-    DoctorArgs, ExportCostsArgs, ExportPlanArgs, ImportCostsArgs, ImportPlanArgs, Keep, PatchArgs,
-    PatchCommon, PlanFormat, Recipe,
+    DoctorArgs, ExportCobieArgs, ExportCostsArgs, ExportPlanArgs, ImportCostsArgs, ImportPlanArgs,
+    Keep, PatchArgs, PatchCommon, Phase, PlanFormat, Recipe,
 };
 
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
@@ -94,6 +94,9 @@ pub(crate) enum Command {
     /// Build a cost schedule from such a table into a new file, with
     /// quantities linked to the elements a selector selects.
     ImportCosts(ImportCostsArgs),
+    /// Write the COBie 2.4 handover sheets for facility management, and say
+    /// what they lack.
+    ExportCobie(ExportCobieArgs),
     /// Write a work schedule as Microsoft Project or Primavera P6 XML.
     ExportPlan(ExportPlanArgs),
     /// Add a Microsoft Project or Primavera P6 XML file to a model as a work

@@ -9,7 +9,7 @@
 //! | Code | Meaning |
 //! | --- | --- |
 //! | 0 | Success; for `validate` and `lint`, no findings that fail the run |
-//! | 1 | `validate`, `lint` or `doctor` reported findings that fail the run, or `export` left out a product |
+//! | 1 | `validate`, `lint` or `doctor` reported findings that fail the run, `export` left out a product, or `export-cobie --strict` found gaps |
 //! | 2 | Usage error, unreadable file, parse error, or a typed refusal |
 //! | 3 | `edit` or `import-table` refused a planned change; nothing written |
 //!
@@ -37,9 +37,11 @@
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
 //! | `plan` | `export-plan` and `import-plan` |
 //! | `cost_table` | `export-costs` and `import-costs` |
+//! | `cobie` | `export-cobie` |
 //! | `table` | `export-table` and `import-table` |
 
 mod cli;
+mod cobie;
 mod convert;
 mod convert_units;
 mod cost;
@@ -110,6 +112,7 @@ fn main() -> ExitCode {
         cli::Command::Cost(args) => cost::run(&args, &mut out),
         cli::Command::ExportPlan(args) => plan::run_export(&args, &mut out),
         cli::Command::ImportPlan(args) => plan::run_import(&args, &mut out),
+        cli::Command::ExportCobie(args) => cobie::run(&args, &mut out),
         cli::Command::ExportCosts(args) => cost_table::run_export(&args, &mut out),
         cli::Command::ImportCosts(args) => cost_table::run_import(&args, &mut out),
         cli::Command::Schedule(args) => schedule::run(&args, &mut out),

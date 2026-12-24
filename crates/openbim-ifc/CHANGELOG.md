@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#477)
+
+- Feature `cobie`: `cobie::export` writes a model as the 15 sheets of COBie 2.4 from `Contact` to `Attribute`, and `Cobie::check` names what they lack by the rules of the format's own checker, for a design or a construction handover. What the model does not state is `n/a`, never a default.
+- `sheet::write_workbook`: several named sheets as one XLSX workbook.
+
+Semver: minor (additive).
+
 ### Added (#475)
 
 - Feature `plan-exchange`, module `plan_exchange`: a `Plan` read from and written to Microsoft Project XML and Primavera P6 XML, and into and out of an `IfcWorkSchedule`. What does not carry over is counted by name.

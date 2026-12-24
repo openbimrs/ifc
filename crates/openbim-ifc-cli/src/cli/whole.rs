@@ -139,6 +139,47 @@ pub(crate) enum Recipe {
     },
 }
 
+/// The handover a COBie workbook is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum Phase {
+    /// The end of design: makers, models and dates may still be open.
+    Design,
+    /// The end of construction.
+    Construction,
+}
+
+/// Options of `export-cobie`.
+#[derive(Debug, Args)]
+pub(crate) struct ExportCobieArgs {
+    /// The model to read.
+    pub(crate) file: PathBuf,
+    /// The workbook to write, if it ends in `.xlsx`; else a directory for one
+    /// CSV file a sheet.
+    pub(crate) output: PathBuf,
+    /// The handover the sheets are checked for.
+    #[arg(long, value_enum, default_value_t = Phase::Design)]
+    pub(crate) phase: Phase,
+    /// Exit 1 when the check finds something.
+    #[arg(long)]
+    pub(crate) strict: bool,
+    /// Also take in elements of this class, which are left out by default,
+    /// such as `IfcCovering`. Repeat for more.
+    #[arg(long, value_name = "CLASS")]
+    pub(crate) include: Vec<String>,
+    /// The category of every attribute, such as `Requirement` or `As Built`,
+    /// which the model does not say.
+    #[arg(long, value_name = "TEXT")]
+    pub(crate) attribute_category: Option<String>,
+    /// Replace existing output files.
+    #[arg(long)]
+    pub(crate) force: bool,
+    /// Report format: `human` on standard error, `json` on standard output.
+    #[arg(long, value_enum, default_value_t = TextFormat::Human)]
+    pub(crate) format: TextFormat,
+    #[command(flatten)]
+    pub(crate) input: InputArgs,
+}
+
 /// What every recipe takes.
 #[derive(Debug, Args)]
 pub(crate) struct PatchCommon {
