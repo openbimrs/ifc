@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#470)
+
+- `measure_product` gives exact volumes and areas for CSG primitives, alone and in booleans. The footprint of a boolean with a sphere or a torus states no deviation, because certifying one takes seconds. Needs `axiolid-mesh-compile` 0.3.66.
+
+Semver: patch.
+
 ### Fixed (#749)
 
 - A body with an `IfcCenterLineProfileDef` is a closed solid. Its sides faced inwards, and one along a straight line of two points was refused. Needs `axiolid-construct` 0.4.5.
