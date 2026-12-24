@@ -686,3 +686,32 @@ take about 310 s (extrapolated from `per_call.100`, not run). The per-call
 cost grows with the model without a reverse index (320 times from 1,000 to
 100,000 walls). With one it grows much less (2.6 times) but is not flat on
 this sample, which includes walls in the long shared lists.
+
+## Layers of an extrusion (#707)
+
+`material_layer_meshes` of one four-layer wall, before and after
+`lower_product_layers` states the layers of a single extrusion as extrusions
+instead of cutting the Body by half-spaces. `ClippedWall` is a boolean result
+and is still cut by booleans: the control. Harness:
+`crates/openbim-ifc/benches/mesh_subset`, on the committed fixture
+`synthetic-layers/material_layers.ifc`.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+1-minute load was 33 to 34. The ratio is large enough that this does not change
+the verdict.
+
+- date: 2026-12-24
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM; `taskset -c 12`
+- OS: Debian GNU/Linux 13 (trixie)
+- **before**: `d3cb7caf` with this bench copied in; **after**: the tip of
+  `work/direct-layers`; separate target directories
+- plan: 3 processes a side, alternating, 50 warm-up and 200 samples each;
+  medians of the three processes
+- command: `cargo bench -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh
+  --bench mesh_subset -- --scale mesh-1k --bench-only
+  mesh.layers.one_wall,mesh.layers.one_clipped_wall --samples 200 --warmup 50`
+
+| bench | before | after | after / before |
+| --- | ---: | ---: | ---: |
+| `layers.one_wall` | 0.886 ms | 0.068 ms | 0.08 |
+| `layers.one_clipped_wall` | 1.50 ms | 1.51 ms | 1.0 |
