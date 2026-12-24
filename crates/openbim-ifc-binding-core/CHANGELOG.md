@@ -8,6 +8,10 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#457)
+
+- `IfcModel::product_meshes_in`: meshes from named representation contexts.
+
 ### Added (#470)
 
 - `IfcModel::product_measures` with the `ProductMeasures` and `Measured` records (feature `mesh`).

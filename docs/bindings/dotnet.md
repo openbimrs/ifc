@@ -456,6 +456,14 @@ foreach (var product in model.ProductCurves(null, "Axis"))
 
 <!-- /SNIPPET -->
 
+`ProductMeshes(ids, "Body", new[] { "/Fine", "*" })` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
 `ProductMeasures(ids, net)` returns what each Body measures
 ([#470](https://github.com/openbimrs/ifc/issues/470)): volume, surface area,
 footprint area and world bounds in metres, gross or `net` of openings, from the
@@ -846,9 +854,11 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `ValidationReport ValidateExpress(string express, int? maxFindings = null)` | Validate with the EXPRESS rules of the declared release, read from `express`, the text of that release's `.exp` file, which the caller supplies (the schemas are CC BY-ND and not bundled). Every WHERE, type and global rule is evaluated; `ValidationReport.Indeterminate` counts the rules that evaluated to UNKNOWN. The text is parsed on every call. Refuses with `express-mismatch` text that declares another schema than the model's or disagrees with the release's tables, and with `invalid-express` text that does not parse. `maxFindings` caps the report (default 10,000). |
 | `IReadOnlyList<UnreachableProduct> UnreachableProducts()` | Products no viewer will draw, with a stable reason, in id order. |
 | `IReadOnlyList<ProductPlacement> ProductPlacements(IReadOnlyList<ulong>? ids = null)` | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, when null, every product with a shape, in id order (#328). |
+| `IReadOnlyList<ProductMeasures> ProductMeasures(IReadOnlyList<ulong>? ids = null, bool net = false)` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or, when null, every product with a shape, in id order; `net` leaves out the openings. |
 | `IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)` | Each product's Body as Axiolid's neutral geometry graph (#367), for `ids` or, when null, every product with a shape, in id order, encoded as `encoding` in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface). |
 | `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids = null)` | Each product's Body as triangles from the reference backend, for `ids` or, when null, every product with a shape, in id order (#328). |
 | `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)` | The surfaces and solids of each product's `representation` as one mesh (#458): `Body` as `ProductMeshes(IReadOnlyList{ulong})`, or `Surface`, `Plan`, `Axis`, `FootPrint`, `Annotation`, `Reference`. |
+| `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation, IReadOnlyList<string> contexts)` | `ProductMeshes(IReadOnlyList{ulong}, string)` from the representation contexts `contexts` names, best first (#457): `#12`, `ContextType/ContextIdentifier/TargetView` with parts left empty or off (`Model/Body`, `/Fine`), or `*` for any; none is the first Body authored. |
 | `IReadOnlyList<CurvedProduct> ProductCurves(IReadOnlyList<ulong>? ids = null, string representation = "Plan")` | The curves of each product's `representation` as polylines from the reference backend (#458), for `ids` or, when null, every product with a shape, in id order. |
 | `IReadOnlyList<PropertySet> PropertySets(ulong id)` | The property sets, quantity sets and predefined property sets of object `id`: its own first, then those its type object holds, an occurrence property overriding an inherited one of the same name. |
 | `IReadOnlyList<ObjectPropertySets> PropertySetsMany(IReadOnlyList<ulong>? ids = null)` | `PropertySets` of each of `ids`, in that order, or, when null, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass (#358). |

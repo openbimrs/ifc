@@ -639,6 +639,14 @@ instead of the Body, such as `Surface`, its curves left out; every
 area, no volume) or `unknown`. These exports make the ABI version 0.1.17;
 no `v0_1` symbol changed.
 
+`openbim_ifc_v0_1_model_product_meshes_in` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
 `openbim_ifc_v0_1_model_product_measures(model, ids, id_count, flags, ...)`
 returns a `ProductMeasures` record per product
 ([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`

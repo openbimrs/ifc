@@ -96,6 +96,16 @@ pub(crate) fn contexts(value: &JsValue) -> Result<Vec<String>, BindingError> {
         .collect()
 }
 
+/// A boolean argument called `name`; `undefined`/`null` is `false`.
+pub(crate) fn flag(value: &JsValue, name: &str) -> Result<bool, BindingError> {
+    if value.is_undefined() || value.is_null() {
+        return Ok(false);
+    }
+    value
+        .as_bool()
+        .ok_or_else(|| BindingError::InvalidValue(format!("{name} must be a boolean or undefined")))
+}
+
 /// `ProductCurves` objects: the core's record plus `positions`.
 pub(crate) fn curves_to_js(curves: &[ProductCurves]) -> Array {
     curves

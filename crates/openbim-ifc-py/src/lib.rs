@@ -12,6 +12,7 @@ mod authoring;
 mod convert;
 mod edits;
 mod error;
+mod geometry;
 mod model;
 mod records;
 mod reports;

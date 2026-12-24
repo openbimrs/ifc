@@ -4,12 +4,13 @@ use openbim_ifc_binding_core::record::to_records;
 use openbim_ifc_binding_core::{GeometryEncoding, IfcModel, ToRecord};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList, PyString};
+use pyo3::types::{PyBytes, PyDict, PyList};
 
 use crate::authoring;
 use crate::convert::{from_py, plain_from_py, selected_to_py, to_py};
 use crate::edits;
 use crate::error::py_err;
+use crate::geometry;
 use crate::records;
 use crate::reports;
 
@@ -221,17 +222,7 @@ impl NativeModel {
         let graphs = py
             .detach(|| inner.product_geometry(ids.as_deref(), encoding))
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for graph in &graphs {
-            let dict = records::record_to_py(py, &graph.to_record())?;
-            match (graph.json(), graph.payload.as_deref()) {
-                (Some(text), _) => dict.set_item("payload", PyString::new(py, text))?,
-                (None, Some(bytes)) => dict.set_item("payload", PyBytes::new(py, bytes))?,
-                (None, None) => dict.set_item("payload", py.None())?,
-            }
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::graphs_to_py(py, &graphs)
     }
 
     /// Meshes per product (#328) of the `representation` (#458, `Body` by
@@ -253,20 +244,7 @@ impl NativeModel {
                 inner.product_meshes_in(ids.as_deref(), representation, &contexts)
             })
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for mesh in &meshes {
-            let dict = records::record_to_py(py, &mesh.to_record())?;
-            let positions: Vec<u8> = mesh
-                .positions
-                .iter()
-                .flat_map(|v| v.to_ne_bytes())
-                .collect();
-            let indices: Vec<u8> = mesh.indices.iter().flat_map(|v| v.to_ne_bytes()).collect();
-            dict.set_item("positions", PyBytes::new(py, &positions))?;
-            dict.set_item("indices", PyBytes::new(py, &indices))?;
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::meshes_to_py(py, &meshes)
     }
 
     /// Measures per product (#470), gross or `net` of openings, releasing the
@@ -299,18 +277,7 @@ impl NativeModel {
         let curves = py
             .detach(|| inner.product_curves(ids.as_deref(), representation))
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for product in &curves {
-            let dict = records::record_to_py(py, &product.to_record())?;
-            let positions: Vec<u8> = product
-                .positions
-                .iter()
-                .flat_map(|v| v.to_ne_bytes())
-                .collect();
-            dict.set_item("positions", PyBytes::new(py, &positions))?;
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::curves_to_py(py, &curves)
     }
 
     /// Property sets of `id`, its own then its type's, as record dicts.

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#457)
+
+- `product_meshes_in_contexts`, `product_measures_in_contexts` and `ColourResolver::with_contexts`: meshes, measures and colours of the Body in the representation contexts a `ContextSelector` asks for.
+
+Semver: minor (additive).
+
 ### Added (#470)
 
 - Feature `measure` (in `full`): `product_measures`, the volume, surface area, footprint area and bounds of each product's Body, gross or net, one typed answer per product.

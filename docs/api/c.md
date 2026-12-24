@@ -158,6 +158,7 @@ when the C surface does, the crate version on every release.
 | `OPENBIM_IFC_LENGTH_UNIT_DRY_RUN` | 4 | `openbim_ifc_v0_1_model_convert_length_unit` flag: report only. |
 | `OPENBIM_IFC_LENGTH_UNIT_KEEP_AREA_AND_VOLUME` | 1 | `openbim_ifc_v0_1_model_convert_length_unit` flag: keep the area and volume units and their values instead of replacing them by the square and cube of the new length unit. |
 | `OPENBIM_IFC_LENGTH_UNIT_KEEP_REPLACED_UNITS` | 2 | `openbim_ifc_v0_1_model_convert_length_unit` flag: keep the replaced unit entities even when nothing else refers to them. |
+| `OPENBIM_IFC_MEASURE_NET` | 1 | `openbim_ifc_v0_1_model_product_measures`: measure the Body less the openings that void it. |
 | `OPENBIM_IFC_PARSE_ACCEPT_REAL_WITHOUT_POINT` | 4 | Read a real written without its decimal point (`1E-05`) as that real, with a diagnostic. |
 | `OPENBIM_IFC_PARSE_CHECK_REFERENCES` | 2 | Report duplicate instance ids and references to undefined ids as diagnostics. Nothing is dropped. |
 | `OPENBIM_IFC_PARSE_LENIENT` | 5 | The lenient preset: `SKIP_MALFORMED \| ACCEPT_REAL_WITHOUT_POINT`. |
@@ -1389,6 +1390,32 @@ a refusal, not a failed call. `InvalidArgument` for another `encoding`;
 `ids` valid for `id_count` reads when non-null; `out_graphs` valid for
 one write.
 
+### `openbim_ifc_v0_1_model_product_measures`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_measures(OpenbimIfcModel model, const uint64_t *ids, size_t id_count, uint32_t flags, size_t *out_count, OpenbimIfcValueNode *nodes, size_t node_capacity, size_t *out_nodes_required, uint8_t *strings, size_t string_capacity, size_t *out_strings_required);
+```
+
+What the Body of each of `ids` (`id_count` of them) or, with `ids` null and
+`id_count` 0, of every product with a shape measures, in id order and in
+metres. `flags`: `OPENBIM_IFC_MEASURE_NET`; 0 is the gross Body. The tape is a
+`LIST` of `ProductMeasures` records; `out_count` gets their number.
+`ProductMeasures`: id (`REF`), global id, type name, volume (`Measured`, or
+`NULL` for a shape that is no declared solid), undeclared volume (what such
+a shape encloses when its triangles happen to close, or `NULL`), surface
+area, footprint area (seen from above, along world Z), the lower and the
+upper corner of the world bounds (`LIST` of 3 `REAL`s), openings subtracted
+(`LIST` of `REF`s), refusal (`GeometryRefusal` or `NULL`). A product
+without a Body has no measures and no refusal. `Measured`: value (`REAL`),
+source (`exact` or `tessellated`), deviation (`REAL`, or `NULL` when none
+is certified).
+
+`InvalidValue` for an unknown flag; `UnsupportedSchema`; `FeatureDisabled`
+in a library built without the `mesh` feature (the default build).
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_product_placements`.
+
 ### `openbim_ifc_v0_1_model_product_meshes`
 
 ```c
@@ -1430,6 +1457,27 @@ UTF-8; otherwise as the call above.
 **Safety.**
 `representation` valid for `representation_len` reads; otherwise as
 for `openbim_ifc_v0_1_model_product_meshes`.
+
+### `openbim_ifc_v0_1_model_product_meshes_in`
+
+```c
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_meshes_in(OpenbimIfcModel model, const uint64_t *ids, size_t id_count, const uint8_t *representation, size_t representation_len, const uint8_t *contexts, const size_t *context_lens, size_t context_count, OpenbimIfcMeshes *out_meshes);
+```
+
+`openbim_ifc_v0_1_model_product_meshes_for`, taking each product's
+representation from the representation contexts `contexts` names (#457),
+best first: `context_count` UTF-8 texts back to back in `contexts`, their
+lengths in `context_lens`. Each is `#id`,
+`ContextType/ContextIdentifier/TargetView` with parts left empty or off
+(`Model/Body`, `/Fine`), or `*` for any. With `context_count` 0 the first
+Body authored is taken, as there.
+
+A product without the representation in any of them has an empty mesh and no
+refusal. `InvalidValue` for another text; otherwise as there.
+
+**Safety.**
+As for `openbim_ifc_v0_1_model_product_meshes_for`; `context_lens` valid for
+`context_count` reads and `contexts` for as many bytes as they add up to.
 
 ### `openbim_ifc_v0_1_model_product_placements`
 
