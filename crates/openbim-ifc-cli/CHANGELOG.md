@@ -13,6 +13,12 @@ documents) is this crate's public interface.
 
 ### Added (#471)
 
+- `patch extract`, `patch split` and `patch merge`: keep selected elements, write a model for each storey, and join models.
+
+Semver: minor (additive).
+
+### Added (#471)
+
 - `patch`: change the whole model by a recipe, `purge`, `global-ids`, `move`, `origin` or `context-origin`, into a new file or in place, with a dry run and a JSON report.
 
 Semver: minor (additive).

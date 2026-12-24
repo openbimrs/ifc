@@ -5,6 +5,9 @@
 //! | [`regenerate_global_ids`] | every `GlobalId`, or only the unusable ones |
 //! | [`move_model`] | where every product is, or only the numbers that say so |
 //! | [`reset_context_origin`] | the `WorldCoordinateSystem` of the contexts |
+//! | [`extract`] | the elements: only those asked for stay |
+//! | [`split_by_storey`] | nothing; it returns a model for each storey |
+//! | [`merge`] | the target: everything of the source joins it |
 //!
 //! Two more have their own modules: `AuthorOp::Purge` removes what nothing
 //! uses and `convert_length_unit` changes the length unit.
@@ -16,8 +19,11 @@
 #![cfg(feature = "recipe")]
 
 mod context_origin;
+mod extract;
 mod frames;
 mod global_ids;
+mod links;
+mod merge;
 mod move_model;
 
 use std::fmt;
@@ -26,10 +32,15 @@ use ifc_geometry::GeometryError;
 use ifc_model::{Conflict, EntityId, Model};
 use ifc_schema::{for_version, Schema, SchemaVersion};
 
-use crate::GeoreferencingError;
+use crate::{AuthoringError, GeoreferencingError, LengthUnitError};
+use ifc_properties::UnitConversionError;
 
 pub use context_origin::{reset_context_origin, ContextOriginReport, KeepOnReset};
+pub use extract::{
+    elements, extract, split_by_storey, ExtractReport, Leftovers, StoreyModel, StoreySplit,
+};
 pub use global_ids::{regenerate_global_ids, GlobalIdChange, GlobalIdScope};
+pub use merge::{merge, MergeReport};
 pub use move_model::{move_model, ModelMove, MoveReport};
 
 /// Why a recipe refused. The model is unchanged.
@@ -74,6 +85,34 @@ pub enum RecipeError {
         /// The entity that holds it.
         holder: EntityId,
     },
+    /// An entity cannot be removed or copied.
+    Authoring(AuthoringError),
+    /// The source's lengths cannot be converted to the target's unit.
+    LengthUnit(LengthUnitError),
+    /// A project unit cannot be read.
+    Unit {
+        /// The unit; `#0` when the project's assignment itself is at fault.
+        unit: EntityId,
+        /// Why.
+        error: UnitConversionError,
+    },
+    /// Two models measure something in different units, so that a value
+    /// without a unit of its own would change its meaning.
+    DifferentUnits {
+        /// The kind of unit, such as `AREAUNIT`.
+        kind: String,
+        /// The unit in the source.
+        source: EntityId,
+        /// The unit in the target.
+        target: EntityId,
+    },
+    /// Two models state different places on the map for the same coordinates.
+    DifferentMaps {
+        /// The coordinate operation in the source.
+        source: EntityId,
+        /// The coordinate operation in the target.
+        target: EntityId,
+    },
     /// The model refused the write.
     Conflicts(Vec<Conflict>),
 }
@@ -107,6 +146,23 @@ impl fmt::Display for RecipeError {
                 f,
                 "the seed was used on this model before: #{} holds a GlobalId it gives",
                 holder.0
+            ),
+            Self::Authoring(error) => write!(f, "{error}"),
+            Self::LengthUnit(error) => write!(f, "{error}"),
+            Self::Unit { unit, error } => write!(f, "unit #{}: {error}", unit.0),
+            Self::DifferentUnits {
+                kind,
+                source,
+                target,
+            } => write!(
+                f,
+                "the models have different units of kind {kind}: #{} and #{}",
+                source.0, target.0
+            ),
+            Self::DifferentMaps { source, target } => write!(
+                f,
+                "the models state different places on the map, #{} and #{}; move the origin of one first",
+                source.0, target.0
             ),
             Self::Conflicts(conflicts) => {
                 write!(f, "the model refused {} change(s)", conflicts.len())

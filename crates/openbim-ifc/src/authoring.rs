@@ -438,6 +438,29 @@ pub fn stage_append(
     options: &AppendOptions,
     seed: u128,
 ) -> Result<StagedAppend, AuthoringError> {
+    let same = std::collections::BTreeMap::new();
+    stage_merge(
+        target,
+        target_schema,
+        (source, source_schema),
+        roots,
+        &same,
+        options,
+        seed,
+    )
+}
+
+/// [`stage_append`] where the target's entities stand for the source's in
+/// `same`, such as its project.
+pub(crate) fn stage_merge(
+    target: &Model,
+    target_schema: &Schema,
+    (source, source_schema): (&Model, &Schema),
+    roots: &[EntityId],
+    same: &std::collections::BTreeMap<EntityId, EntityId>,
+    options: &AppendOptions,
+    seed: u128,
+) -> Result<StagedAppend, AuthoringError> {
     let next_id = target.next_id().0;
     if next_id > HANDLE_BASE {
         return Err(AuthoringError::at(
@@ -448,7 +471,7 @@ pub fn stage_append(
     let mut planner = Planner::new(target_schema, Overlay::new(target), seed);
     let from = append::Source::new(source, source_schema);
     let report = planner
-        .append(&from, roots, options)
+        .append(&from, roots, same, options)
         .map_err(|failure| AuthoringError::at(None, failure))?;
     Ok(StagedAppend {
         transaction: planner.view.into_transaction(),

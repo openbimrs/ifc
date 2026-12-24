@@ -97,26 +97,51 @@ struct Closure {
     /// the copies join them.
     joined: BTreeMap<EntityId, EntityId>,
     skipped: BTreeSet<EntityId>,
+    /// When models are merged: materials that equal none of the target's once
+    /// their properties and styles count too.
+    distinct: BTreeSet<EntityId>,
+    /// Whether whole models are merged.
+    merging: bool,
     /// The target's entities to reuse, indexed as they are asked for.
     candidates: Candidates,
 }
 
 impl Planner<'_, '_> {
     /// Copy `roots` of `source` into the model, by the rules of the module
-    /// docs.
+    /// docs. An entity in `same` is not copied: the target's stands for it.
+    /// With any, the models are being merged, and a relationship among the
+    /// roots keeps the ends that are there.
     pub(super) fn append(
         &mut self,
         source: &Source<'_>,
         roots: &[EntityId],
+        same: &BTreeMap<EntityId, EntityId>,
         options: &AppendOptions,
     ) -> Result<CopyReport, F> {
         self.check_units(source)?;
-        let mut closure = Closure::default();
+        let mut closure = Closure {
+            reused: same.clone(),
+            merging: !same.is_empty(),
+            ..Closure::default()
+        };
+        self.share_parts(source, same, &mut closure);
+        if closure.merging {
+            closure.distinct = self.distinct_materials(source);
+        }
         for root in roots {
-            if source.get(*root).is_none() {
-                return Err(F::MissingEntity(*root));
+            let entity = source.get(*root).ok_or(F::MissingEntity(*root))?;
+            if closure.merging && source.kinds.of(&entity.type_name) == Kind::Relationship {
+                self.take_relationship(source, options, &mut closure, *root);
+                // Every object is a root, but not the material or the
+                // classification reference at the other end.
+                if closure.take.contains(root) {
+                    for end in entity.references() {
+                        self.reach(source, options, &mut closure, end);
+                    }
+                }
+            } else {
+                self.reach(source, options, &mut closure, *root);
             }
-            self.reach(source, options, &mut closure, *root);
         }
         loop {
             self.drain_closure(source, options, &mut closure);
@@ -150,6 +175,97 @@ impl Planner<'_, '_> {
             skipped: closure.skipped.into_iter().collect(),
             regenerated,
         })
+    }
+
+    /// For the objects both models hold: what the source's refers to and the
+    /// target's too, equal by value, is one as well. A copy placed on a shared
+    /// storey is then relative to that storey's placement, and one of a shared
+    /// type draws that type's representation map.
+    fn share_parts(
+        &self,
+        source: &Source<'_>,
+        same: &BTreeMap<EntityId, EntityId>,
+        closure: &mut Closure,
+    ) {
+        let mut memo = BTreeMap::new();
+        for (theirs, ours) in same {
+            let (Some(a), Some(b)) = (source.get(*theirs), self.view.get(*ours)) else {
+                continue;
+            };
+            for (a, b) in a.attributes.iter().zip(&b.attributes) {
+                let (mut from, mut into) = (Vec::new(), Vec::new());
+                a.for_each_ref(&mut |id| from.push(id));
+                b.for_each_ref(&mut |id| into.push(id));
+                for (s, t) in from.into_iter().zip(into) {
+                    if !closure.reused.contains_key(&s) && self.equal(source, same, &mut memo, s, t)
+                    {
+                        closure.reused.insert(s, t);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The source's materials that no material of the target can stand for:
+    /// none has the same values, or the source states a property or a style of
+    /// it that the target does not.
+    fn distinct_materials(&mut self, source: &Source<'_>) -> BTreeSet<EntityId> {
+        let mut candidates = Candidates::default();
+        let mut distinct = BTreeSet::new();
+        for id in source.view.ids_of_type("IFCMATERIAL") {
+            let Some(own) = self.find_equal(source, &BTreeMap::new(), &mut candidates, id) else {
+                distinct.insert(id);
+                continue;
+            };
+            let same = BTreeMap::from([(id, own)]);
+            let stated = |view: &Overlay<'_>, kinds: &Kinds<'_>, id| -> Vec<EntityId> {
+                let mut found = view.referrers(id);
+                found.retain(|by| {
+                    view.get(*by).is_some_and(|by| {
+                        kinds.annotates(&by.type_name)
+                            && kinds.of(&by.type_name) != Kind::Relationship
+                    })
+                });
+                found
+            };
+            let ours = stated(&self.view, &Kinds::new(self.schema), own);
+            let all_there = stated(&source.view, &source.kinds, id)
+                .iter()
+                .all(|theirs| {
+                    ours.iter()
+                        .any(|ours| self.equal(source, &same, &mut BTreeMap::new(), *theirs, *ours))
+                });
+            if !all_there {
+                distinct.insert(id);
+            }
+        }
+        distinct
+    }
+
+    /// The target's presentation layer that source layer `id` is, when models
+    /// are merged: everything but its items is equal.
+    fn same_layer(&self, source: &Source<'_>, id: EntityId) -> Option<EntityId> {
+        let layer = source.get(id)?;
+        let items = source.kinds.slot(&layer.type_name, "AssignedItems");
+        self.view
+            .ids_of_type(&layer.type_name.to_ascii_uppercase())
+            .into_iter()
+            .find(|own| {
+                let Some(own) = self.view.get(*own) else {
+                    return false;
+                };
+                let mut memo = BTreeMap::new();
+                layer.attributes.len() == own.attributes.len()
+                    && layer
+                        .attributes
+                        .iter()
+                        .zip(&own.attributes)
+                        .enumerate()
+                        .all(|(slot, (a, b))| {
+                            Some(slot) == items
+                                || self.equal_values(source, &BTreeMap::new(), &mut memo, a, b)
+                        })
+            })
     }
 
     /// The target entity that is source entity `id` by identity: with
@@ -203,7 +319,9 @@ impl Planner<'_, '_> {
                 return;
             }
         }
-        if self.reusable(source, options, &entity.type_name) {
+        if self.reusable(source, options, &entity.type_name)
+            && !needs_any(source, id, &closure.distinct)
+        {
             if let Some(equal) =
                 self.find_equal(source, &closure.reused, &mut closure.candidates, id)
             {
@@ -281,6 +399,14 @@ impl Planner<'_, '_> {
                         }
                     }
                 } else if source.schema.is_a(t, "IfcPresentationLayerAssignment") {
+                    if let Some(own) = closure
+                        .merging
+                        .then(|| self.same_layer(source, referrer))
+                        .flatten()
+                    {
+                        closure.joined.insert(referrer, own);
+                        continue;
+                    }
                     closure.take.insert(referrer);
                     closure.filtered.insert(referrer);
                     let items = source.kinds.slot(t, "AssignedItems");
@@ -501,6 +627,23 @@ impl Planner<'_, '_> {
         self.view.create(id, entity);
         Ok((id, fresh))
     }
+}
+
+/// Whether `id` is or references one of `any`, at any depth.
+fn needs_any(source: &Source<'_>, id: EntityId, any: &BTreeSet<EntityId>) -> bool {
+    if any.is_empty() {
+        return false;
+    }
+    let (mut seen, mut stack) = (BTreeSet::new(), vec![id]);
+    while let Some(id) = stack.pop() {
+        if any.contains(&id) {
+            return true;
+        }
+        if seen.insert(id) {
+            stack.extend(source.get(id).map(Entity::references).unwrap_or_default());
+        }
+    }
+    false
 }
 
 /// The ends a relationship brings along when it is reached from `id`: an

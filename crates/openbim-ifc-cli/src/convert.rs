@@ -15,6 +15,8 @@
 
 use std::io::Write;
 
+use ifc::recipe::Leftovers;
+
 use crate::cli::{ConvertArgs, InnerFormat, ModelFormat, OutputLayout};
 use crate::error::{CliError, CliResult, Outcome};
 use crate::filter::{self, Filter};
@@ -61,8 +63,8 @@ pub(crate) fn run(args: &ConvertArgs, out: &mut impl Write) -> CliResult<Outcome
     let mut loaded = input::read(&args.input, args.input_options.input_layout)?;
     if !filter.is_empty() {
         let schema = input::declared_schema(&loaded.model)?;
-        let removed = filter::reduce(&mut loaded.model, schema, &filter)?;
-        let message = format!("{removed} elements left out");
+        let removed = filter::reduce(Leftovers::Keep, &mut loaded.model, schema, &filter)?;
+        let message = format!("{} elements left out", removed.elements.len());
         log::write(args.log_format, Level::Info, None, &message);
     }
     let layout = args.layout.unwrap_or(OutputLayout::Native);
