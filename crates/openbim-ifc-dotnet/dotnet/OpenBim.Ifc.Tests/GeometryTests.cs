@@ -92,9 +92,7 @@ public class GeometryTests
         }
         catch (IfcException error)
         {
-            // The packaged library leaves meshes out.
-            Assert.Equal("feature-disabled", error.Code);
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -116,8 +114,7 @@ public class GeometryTests
         }
         catch (IfcException error)
         {
-            // The packaged library leaves measures out with the meshes.
-            Assert.Equal("feature-disabled", error.Code);
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -171,8 +168,7 @@ public class GeometryTests
         }
         catch (IfcException error) when (error.Code == "feature-disabled")
         {
-            // The packaged library leaves meshes and curves out.
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -208,8 +204,7 @@ public class GeometryTests
         }
         catch (IfcException error)
         {
-            // The packaged library leaves meshes out.
-            Assert.Equal("feature-disabled", error.Code);
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -261,8 +256,7 @@ public class GeometryTests
         }
         catch (IfcException error) when (error.Code == "feature-disabled")
         {
-            // The packaged library leaves meshes out.
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
         var alone = Assert.Throws<IfcException>(() => model.ProductLayerMeshes(null, false, true));
         Assert.Equal("invalid-value", alone.Code);
@@ -319,9 +313,7 @@ public class GeometryTests
         }
         catch (IfcException error)
         {
-            // The packaged library leaves graphs out.
-            Assert.Equal("feature-disabled", error.Code);
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
     }
 }

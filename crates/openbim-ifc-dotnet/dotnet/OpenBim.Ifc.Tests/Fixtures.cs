@@ -10,6 +10,14 @@ namespace OpenBim.Ifc.Tests;
 /// <summary>The small files the suite reads, the same ones smoke.c uses.</summary>
 internal static class Fixtures
 {
+    /// <summary>The packaged library leaves meshes and graphs out, and says so. A run against one built with them, which sets <c>OPENBIM_IFC_MESH=1</c>, may not take that way out.</summary>
+    public static void LeftOut(IfcException error)
+    {
+        Assert.Equal("feature-disabled", error.Code);
+        Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+        Assert.NotEqual("1", System.Environment.GetEnvironmentVariable("OPENBIM_IFC_MESH"));
+    }
+
     public const string File =
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n"
         + "FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\n"
