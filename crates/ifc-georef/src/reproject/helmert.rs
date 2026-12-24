@@ -55,8 +55,8 @@ impl Helmert {
         (from, to): (Ellipsoid, Ellipsoid),
         forward: bool,
     ) -> Geographic {
-        let geocentric = to_geocentric(point, from);
-        to_geographic(self.apply(geocentric, forward), to)
+        let geocentric = to_geocentric(point, 0.0, from);
+        to_geographic(self.apply(geocentric, forward), to).0
     }
 
     fn apply(&self, [x, y, z]: [f64; 3], forward: bool) -> [f64; 3] {
@@ -84,20 +84,21 @@ impl Helmert {
     }
 }
 
-fn to_geocentric(point: Geographic, ellipsoid: Ellipsoid) -> [f64; 3] {
+/// X, Y and Z of a point `height` above the ellipsoid.
+pub(super) fn to_geocentric(point: Geographic, height: f64, ellipsoid: Ellipsoid) -> [f64; 3] {
     let (sin, cos) = point.latitude.sin_cos();
     let e2 = ellipsoid.e2();
     let normal = ellipsoid.a / (1.0 - e2 * sin * sin).sqrt();
     let (east, prime) = point.longitude.sin_cos();
     [
-        normal * cos * prime,
-        normal * cos * east,
-        normal * (1.0 - e2) * sin,
+        (normal + height) * cos * prime,
+        (normal + height) * cos * east,
+        (normal * (1.0 - e2) + height) * sin,
     ]
 }
 
-/// The height, which the two ellipsoids do not share, is dropped.
-fn to_geographic([x, y, z]: [f64; 3], ellipsoid: Ellipsoid) -> Geographic {
+/// The point's place on the ellipsoid and its height above it.
+pub(super) fn to_geographic([x, y, z]: [f64; 3], ellipsoid: Ellipsoid) -> (Geographic, f64) {
     let e2 = ellipsoid.e2();
     let distance = x.hypot(y);
     let mut latitude = z.atan2(distance * (1.0 - e2));
@@ -107,8 +108,14 @@ fn to_geographic([x, y, z]: [f64; 3], ellipsoid: Ellipsoid) -> Geographic {
         let normal = ellipsoid.a / (1.0 - e2 * sin * sin).sqrt();
         latitude = (z + e2 * normal * sin).atan2(distance);
     }
-    Geographic {
+    // Of the two usual formulas for the height, the sum of both holds at the
+    // poles and at the equator alike.
+    let (sin, cos) = latitude.sin_cos();
+    let normal = ellipsoid.a / (1.0 - e2 * sin * sin).sqrt();
+    let height = distance * cos + z * sin - normal * (1.0 - e2 * sin * sin);
+    let place = Geographic {
         latitude,
         longitude: y.atan2(x),
-    }
+    };
+    (place, height)
 }
