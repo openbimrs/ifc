@@ -196,9 +196,10 @@ fn what_is_missing_or_outside_is_refused() {
         );
     }
     // On the other side of the earth, far from the zone.
-    assert!(from_earth
-        .point([-3_993_000.0, 700_500.0, 4_907_000.0])
-        .is_err());
+    assert!(matches!(
+        from_earth.point([-3_993_000.0, 700_500.0, 4_907_000.0]),
+        Err(ReprojectError::OutsideZone { longitude, .. }) if longitude > 160.0
+    ));
 }
 
 #[test]
