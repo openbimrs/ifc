@@ -400,15 +400,22 @@ recipe.
 `model.RunTool(name, arguments, data, other)` runs a [tool](/guide/tools) and
 returns a `ToolOutcome`: its `Report` and the `Files` it wrote by name.
 
-```csharp
-var done = model.RunTool("migrate", new Dictionary<string, object?> { ["to"] = "ifc2x3" });
-foreach (var note in done.Report.Notes)
-    Console.WriteLine($"{note.Code}: {note.Message}");
+<!-- SNIPPET:dotnet-tools -->
 
-var sheets = model.RunTool("export-cobie").Files["cobie.xlsx"];
-model.RunTool("import-costs", data: File.ReadAllBytes("costs.csv"));
+```csharp
+var handover = model.RunTool("export-cobie");
+foreach (var note in handover.Report.Notes) // what it still lacks
+{
+    System.Console.WriteLine($"{note.Code}: {note.Message}");
+}
+var workbook = handover.Files["cobie.xlsx"];
+
+model.RunTool("import-costs", data: costs);
 model.RunTool("merge", other: structure);
+var migrated = model.RunTool("migrate", new Dictionary<string, object?> { ["to"] = "ifc4x3" });
 ```
+
+<!-- /SNIPPET -->
 
 `data` is the table or schedule an import reads, `other` the model `merge`
 joins or the reference of `doctor`.
@@ -956,6 +963,7 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `RemovalReport RemoveProduct(ulong id, bool rebasePlacements = false, bool untypeOccurrences = false, bool dryRun = false)` | Remove product (or type object) `id` with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction, keeping what is shared (a property set another object uses, a type's representation maps). With `dryRun` nothing changes. |
 | `byte[] ExportTable(string query, IEnumerable<string> columns, string format = "csv", string? key = null, string @null = "")` | The entities selector `query` selects as a table (#474): the key column first (`GlobalId`, or `id` with `key`), then one column per value path of `columns` (`Name`, `type.Name`, `Pset_WallCommon.FireRating`), each cell the value the path reads as text. Refuses with `invalid-selector` a query or path that does not parse, `invalid-value` an unknown format or key, and `wrong-entity-type` an entity without a `GlobalId` in a table keyed by it. |
 | `TableImport ImportTable(byte[] data, string format = "csv", string? key = null, string @null = "", bool dryRun = false)` | Apply a table back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one; a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. Any refusal means nothing was written, as does `dryRun`. |
+| `ToolOutcome RunTool(string name, IReadOnlyDictionary<string, object?>? arguments = null, byte[]? data = null, IfcModel? other = null)` | Run a tool that takes a whole model (#801) by name with named arguments. |
 | `RemovalReport Purge(IEnumerable<string>? classes = null, bool includeRoots = false, bool includeOwnerHistory = false, bool dryRun = false)` | Remove unreferenced entities as one checked transaction. Without `classes`, every resource entity no `IfcRoot` reaches (nor annotates something reached); with them, the entities of those classes (subtypes included) nothing references, an `IfcRoot` only with `includeRoots`. The owner history stays unless `includeOwnerHistory`. |
 | `LengthUnitReport ConvertLengthUnit(string target, bool areaAndVolume = true, bool removeReplacedUnits = true, bool dryRun = false)` | Convert the model's length unit to `target` (#469): an SI `METRE` with any prefix (`MILLIMETRE`, `MILLI METRE`) or `inch`, `foot`, `yard`, `mile`, `US survey foot`. Every length, area and volume value the release declares as one is rescaled, as one checked transaction; values with a unit of their own keep it. With `dryRun` nothing changes. |
 | `double ConvertUnitValue(double value, ulong from, ulong to)` | Convert `value` from unit entity `from` to unit entity `to` of this model (an `IfcSIUnit`, `IfcConversionBasedUnit` or `IfcDerivedUnit`). |

@@ -45,6 +45,31 @@ public class ToolTests
         Assert.Equal(15, model.RunTool("export-cobie", With(("format", "csv"))).Files.Count);
     }
 
+    [Fact]
+    public void TheDocumentedCalls()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.CascadeIfc4));
+        using var structure = IfcModel.Parse(Fixtures.Bytes(Fixtures.CascadeIfc4));
+        var costs = Encoding.UTF8.GetBytes("Index,Name,Unit,Quantity,Value\n1,Transport,h,2.5,80\n");
+
+        // docs:snippet dotnet-tools
+        var handover = model.RunTool("export-cobie");
+        foreach (var note in handover.Report.Notes) // what it still lacks
+        {
+            System.Console.WriteLine($"{note.Code}: {note.Message}");
+        }
+        var workbook = handover.Files["cobie.xlsx"];
+
+        model.RunTool("import-costs", data: costs);
+        model.RunTool("merge", other: structure);
+        var migrated = model.RunTool("migrate", new Dictionary<string, object?> { ["to"] = "ifc4x3" });
+        // docs:end
+
+        Assert.Equal((byte)'P', workbook[0]);
+        Assert.True(migrated.Report.Applied);
+        Assert.Equal("IFC4X3", model.Schema);
+    }
+
     [Theory]
     [InlineData("fly", null, "invalid-value")]
     [InlineData("move", "speed", "invalid-value")]

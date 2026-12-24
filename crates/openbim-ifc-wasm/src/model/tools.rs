@@ -182,7 +182,7 @@ impl IfcModel {
             unchecked_param_type = "ToolArgumentsOf<keyof ToolArguments> | undefined"
         )]
         args: &JsValue,
-        data: Option<Vec<u8>>,
+        #[wasm_bindgen(unchecked_param_type = "Uint8Array | undefined")] data: Option<Vec<u8>>,
     ) -> Result<JsValue, JsValue> {
         self.tool(name, args, data.as_deref(), None)
     }

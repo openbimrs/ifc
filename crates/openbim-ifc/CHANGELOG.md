@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#490)
+
+- Feature `alignment-design`: `alignment_design::create_alignment` writes an alignment from its points of intersection, `read_design` and `update_alignment` change one, and `represent_alignment` derives the geometry of any layouts.
+
+Semver: minor (additive).
+
 ### Added (#482)
 
 - Feature `generate`: `generate::wall`, `slab`, `door`, `window` and `railing` give an element the shape its parameters describe, with the layer set usage of walls and slabs. Running one again replaces the shape.

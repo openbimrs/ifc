@@ -67,6 +67,29 @@ test("files, data and other models cross", { skip: !enabled }, () => {
   assert.equal(added.report.applied, true);
 });
 
+test("the documented calls", { skip: !enabled }, () => {
+  const model = IfcModel.parse(bytes);
+  const structure = IfcModel.parse(bytes);
+  const costs = new TextEncoder().encode(
+    "Index,Name,Unit,Quantity,Value\n1,Transport,h,2.5,80\n",
+  );
+  const console = { log() {} };
+  // docs:snippet js-tools
+  const handover = model.runTool("export-cobie", { format: "xlsx" });
+  for (const note of handover.report.notes) {
+    console.log(note.code, note.entities, note.message); // what it still lacks
+  }
+  const workbook = handover.files[0].data; // a Uint8Array
+
+  model.runTool("import-costs", { name: "Estimate" }, costs);
+  model.runToolWith("merge", structure);
+  const { report } = model.runTool("migrate", { to: "ifc4x3" });
+  // docs:end
+  assert.equal(new TextDecoder().decode(workbook.slice(0, 2)), "PK");
+  assert.equal(report.applied, true);
+  assert.equal(model.schema, "IFC4X3");
+});
+
 test("refusals have their code", { skip: !enabled }, () => {
   const model = IfcModel.parse(bytes);
   throwsCode(() => model.runTool("fly"), "invalid-value");

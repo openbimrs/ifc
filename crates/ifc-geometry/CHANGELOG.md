@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#470)
+
+- `measure_product` gives exact volumes and areas for pipes: extruded hollow circles, and swept disks along lines and arcs. Needs `axiolid-mesh-compile` 0.3.67.
+
+Semver: patch.
+
 ### Fixed (#470)
 
 - `measure_product` refused bent pipes and handrails, whose triangles seen nearly edge-on the projection rejects (axiolid/kernel#564).

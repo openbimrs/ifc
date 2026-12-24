@@ -708,7 +708,7 @@ class IfcModel(ModelAccess):
         if isinstance(data, str):
             data = data.encode("utf-8")
         native = None if other is None else other._native
-        wire, files = self._native.run_tool(name, arguments, data, native)
+        wire, files = _native.run_tool(self._native, name, arguments, data, native)
         report: ToolReport = domains._from_wire(wire)
         return report, dict(zip(report.files, files))
 

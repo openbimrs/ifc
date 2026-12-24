@@ -33,7 +33,7 @@ class Tools(unittest.TestCase):
         model = house()
         report, files = model.run_tool("split")
         self.assertEqual(tuple(files), report.files)
-        part = openbim_ifc.parse(files[report.files[0]])
+        part = IfcModel.parse(files[report.files[0]])
         self.assertGreater(len(part), 0)
         joined, _ = part.run_tool("merge", other=model)
         self.assertEqual(joined.tool, "merge")
@@ -49,6 +49,25 @@ class Tools(unittest.TestCase):
         self.assertEqual(cost.values[-1].amount, 200.0)
         _, files = model.run_tool("export-cobie", format="csv")
         self.assertEqual(len(files), 15)
+
+    def test_the_documented_calls(self) -> None:
+        model = house()
+        structure = house()
+        costs = b"Index,Name,Unit,Quantity,Value\n1,Transport,h,2.5,80\n"
+        print = lambda *_: None  # noqa: A001, E731
+        # docs:snippet py-tools
+        report, files = model.run_tool("export-cobie", format="xlsx")
+        for note in report.notes:  # what the handover still lacks
+            print(note.code, note.entities, note.message)
+        workbook = files["cobie.xlsx"]
+
+        model.run_tool("import-costs", data=costs, name="Estimate")
+        model.run_tool("merge", other=structure)
+        report, _ = model.run_tool("migrate", to="ifc4x3")
+        # docs:end
+        self.assertEqual(workbook[:2], b"PK")
+        self.assertTrue(report.applied)
+        self.assertEqual(model.schema, "IFC4X3")
 
     def test_refusals_have_their_code(self) -> None:
         model = house()
