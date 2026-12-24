@@ -68,7 +68,8 @@ pub use index::{Referrer, ReverseIndex};
 pub use lazy::EntitySource;
 pub use model::Model;
 pub use mutation::{
-    Applied, Conflict, Edit, History, HistoryError, Inverse, InverseError, Restored, Transaction,
+    Applied, BaseCheck, Conflict, Edit, Fingerprint, History, HistoryError, Inverse, InverseError,
+    ModelPatch, PatchBase, PatchError, PlacedEntity, Restored, Transaction,
 };
 pub use traverse::{breadth_first, depth_first, find_cycle, Budget, Stop, Walk};
 pub use value::{EntityId, Value};

@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#708)
+
+- `ModelPatch`: the instances a change adds, changes and removes, from two versions (`between`) or a recorded change (`recorded`), and `Model::apply_patch`, which makes the first version the second, file order included. A patch that does not fit its base is a typed `PatchError` and changes nothing.
+- `Fingerprint`: a platform-independent hash of an entity, a header or a model.
+
+Semver: minor (additive).
+
 ### Added (#601)
 
 - `Model::remove_many` removes many entities in one pass over the file order, the type buckets and the reverse index, with the result of `remove` for each in turn. A run of `Edit::Remove` in a `Transaction` uses it, and undo and redo restore a batch in one pass: 10,000 walls of 100,000 commit in 0.36 s instead of 83 s ([baseline](https://github.com/openbimrs/ifc/blob/main/benchmarks/baseline.md)).

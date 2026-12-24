@@ -18,6 +18,10 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive).
 
+### Added (#708)
+
+- `ModelPatch`, `Model::apply_patch`, `write_patch` and `read_patch`: carry a change to another copy of a model.
+
 ### Changed (#535)
 
 - `validate` checks INVERSE cardinality by default, as `ifc-validate` does.

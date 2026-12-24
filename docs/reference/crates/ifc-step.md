@@ -32,6 +32,7 @@ substrate and `ifc_model::Model` plus IFC codec detection and I/O policy.
 | `error` | STEP-specific failure modes, `ReadFailure` |
 | `location` | Lines, columns and quotes of the source: `SyntaxLocation`, diagnostics |
 | `parser` | Generic exchange to IFC record model |
+| `patch` | The text form of a `ifc_model::ModelPatch`: `write_patch`, `read_patch` |
 | `writer` | IFC record model to physical file |
 
 ## Depends on
