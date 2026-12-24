@@ -150,6 +150,7 @@ mod graph {
     /// windows on its sections: its payload is 1.2. A tube along an offset
     /// run continued to the offset's ends, which the kernel measures (#433),
     /// holds stations at the basis's ends: its payload is 1.3.
+    #[cfg(feature = "ifc4x3")]
     #[test]
     fn a_payload_with_a_seam_window_is_wire_format_1_1() {
         let path = format!(
