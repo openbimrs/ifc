@@ -363,6 +363,7 @@ fn a_malformed_stated_unit_is_refused() {
 
 /// A published property that states a temperature difference converts by the
 /// unit's factor alone; an absolute temperature by the affine rule (#674).
+#[cfg(feature = "property-catalog")]
 #[test]
 fn a_temperature_difference_takes_no_celsius_offset() {
     let mut model = model(
