@@ -11,6 +11,12 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+### Added (#734)
+
+- `doctor`: compare models with a reference, report what is wrong and which fixes fit, and write a fixed model with `--fix`.
+
+Semver: minor (additive).
+
 ### Added (#471)
 
 - `patch extract`, `patch split` and `patch merge`: keep selected elements, write a model for each storey, and join models.

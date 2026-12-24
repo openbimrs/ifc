@@ -18,11 +18,11 @@
 
 #![cfg(feature = "recipe")]
 
-mod context_origin;
+pub(crate) mod context_origin;
 mod extract;
 mod frames;
 mod global_ids;
-mod links;
+pub(crate) mod links;
 mod merge;
 mod move_model;
 
@@ -188,7 +188,7 @@ impl From<GeometryError> for RecipeError {
 }
 
 /// The table of the release the header declares.
-fn declared(model: &Model) -> Result<&'static Schema, RecipeError> {
+pub(crate) fn declared(model: &Model) -> Result<&'static Schema, RecipeError> {
     let token = model.header().schema_token().unwrap_or_default();
     SchemaVersion::from_header_token(token)
         .and_then(|version| for_version(version).ok())
@@ -198,7 +198,7 @@ fn declared(model: &Model) -> Result<&'static Schema, RecipeError> {
 }
 
 /// The slot of `attribute` in `entity`, `None` when the release lacks it.
-fn slot(schema: &Schema, entity: &str, attribute: &str) -> Option<usize> {
+pub(crate) fn slot(schema: &Schema, entity: &str, attribute: &str) -> Option<usize> {
     schema
         .attribute_names(entity)
         .iter()
@@ -206,6 +206,6 @@ fn slot(schema: &Schema, entity: &str, attribute: &str) -> Option<usize> {
 }
 
 /// Every entity of `class` and its subtypes, in file order.
-fn all(model: &Model, schema: &Schema, class: &str) -> Vec<EntityId> {
+pub(crate) fn all(model: &Model, schema: &Schema, class: &str) -> Vec<EntityId> {
     crate::ids_of_type_including_subtypes(model, schema, class)
 }

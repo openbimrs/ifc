@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#734)
+
+- Feature `doctor`, module `doctor`: what is wrong with a valid model, on its own or beside a reference model. `Survey::of` measures a model from placements and stated values, `examine` and `compare` give `Diagnosis` values with a stable code, typed measurements and the `Fix`es that fit, and `Fix::apply` runs one as a recipe.
+
+Semver: minor (additive).
+
 ### Fixed (#471)
 
 - `apply_append` shares a material layer, profile or constituent with the target only together with its set. An equal layer in a set that was not equal became part of two sets, which IFC forbids.
