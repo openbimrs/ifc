@@ -80,6 +80,21 @@ fn every_concrete_profile_family_has_an_executable_disposition() {
     assert_eq!(actual, expected, "profile disposition drift");
 }
 
+/// A section moved so that its bounding box is centred, without the move
+/// (#747; `section_anchors.rs` measures where it lies).
+fn section_named(model: &Model, type_name: &str) -> Profile {
+    match profile_named(model, type_name) {
+        Profile::Derived { basis, transform } => {
+            assert_eq!(
+                transform.matrix2,
+                axiolid_core::Transform2::IDENTITY.matrix2
+            );
+            *basis
+        }
+        other => panic!("{type_name} is not centred: {other:?}"),
+    }
+}
+
 /// The I-section keeps its fillet radius and flange edge radius.
 ///
 /// These are exactly the values the kernel could not hold before: an I-beam
@@ -172,7 +187,7 @@ fn an_l_section_keeps_both_legs_and_its_radii() {
         fillet_radius,
         edge_radius,
         ..
-    }) = profile_named(&model(), "IFCLSHAPEPROFILEDEF")
+    }) = section_named(&model(), "IFCLSHAPEPROFILEDEF")
     else {
         panic!("an L profile must lower to SectionProfile::L");
     };
@@ -207,7 +222,7 @@ fn each_parameterized_family_reaches_its_own_variant() {
         }
         other => panic!("T lowered as {other:?}"),
     }
-    match profile_named(&m, "IFCUSHAPEPROFILEDEF") {
+    match section_named(&m, "IFCUSHAPEPROFILEDEF") {
         Profile::Section(SectionProfile::U {
             flange_width,
             edge_radius,
@@ -218,15 +233,20 @@ fn each_parameterized_family_reaches_its_own_variant() {
         }
         other => panic!("U lowered as {other:?}"),
     }
-    match profile_named(&m, "IFCCSHAPEPROFILEDEF") {
+    match section_named(&m, "IFCCSHAPEPROFILEDEF") {
         Profile::Section(SectionProfile::C { girth, .. }) => {
             assert!((girth - 0.020).abs() < 1e-9, "C keeps its girth");
         }
         other => panic!("C lowered as {other:?}"),
     }
     match profile_named(&m, "IFCZSHAPEPROFILEDEF") {
-        Profile::Section(SectionProfile::Z { flange_width, .. }) => {
-            assert!((flange_width - 0.075).abs() < 1e-9);
+        Profile::Section(SectionProfile::Z {
+            flange_width,
+            web_thickness,
+            ..
+        }) => {
+            // The neutral flange is measured from the web (#747).
+            assert!((flange_width + web_thickness - 0.075).abs() < 1e-9);
         }
         other => panic!("Z lowered as {other:?}"),
     }
@@ -243,7 +263,7 @@ fn a_trapezium_keeps_its_negative_top_offset() {
         top_x,
         top_offset,
         ..
-    }) = profile_named(&model(), "IFCTRAPEZIUMPROFILEDEF")
+    }) = section_named(&model(), "IFCTRAPEZIUMPROFILEDEF")
     else {
         panic!("a trapezium must lower to SectionProfile::Trapezium");
     };

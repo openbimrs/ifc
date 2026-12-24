@@ -2,8 +2,19 @@
 //!
 //! Every value arrives in metres and radians from
 //! [`crate::input::profile::describe_profile`]; this module renames fields
-//! and nothing else. `Position` is applied by the caller, uniformly for every
+//! and accounts for the two conventions the neutral sections do not share
+//! with IFC (#747). `Position` is applied by the caller, uniformly for every
 //! family.
+//!
+//! - **Origin.** IFC puts it at the centre of the bounding box of every
+//!   section. The neutral L and trapezium have a corner there and the U and C
+//!   the back of the web, so [`centre`] says where the IFC origin lies in the
+//!   neutral outline, for the caller to move it.
+//! - **A Z's flange.** IFC's `FlangeWidth` is measured over the web, the
+//!   neutral `flange_width` from it.
+//!
+//! The neutral conventions are those of `axiolid-construct` 0.4
+//! (axiolid/kernel#541); `tests/section_anchors.rs` measures every family.
 
 use axiolid_profile::{CircleProfile, EllipseProfile, Profile, RectangleProfile, SectionProfile};
 
@@ -176,7 +187,8 @@ pub(super) fn parameterized(
             edge_radius,
         } => Profile::Section(SectionProfile::Z {
             depth,
-            flange_width,
+            // From the web's face; see the module docs.
+            flange_width: outstand(description, flange_width, web_thickness)?,
             web_thickness,
             flange_thickness,
             fillet_radius,
@@ -215,6 +227,42 @@ pub(super) fn parameterized(
 }
 
 /// A rectangle, rounded rectangle or rectangular hollow section.
+/// How far a Z's flange reaches beyond its web.
+fn outstand(description: &ProfileDescription, flange: f64, web: f64) -> GeometryResult<f64> {
+    if flange > web {
+        return Ok(flange - web);
+    }
+    Err(GeometryError::Degenerate {
+        entity: description.entity,
+        type_name: description.type_name.clone(),
+        detail: format!("FlangeWidth {flange} m does not reach beyond WebThickness {web} m"),
+    })
+}
+
+/// Where the centre of the section's bounding box lies in the neutral
+/// outline: the point IFC puts at the origin. `None` when it is there already.
+pub(super) fn centre(parameters: &ProfileParameters) -> Option<[f64; 2]> {
+    Some(match *parameters {
+        ProfileParameters::LShape { depth, width, .. } => {
+            [width.unwrap_or(depth) / 2.0, depth / 2.0]
+        }
+        ProfileParameters::UShape { flange_width, .. } => [flange_width / 2.0, 0.0],
+        ProfileParameters::CShape { width, .. } => [width / 2.0, 0.0],
+        // The top edge may overhang the bottom one on either side.
+        ProfileParameters::Trapezium {
+            bottom_x_dim,
+            top_x_dim,
+            y_dim,
+            top_x_offset,
+        } => {
+            let left = top_x_offset.min(0.0);
+            let right = bottom_x_dim.max(top_x_offset + top_x_dim);
+            [(left + right) / 2.0, y_dim / 2.0]
+        }
+        _ => return None,
+    })
+}
+
 fn rectangle(
     x: f64,
     y: f64,
