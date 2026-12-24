@@ -164,3 +164,21 @@ fn a_migration_says_what_does_not_carry_over() {
     let valid = run(&["validate", &path]);
     assert_eq!(valid.code, 0, "{}", valid.stdout);
 }
+
+#[test]
+fn a_far_shape_is_brought_near() {
+    let output = scratch("patch-absolute").join("out.ifc");
+    let path = output.display().to_string();
+    let file = fixture(HOUSE);
+    let near = run(&["patch", "absolute-coordinates", &file, "-o", &path]);
+    assert_eq!(near.code, 0, "{}", near.stderr);
+    let wrong = run(&[
+        "patch",
+        "absolute-coordinates",
+        &file,
+        "--beyond",
+        "0",
+        "--dry-run",
+    ]);
+    assert_eq!(wrong.code, 2, "{}", wrong.stdout);
+}

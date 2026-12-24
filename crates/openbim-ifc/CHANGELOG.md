@@ -12,6 +12,10 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#471)
+
+- `recipe::reset_absolute_coordinates`: shapes written in far-off coordinates get near ones, and a placement that keeps them where they are.
+
 ### Added (#477)
 
 - Feature `cobie`: `cobie::export` writes a model as the 15 sheets of COBie 2.4 from `Contact` to `Attribute`, and `Cobie::check` names what they lack by the rules of the format's own checker, for a design or a construction handover. What the model does not state is `n/a`, never a default.
