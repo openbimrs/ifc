@@ -1,4 +1,5 @@
-//! Per-item meshes: one gross mesh for each leaf item of a Body (#656).
+//! Per-item meshes: one mesh for each leaf item of a Body, gross (#656) or
+//! with the host's openings subtracted (#665).
 
 use axiolid_contracts::ExecutionOptions;
 use axiolid_mesh_compile_contract::MeshCompiler;
@@ -6,9 +7,10 @@ use axiolid_model::GeometryNode;
 use ifc_model::{EntityId, Model};
 
 use super::{refused, MeshClosure, Tolerance, TriMesh};
-use crate::error::GeometryResult;
+use crate::error::{GeometryError, GeometryResult};
 use crate::lower::items::lower_product_leaves;
-use crate::lower::LoweringSession;
+use crate::lower::net::items::lower_product_net_leaves;
+use crate::lower::{LoweringSession, NetOptions};
 use crate::units;
 
 /// One leaf item of a product's Body, meshed on its own (#656).
@@ -130,4 +132,130 @@ pub fn compile_product_item_meshes_with<B: MeshCompiler>(
         })
         .collect::<GeometryResult<Vec<_>>>()
         .map(Some)
+}
+
+fn type_name(model: &Model, id: EntityId) -> String {
+    model
+        .get(id)
+        .map_or_else(String::new, |entity| entity.type_name.to_string())
+}
+
+/// The leaf items of a product's Body with its openings subtracted (#665).
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct ItemNetMeshes {
+    /// One mesh per leaf, in the order [`compile_product_item_meshes_with`]
+    /// gives; one the openings leave nothing of is an empty mesh.
+    pub items: Vec<ItemMesh>,
+    /// The openings subtracted, in ascending id: each from every item. Empty
+    /// when none void the product.
+    pub openings: Vec<EntityId>,
+    /// The openings the Body already carries, in ascending id, when `options`
+    /// take them as applied.
+    pub taken_as_applied: Vec<EntityId>,
+}
+
+/// Mesh each leaf item of a product's net Body on its own (#665).
+///
+/// Uses [`default_backend`](super::default_backend);
+/// [`compile_product_item_meshes_net_with`] takes your own.
+///
+/// # Errors
+///
+/// As [`compile_product_item_meshes_net_with`].
+#[cfg(feature = "compile-reference-backend")]
+pub fn compile_product_item_meshes_net(
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ItemNetMeshes>> {
+    compile_product_item_meshes_net_with(
+        &super::default_backend(),
+        model,
+        product,
+        options,
+        tolerance,
+    )
+}
+
+/// Mesh each leaf item of a product's Body, every voiding opening subtracted
+/// from each, with a caller-supplied backend.
+///
+/// The leaves, their order and `Ok(None)` are those of
+/// [`compile_product_item_meshes_with`]; without openings so are the meshes.
+/// The openings, their order and the frame they are cut in are those of
+/// [`compile_product_mesh_net_with`](super::compile_product_mesh_net_with),
+/// so for disjoint items the volumes sum to the net mesh's.
+///
+/// # Errors
+///
+/// All or nothing, as [`compile_product_item_meshes_with`]. An opening that
+/// cannot be lowered or cut is [`GeometryError::OpeningNotSubtracted`] naming
+/// it. A leaf that bounds no volume is refused naming the item once there is
+/// an opening to cut: `Degenerate` for a curve or point, `Unsupported` for a
+/// surface. A leaf the backend refuses gross is refused as the gross path
+/// refuses it.
+pub fn compile_product_item_meshes_net_with<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ItemNetMeshes>> {
+    let scale = units::resolve(model)?;
+    let mut session = LoweringSession::new(model, &scale);
+    let Some(net) = lower_product_net_leaves(&mut session, product, options)? else {
+        return Ok(None);
+    };
+    let mut items = Vec::with_capacity(net.leaves.len());
+    if !net.leaves.is_empty() {
+        let mut roots: Vec<_> = net.leaves.iter().map(|leaf| leaf.root()).collect();
+        roots.sort();
+        roots.dedup();
+        let lowered = session.finish_roots(roots)?;
+        let (graph, provenance) = (&lowered.graph, &lowered.provenance);
+        let compile = ExecutionOptions::new(tolerance);
+        for leaf in net.leaves {
+            let outcome = backend
+                .compile_mesh_reported(graph, leaf.root(), &compile)
+                .map_err(|error| {
+                    // The leaf alone first, then the first cut that fails.
+                    match backend.compile_mesh_reported(graph, leaf.gross.root, &compile) {
+                        Err(error) => return refused(product, error, provenance),
+                        Ok(gross) if gross.closure == MeshClosure::Surface => {
+                            return GeometryError::Unsupported {
+                                entity: leaf.gross.item,
+                                type_name: type_name(model, leaf.gross.item),
+                                detail:
+                                    "an opening is subtracted from a solid, and this item is a \
+                                         surface",
+                            }
+                        }
+                        Ok(_) => {}
+                    }
+                    for (opening, step) in net.openings.iter().zip(&leaf.steps) {
+                        if let Err(error) = backend.compile_mesh(graph, *step, &compile) {
+                            return GeometryError::OpeningNotSubtracted {
+                                host: product,
+                                opening: *opening,
+                                cause: Box::new(refused(*opening, error, provenance)),
+                            };
+                        }
+                    }
+                    refused(product, error, provenance)
+                })?;
+            items.push(ItemMesh {
+                item: leaf.gross.item,
+                mapped_by: leaf.gross.mapped_by,
+                mesh: outcome.mesh,
+                closure: outcome.closure,
+            });
+        }
+    }
+    Ok(Some(ItemNetMeshes {
+        items,
+        openings: net.openings,
+        taken_as_applied: net.taken_as_applied,
+    }))
 }

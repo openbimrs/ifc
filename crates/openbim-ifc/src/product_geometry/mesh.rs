@@ -40,8 +40,10 @@
 #![cfg(feature = "mesh")]
 
 use ifc_geometry::compile::{
-    compile_product_mesh_for_with, default_backend, MeshClosure, Tolerance,
+    compile_product_mesh_for_with, compile_product_mesh_net_with_options, default_backend,
+    MeshClosure, Tolerance,
 };
+pub use ifc_geometry::lower::LayerBody;
 use ifc_geometry::{
     geometric_products, products_world_transforms, units, GeometryError, GeometryResult,
     RepresentationPurpose, Transform,
@@ -73,6 +75,50 @@ pub struct ProductMesh {
     /// a surface model, a face, a trimmed surface), which has an area and
     /// no volume (#458). An empty mesh is [`MeshClosure::Unknown`].
     pub closure: MeshClosure,
+    /// The openings subtracted, in ascending id: empty for a gross mesh and
+    /// for a product none voids.
+    pub openings: Vec<EntityId>,
+    /// The openings the Body already carries, in ascending id, when a net
+    /// request takes a `Reference`-only opening as applied
+    /// ([`NetOptions`](ifc_geometry::lower::NetOptions)); empty otherwise.
+    pub taken_as_applied: Vec<EntityId>,
+}
+
+/// What [`product_meshes_with`] meshes. [`Default`] is [`product_meshes`]: the
+/// gross Body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ProductMeshOptions {
+    /// Which representation.
+    pub purpose: RepresentationPurpose,
+    /// Gross, or net of the product's openings (ADR 0014). Net is of the Body
+    /// only.
+    pub body: LayerBody,
+}
+
+impl Default for ProductMeshOptions {
+    fn default() -> Self {
+        Self {
+            purpose: RepresentationPurpose::Body,
+            body: LayerBody::Gross,
+        }
+    }
+}
+
+impl ProductMeshOptions {
+    /// Sets [`Self::purpose`].
+    #[must_use]
+    pub fn purpose(mut self, purpose: RepresentationPurpose) -> Self {
+        self.purpose = purpose;
+        self
+    }
+
+    /// Sets [`Self::body`].
+    #[must_use]
+    pub fn body(mut self, body: LayerBody) -> Self {
+        self.body = body;
+        self
+    }
 }
 
 /// The Body mesh of each of `products`, or, with `None`, of every product
@@ -107,6 +153,32 @@ pub fn product_meshes_for(
     products: Option<&[EntityId]>,
     purpose: RepresentationPurpose,
 ) -> Vec<(EntityId, GeometryResult<ProductMesh>)> {
+    product_meshes_with(
+        model,
+        products,
+        ProductMeshOptions::default().purpose(purpose),
+    )
+}
+
+/// [`product_meshes`] with [`ProductMeshOptions`]: another representation, or
+/// the net Body (#711).
+///
+/// With [`LayerBody::Net`] every opening that voids a product through
+/// `IfcRelVoidsElement` is subtracted from its Body and listed in
+/// [`ProductMesh::openings`]; the frame, the narrowing and the colour are those
+/// of the gross mesh, and a product without openings has exactly its gross
+/// positions. A product whose opening cannot be subtracted carries
+/// [`GeometryError::OpeningNotSubtracted`], never its gross mesh. Openings void
+/// solids: an open surface with an opening is refused.
+///
+/// Net of any purpose but the Body is [`GeometryError::Unsupported`] per
+/// product.
+pub fn product_meshes_with(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    options: ProductMeshOptions,
+) -> Vec<(EntityId, GeometryResult<ProductMesh>)> {
+    let ProductMeshOptions { purpose, body } = options;
     let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
     let scale = match units::resolve(model) {
         Ok(scale) => scale,
@@ -130,31 +202,56 @@ pub fn product_meshes_for(
         .into_iter()
         .map(|(product, world)| {
             let mesh = world.and_then(|world| {
-                let Some(compiled) = compile_product_mesh_for_with(
-                    &backend,
-                    model,
-                    product,
-                    purpose,
-                    Tolerance::MILLIMETRE,
-                )?
-                else {
+                let compiled = match body {
+                    LayerBody::Net(net) if purpose == RepresentationPurpose::Body => {
+                        compile_product_mesh_net_with_options(
+                            &backend,
+                            model,
+                            product,
+                            net,
+                            Tolerance::MILLIMETRE,
+                        )?
+                        .map(|net| (net.mesh, net.closure, net.openings, net.taken_as_applied))
+                    }
+                    LayerBody::Gross => compile_product_mesh_for_with(
+                        &backend,
+                        model,
+                        product,
+                        purpose,
+                        Tolerance::MILLIMETRE,
+                    )?
+                    .map(|gross| (gross.mesh, gross.closure, Vec::new(), Vec::new())),
+                    _ => {
+                        return Err(GeometryError::Unsupported {
+                            entity: product,
+                            type_name: model
+                                .get(product)
+                                .map_or_else(String::new, |entity| entity.type_name.to_string()),
+                            detail: "openings are subtracted from the Body representation only",
+                        })
+                    }
+                };
+                let Some((mesh, closure, openings, taken_as_applied)) = compiled else {
                     return Ok(ProductMesh {
                         world,
                         positions: Vec::new(),
                         indices: Vec::new(),
                         colour: colour(product),
                         closure: MeshClosure::Unknown,
+                        openings: Vec::new(),
+                        taken_as_applied: Vec::new(),
                     });
                 };
                 let to_local = Inverse::checked(model, product, &world)?;
-                let positions =
-                    to_local.narrow(compiled.mesh.positions.iter().map(|p| [p.x, p.y, p.z]));
+                let positions = to_local.narrow(mesh.positions.iter().map(|p| [p.x, p.y, p.z]));
                 Ok(ProductMesh {
                     world,
                     positions,
-                    indices: compiled.mesh.indices,
+                    indices: mesh.indices,
                     colour: colour(product),
-                    closure: compiled.closure,
+                    closure,
+                    openings,
+                    taken_as_applied,
                 })
             });
             (product, mesh)

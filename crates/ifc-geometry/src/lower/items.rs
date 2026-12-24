@@ -56,6 +56,17 @@ pub(crate) fn lower_product_leaves(
     else {
         return Ok(None);
     };
+    lower_product_leaves_in(session, product, world)
+}
+
+/// [`lower_product_leaves`] with the Body placed in `frame` instead of the
+/// product's world frame.
+pub(crate) fn lower_product_leaves_in(
+    session: &mut LoweringSession<'_>,
+    product: EntityId,
+    frame: Transform,
+) -> GeometryResult<Option<Vec<LeafRoot>>> {
+    let purpose = RepresentationPurpose::Body;
     let Some(representation) = select_product_representation(session.model(), product, purpose)?
     else {
         return Ok(None);
@@ -72,7 +83,7 @@ pub(crate) fn lower_product_leaves(
     let mut leaves = Vec::with_capacity(items.len());
     let mut stack = Vec::new();
     for item in items {
-        visit(session, item, world, &mut stack, &mut leaves)?;
+        visit(session, item, frame, &mut stack, &mut leaves)?;
     }
     Ok(Some(leaves))
 }

@@ -37,13 +37,16 @@ pub use colour::{
 #[cfg(feature = "mesh")]
 pub use curves::{product_curves, NonCurveItem, ProductCurves, ProductPolyline, SkippedItem};
 #[cfg(feature = "geometry-wire")]
-pub use graph::{product_graphs, ProductGraph};
+pub use graph::{product_graphs, product_net_graphs, ProductGraph, ProductNetGraph};
 #[cfg(all(feature = "material", feature = "mesh"))]
-pub use layer_meshes::{material_layer_meshes, LayerBody, MaterialLayerMesh, MaterialLayerMeshes};
+pub use layer_meshes::{material_layer_meshes, MaterialLayerMesh, MaterialLayerMeshes};
 #[cfg(feature = "material")]
 pub use layers::{material_layer_bounds, BoundedLayer, LayerBounds, LayerBoundsError};
 #[cfg(feature = "mesh")]
-pub use mesh::{product_meshes, product_meshes_for, ProductMesh};
+pub use mesh::{
+    product_meshes, product_meshes_for, product_meshes_with, LayerBody, ProductMesh,
+    ProductMeshOptions,
+};
 
 /// One product's world placement and selected Body representation.
 #[derive(Debug, Clone, PartialEq)]

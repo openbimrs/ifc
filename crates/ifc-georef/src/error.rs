@@ -87,6 +87,20 @@ pub enum GeorefError {
         /// The rejected scale.
         value: f64,
     },
+    /// A map coordinate to carry back into the project is not a number or is
+    /// infinite (#722).
+    NonFiniteCoordinate {
+        /// The coordinate operation.
+        operation: EntityId,
+        /// The coordinate's position: 0 easting, 1 northing, 2 height.
+        axis: usize,
+    },
+    /// The operation has no inverse: it maps the project onto a plane, a line
+    /// or a point, as one with a zero factor does (#722).
+    SingularOperation {
+        /// The coordinate operation.
+        operation: EntityId,
+    },
     /// The map unit is not a length unit this crate can reduce to metres.
     InvalidUnit {
         /// The unit entity.
@@ -273,6 +287,12 @@ impl std::fmt::Display for GeorefError {
             ),
             Self::DegenerateAxis { entity } => {
                 write!(f, "{entity} has a zero-length or non-finite map x axis")
+            }
+            Self::NonFiniteCoordinate { operation, axis } => {
+                write!(f, "{operation}: map coordinate {axis} is not finite")
+            }
+            Self::SingularOperation { operation } => {
+                write!(f, "{operation} has no inverse: it does not span three dimensions")
             }
             Self::InvalidScale { entity, value } => {
                 write!(f, "{entity} has invalid map scale {value}")

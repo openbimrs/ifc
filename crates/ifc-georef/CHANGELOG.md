@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#722)
+
+- `ProjectToMap::project_point` carries a map point back into project metres: the inverse of `map_point`, with the rotation, `Scale`, unit factors and the IFC4X3 per-axis factors undone. Refused with `GeorefError::NonFiniteCoordinate` and `GeorefError::SingularOperation`.
+
+Semver: patch (additive on `#[non_exhaustive]` types).
+
 ## [0.8.3] - 2026-11-09
 
 ### Added (#690)
