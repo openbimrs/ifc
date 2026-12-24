@@ -254,3 +254,56 @@ ENDSEC;\nEND-ISO-10303-21;\n"
         close(corner(closed).expect("a solid").value, 1.0 / 6.0, 1e-9);
     }
 }
+
+/// A tube bent into a full ring and cut in half, and two equal round bars that
+/// cross at 60 degrees: the shapes of two exact-boolean defects of the kernel
+/// (axiolid/kernel#137, #121), which did not show in these volumes.
+#[test]
+fn cut_rings_and_crossing_bars_have_their_volume() {
+    let text = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
+#1=IFCPROJECT('0YvctVUKr0kugbFTf53O01',$,'P',$,$,$,$,(#3),#2);
+#2=IFCUNITASSIGNMENT((#4,#5));
+#3=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#8,$);
+#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#5=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#7=IFCCARTESIANPOINT((0.,0.,0.));
+#8=IFCAXIS2PLACEMENT3D(#7,$,$);
+#9=IFCDIRECTION((0.,0.,1.));
+#12=IFCLOCALPLACEMENT($,#8);
+#20=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O20',$,'Ring',$,$,#12,#21,$,$);
+#21=IFCPRODUCTDEFINITIONSHAPE($,$,(#22));
+#22=IFCSHAPEREPRESENTATION(#3,'Body','CSG',(#23));
+#23=IFCBOOLEANRESULT(.DIFFERENCE.,#24,#30);
+#24=IFCREVOLVEDAREASOLID(#25,#8,#28,6.283185307179586);
+#25=IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,$,#26,0.4,0.4,0.05,$,$);
+#26=IFCAXIS2PLACEMENT2D(#27,$);
+#27=IFCCARTESIANPOINT((2.,0.));
+#28=IFCAXIS1PLACEMENT(#7,#29);
+#29=IFCDIRECTION((0.,1.,0.));
+#30=IFCBLOCK(#31,10.,10.,10.);
+#31=IFCAXIS2PLACEMENT3D(#32,$,$);
+#32=IFCCARTESIANPOINT((-5.,-5.,0.));
+#40=IFCBUILDINGELEMENTPROXY('0YvctVUKr0kugbFTf53O40',$,'Bars',$,$,#12,#41,$,$);
+#41=IFCPRODUCTDEFINITIONSHAPE($,$,(#42));
+#42=IFCSHAPEREPRESENTATION(#3,'Body','CSG',(#43));
+#43=IFCBOOLEANRESULT(.INTERSECTION.,#44,#47);
+#44=IFCEXTRUDEDAREASOLID(#45,#46,#9,10.);
+#45=IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.5);
+#46=IFCAXIS2PLACEMENT3D(#50,$,$);
+#47=IFCEXTRUDEDAREASOLID(#45,#48,#9,10.);
+#48=IFCAXIS2PLACEMENT3D(#51,#49,#29);
+#49=IFCDIRECTION((0.8660254037844386,0.,0.5));
+#50=IFCCARTESIANPOINT((0.,0.,-5.));
+#51=IFCCARTESIANPOINT((-4.330127018922193,0.,-2.5));
+ENDSEC;\nEND-ISO-10303-21;\n";
+    let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+    // Pappus: the section times the way of its centroid, half a turn.
+    let ring = measure(&model, 20, LayerBody::Gross);
+    let ring = ring.volume.expect("a volume");
+    close(ring.value, 0.07 * 2.0 * PI, 1e-3);
+    // Two cylinders of radius r crossing at an angle share 16 r^3 / (3 sin).
+    let bars = measure(&model, 40, LayerBody::Gross);
+    let bars = bars.volume.expect("a volume");
+    close(bars.value, 16.0 * 0.125 / (3.0 * 3f64.sqrt() / 2.0), 1e-2);
+}
