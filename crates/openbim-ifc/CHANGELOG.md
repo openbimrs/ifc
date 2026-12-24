@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#471)
+
+- Feature `recipe`, module `recipe`: changes to a whole model as one checked step each. `regenerate_global_ids` replaces the unusable `GlobalId`s or all of them. `move_model` moves the building, or the origin it is measured from with its map conversion and true north kept in step. `reset_context_origin` clears the contexts' `WorldCoordinateSystem`.
+
+Semver: minor (additive).
+
 ### Changed (#491)
 
 - `structural` links the release tables the build names, as the other domains do, not always all five.

@@ -142,6 +142,7 @@ and `.github/workflows/nix.yml` builds the flake.
 | `materials FILE [QUERY]` | The material definition of each selected entity, with its layers, profiles or constituents | `human`, `json` |
 | `cost FILE` | Every cost schedule as a tree of cost items, with values and totals | `human`, `json` |
 | `schedule FILE` | Every work schedule and work plan as a tree of tasks, with scheduled times | `human`, `json` |
+| `patch RECIPE FILE` | The whole model changed by one recipe: purged, with new GlobalIds, moved, or measured from another origin | STEP, ifcXML, ifcZIP; report `human`, `json` |
 | `convert-units IN OUT --unit UNIT` | The model in another length unit, every length, area and volume rescaled | STEP; report `human`, `json` |
 
 `openbim-ifc <command> --help` lists every option. Each command reads STEP or
@@ -462,6 +463,34 @@ parameter space IFC leaves undefined, refuses the run as `unsupported` with
 every such value listed, and nothing is written. The report goes to
 standard error, or with `--dry-run` to standard output while nothing is
 written.
+
+### patch
+
+```bash
+openbim-ifc patch purge model.ifc -o smaller.ifc
+openbim-ifc patch global-ids model.ifc -o fixed.ifc
+openbim-ifc patch move model.ifc --by 10,0,0 --turn 90 -o moved.ifc
+openbim-ifc patch origin model.ifc --at 512000,5648000,0 -o local.ifc
+openbim-ifc patch context-origin model.ifc --keep numbers -o reset.ifc
+```
+
+Changes the whole model by one recipe, into a new file or with `--in-place`
+over the input. A recipe does all of its work or refuses and writes nothing.
+It reports the entities it changed, and with `--dry-run` only reports.
+
+| Recipe | What it does |
+| --- | --- |
+| `purge` | Removes what no object uses; an unused owner history and unused contexts only with `--owner-history` |
+| `global-ids` | Replaces GlobalIds that are missing, malformed or used twice (the first entity keeps its own), or with `--all` every one |
+| `move` | Moves the building by metres, after turning it by degrees about the vertical through the origin. It ends up elsewhere on the map |
+| `origin` | Measures the model from another point. The building stays where it is on the map: the map conversion changes to match |
+| `context-origin` | Sets the `WorldCoordinateSystem` of the contexts to 0, 0, 0. `--keep numbers` leaves the placements alone, for an origin stated by mistake; `--keep positions` carries it into them |
+
+After a move every product is resolved again, and a product that did not
+follow refuses the run. A move leaves the latitude, longitude and elevation of
+`IfcSite` and the elevations of storeys as they are. `origin` refuses a map
+conversion held in IFC2X3 property sets. Every recipe is a function of
+`ifc::recipe` in the library.
 
 ## Exit codes
 

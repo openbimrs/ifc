@@ -30,6 +30,7 @@
 //! | `output` | Writing a model: the format a path implies, edits beside or over the input |
 //! | `report` | The changes and refusals of `edit` and `import-table` |
 //! | `validate`, `convert`, `info`, `psets`, `tree`, `lint`, `select`, `edit`, `convert_units` | One command each |
+//! | `patch` | The recipes that change a whole model |
 //! | `export` | Meshes through `gltf` and `obj`, one writer each |
 //! | `filter`, `log` | `--include`, `--exclude` and `--log-format` of `convert` and `export` |
 //! | `relations`, `materials`, `cost`, `schedule` | One read-only view each |
@@ -55,6 +56,7 @@ mod materials;
 #[cfg(feature = "mesh")]
 mod obj;
 mod output;
+mod patch;
 mod psets;
 mod relations;
 mod report;
@@ -92,6 +94,7 @@ fn main() -> ExitCode {
         cli::Command::Lint(args) => lint::run(&args, &mut out),
         cli::Command::Select(args) => select::run(&args, &mut out),
         cli::Command::ConvertUnits(args) => convert_units::run(&args, &mut out),
+        cli::Command::Patch(args) => patch::run(&args, &mut out),
         cli::Command::Edit(args) => edit::run(&args, &mut out),
         cli::Command::ExportTable(args) => table::run_export(&args, &mut out),
         cli::Command::ImportTable(args) => table::run_import(&args, &mut out),
