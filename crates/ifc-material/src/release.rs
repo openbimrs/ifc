@@ -24,6 +24,31 @@ use crate::{MaterialError, MaterialResult};
 /// index it: they ask the bound release for the attribute's position by
 /// name. `release_layout` tests pin it against the three bundled tables.
 pub(crate) const IFC4_LAYOUT: &[(&str, &[&str])] = &[
+    // What a material's styles stand in (#618).
+    ("IFCAXIS2PLACEMENT2D", &["Location", "RefDirection"]),
+    ("IFCAXIS2PLACEMENT3D", &["Location", "Axis", "RefDirection"]),
+    ("IFCCARTESIANPOINT", &["Coordinates"]),
+    (
+        "IFCGEOMETRICREPRESENTATIONCONTEXT",
+        &[
+            "ContextIdentifier",
+            "ContextType",
+            "CoordinateSpaceDimension",
+            "Precision",
+            "WorldCoordinateSystem",
+            "TrueNorth",
+        ],
+    ),
+    ("IFCSTYLEDITEM", &["Item", "Styles", "Name"]),
+    (
+        "IFCSTYLEDREPRESENTATION",
+        &[
+            "ContextOfItems",
+            "RepresentationIdentifier",
+            "RepresentationType",
+            "Items",
+        ],
+    ),
     ("IFCMATERIAL", &["Name", "Description", "Category"]),
     (
         "IFCMATERIALCLASSIFICATIONRELATIONSHIP",

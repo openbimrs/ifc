@@ -16,6 +16,11 @@ everything released before per-crate changelogs began.
 
 - `AuthorOp::PlaceProduct`: a product put where a 4x4 matrix says, relative to the world or to its parent placement, written as an orthonormal `IfcAxis2Placement3D` in the project's units (metres in an SI batch). What hangs from its placement follows, or keeps its place in the world with `PlacementChildren::Stay`; openings and other feature elements always follow. A shared placement is left to the products that share it. A matrix that scales, shears or mirrors is `InvalidPlacement`.
 
+### Added (#618, #619)
+
+- `library::contents`: each `IfcProjectLibrary` with its `IfcLibraryInformation`, the definitions it declares, the materials tied to a reference into it and the presentation styles those are drawn with, layer, profile and constituent sets included. A library declared twice, a definition two libraries declare, a reference into another or no library and dangling links are `LibraryAnomaly`s beside the result.
+- `material::create_material_styles` (from `ifc-material`): a material's section, elevation and shading styles in the contexts of their views.
+
 Semver: minor (additive).
 
 ### Changed (breaking) (#567)

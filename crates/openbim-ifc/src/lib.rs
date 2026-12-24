@@ -143,7 +143,9 @@ pub use ifc_schema as schema;
 mod declared_type;
 mod global_id;
 mod identity;
+// A project library is stated across four domains and read as one (#619).
 mod inverse_attribute;
+pub mod library;
 mod named_attribute;
 mod object_relations;
 mod subtype_query;
