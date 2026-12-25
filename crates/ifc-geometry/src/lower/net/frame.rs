@@ -59,8 +59,10 @@ use crate::input::context::representation_frame;
 use crate::input::openings::Voiding;
 use crate::input::product::Product;
 use crate::input::representation::RepresentationPurpose;
-use crate::lower::context::lower_product_representation_in;
-use crate::lower::{lower_product_representation, LoweringSession};
+use crate::lower::context::{
+    lower_product_representation_in, lower_product_representation_in_world,
+};
+use crate::lower::LoweringSession;
 use crate::transform::Transform;
 
 /// How deep a placement chain is walked before it is called malformed;
@@ -135,7 +137,9 @@ impl NetFrame {
                 RepresentationPurpose::Body,
                 Transform::identity(),
             ),
-            Self::World => lower_product_representation(session, host, RepresentationPurpose::Body),
+            Self::World => {
+                lower_product_representation_in_world(session, host, RepresentationPurpose::Body)
+            }
         }
     }
 
@@ -164,7 +168,7 @@ impl NetFrame {
                 ),
             },
             Self::World => {
-                lower_product_representation(session, opening, RepresentationPurpose::Body)
+                lower_product_representation_in_world(session, opening, RepresentationPurpose::Body)
             }
         }
     }
