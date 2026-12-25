@@ -7,6 +7,7 @@ use ifc_properties::{ExactPropertyError, PropertyError};
 
 use super::emit::emit;
 use super::plan::Planner;
+use crate::input_units::PropertyEditOptions;
 
 /// One edit of a property or quantity value, addressed by object, set name
 /// and property name. Names are compared exactly, as the resolver does.
@@ -222,6 +223,25 @@ pub enum PropertyEditFailure {
         /// The catalog edition the release reads, such as `IFC4X3 ADD2`.
         edition: String,
     },
+    /// A `GlobalId` derived from the batch seed that an entity the batch
+    /// leaves in the model already holds: the seed named an earlier batch's
+    /// records (#559). Draw one seed per batch (`fresh_seed`).
+    SeedReused {
+        /// The derived `GlobalId`.
+        global_id: String,
+        /// The entity holding it.
+        holder: EntityId,
+    },
+    /// A number given in SI could not be converted into the unit that
+    /// applies to it (`InputUnits::Si`, #487): the measure has no verified
+    /// unit, the model declares none, the unit has an offset, or the number
+    /// is not finite.
+    UnitConversion {
+        /// The measure wrapper as written, such as `IFCLENGTHMEASURE`.
+        measure: String,
+        /// Why.
+        error: ifc_properties::UnitConversionError,
+    },
     /// The planned transaction failed its preflight.
     Conflict(Vec<Conflict>),
 }
@@ -278,6 +298,14 @@ impl fmt::Display for PropertyEditFailure {
                 f,
                 "{set} is a catalog set and the {edition} catalog is not installed"
             ),
+            Self::SeedReused { global_id, holder } => write!(
+                f,
+                "GlobalId `{global_id}` derived from the batch seed is already held by {holder}; the seed names an earlier batch: draw one seed per batch"
+            ),
+            Self::UnitConversion { measure, error } => write!(
+                f,
+                "{measure} given in SI cannot be converted into the unit that applies: {error}"
+            ),
             Self::Conflict(conflicts) => write!(f, "the planned edit conflicts: {conflicts:?}"),
         }
     }
@@ -294,32 +322,66 @@ impl std::error::Error for PropertyEditError {}
 /// # Errors
 ///
 /// The first edit that cannot be planned, as a [`PropertyEditError`] naming
-/// its position.
+/// its position, and [`PropertyEditFailure::SeedReused`] when a `GlobalId`
+/// derived from `seed` is held by an entity the batch leaves in the model.
 pub fn stage_property_edits(
     model: &Model,
     edits: &[PropertyEdit],
+    seed: u128,
 ) -> Result<StagedPropertyEdits, PropertyEditError> {
-    let mut planner = Planner::new(model)?;
+    stage_property_edits_with(model, edits, seed, &PropertyEditOptions::default())
+}
+
+/// [`stage_property_edits`] with `options`: how numbers are read.
+///
+/// # Errors
+///
+/// As [`stage_property_edits`], and [`PropertyEditFailure::UnitConversion`]
+/// when `options` read numbers in SI and one cannot be converted.
+pub fn stage_property_edits_with(
+    model: &Model,
+    edits: &[PropertyEdit],
+    seed: u128,
+    options: &PropertyEditOptions,
+) -> Result<StagedPropertyEdits, PropertyEditError> {
+    let mut planner = Planner::new(model, options.input_units)?;
     for (index, edit) in edits.iter().enumerate() {
         planner
             .apply(index, edit)
             .map_err(|failure| PropertyEditError::at(index, failure))?;
     }
-    emit(planner)
+    emit(planner, seed)
 }
 
 /// Plan, stage and commit `edits` as one transaction: all of them or none.
 ///
 /// # Errors
 ///
-/// As [`stage_property_edits`], and [`PropertyEditFailure::Conflict`] when
-/// the planned transaction fails its preflight. The model is unchanged on
-/// every error.
+/// As [`stage_property_edits`] (including [`PropertyEditFailure::SeedReused`]
+/// when a `GlobalId` derived from `seed` is held by an entity the batch leaves
+/// in the model), and [`PropertyEditFailure::Conflict`] when the planned
+/// transaction fails its preflight. The model is unchanged on every error.
 pub fn apply_property_edits(
     model: &mut Model,
     edits: &[PropertyEdit],
+    seed: u128,
 ) -> Result<PropertyEditOutcome, PropertyEditError> {
-    let staged = stage_property_edits(model, edits)?;
+    apply_property_edits_with(model, edits, seed, &PropertyEditOptions::default())
+}
+
+/// [`apply_property_edits`] with `options`: how numbers are read.
+///
+/// # Errors
+///
+/// As [`apply_property_edits`], and [`PropertyEditFailure::UnitConversion`]
+/// when `options` read numbers in SI and one cannot be converted.
+pub fn apply_property_edits_with(
+    model: &mut Model,
+    edits: &[PropertyEdit],
+    seed: u128,
+    options: &PropertyEditOptions,
+) -> Result<PropertyEditOutcome, PropertyEditError> {
+    let staged = stage_property_edits_with(model, edits, seed, options)?;
     let applied = staged
         .transaction
         .commit(model)

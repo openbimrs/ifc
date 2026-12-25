@@ -11,6 +11,147 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-25
+
+### Added (#471)
+
+- `patch absolute-coordinates`: far-off coordinates out of the shapes, into the placements.
+
+### Added (#477)
+
+- `export-cobie FILE OUTPUT`: the COBie 2.4 handover sheets as a workbook or as CSV files, with what they lack reported; `--strict` fails the run on gaps.
+
+Semver: minor (additive).
+
+### Added (#466)
+
+- `patch migrate --to ifc2x3|ifc4|ifc4x3`: the model in another release, with what does not carry over listed.
+
+Semver: minor (additive).
+
+### Added (#475)
+
+- `import-plan` and `export-plan`: work schedules from and to Microsoft Project XML and Primavera P6 XML.
+
+Semver: minor (additive).
+
+### Added (#476)
+
+- `import-costs` and `export-costs`: cost schedules from and to CSV, TSV and XLSX tables.
+
+Semver: minor (additive).
+
+### Added (#734)
+
+- `doctor`: compare models with a reference, report what is wrong and which fixes fit, and write a fixed model with `--fix`.
+
+Semver: minor (additive).
+
+### Added (#471)
+
+- `patch extract`, `patch split` and `patch merge`: keep selected elements, write a model for each storey, and join models.
+
+Semver: minor (additive).
+
+### Added (#471)
+
+- `patch`: change the whole model by a recipe, `purge`, `global-ids`, `move`, `origin` or `context-origin`, into a new file or in place, with a dry run and a JSON report.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#754)
+
+- `edit --si` and `import-table --si` read numbers as SI values. The report says so in `input_units` and shows changes in the model's units.
+
+### Added (#473)
+
+- `convert` and `export` take `--include` and `--exclude` selectors, repeatable, and `--log-format json`. `convert` removes the other elements with what only they use.
+- `export` takes `--rotate`, `--offset`, `--center` and `--threads`. The thread count never changes the output.
+
+### Added (#460, #457)
+
+- `export IN OUT`: each product's mesh as glTF, GLB or OBJ, with its placement, name, `GlobalId` and colour. `--include` and `--exclude` choose products, `--gross` keeps openings, `--context` takes shapes from named representation contexts. A product that cannot be meshed is reported and the run exits 1.
+- Feature `mesh`, off by default, links the geometry backend `export` needs. A build without it refuses the command with `unsupported`.
+
+Semver: minor (additive).
+
+### Changed (#600)
+
+- Relationship listings build the reverse index once per run instead of once per object.
+
+Semver: patch.
+
+## [0.6.0] - 2026-10-28
+
+### Changed (#585)
+
+- A model without a declared, readable length unit now refuses each
+  product's placement or geometry with `invalid-model` instead of placing it
+  in metres.
+
+Semver: patch (behaviour fix; no signature changes).
+
+## [0.5.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.5.1] - 2026-10-28
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later`; the embedded or shipped catalog stays `CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.5.0] - 2026-10-27
+
+### Changed (#573)
+
+- `edit` and `import-table` draw their seed from the operating system's
+  generator and exit with kind `unsupported` if it refuses.
+
+Semver: patch.
+
+### Changed (#559)
+
+- `edit` and `import-table` derive the `GlobalId`s of the sets and
+  relationships they create from a seed drawn per run, no longer from the
+  file's next free id. Behaviour change: the output of `edit` and
+  `import-table` is no longer reproducible between runs; the same edit of
+  the same file gives new `GlobalId`s on each run.
+
+Semver: patch (commands, flags, exit codes and documents unchanged; only
+the `GlobalId`s of newly created records differ per run).
+
+### Added (#538, EXPRESS rules)
+
+- `validate --express FILE.exp` (repeatable, one file per release)
+  evaluates every WHERE, type and global rule of each file's release from
+  the EXPRESS text you supply. A file with no matching `--express` is
+  refused with the new kind `express-mismatch`; a file that does not parse
+  is `invalid-express`. Both exit 2.
+- The JSON summary gains `indeterminate`, always present; the human summary
+  adds it when `--express` is given. An indeterminate rule never fails the
+  run.
+
+Semver: minor (additive; exit codes keep their meaning).
+
+### Changed (#537)
+
+- `validate` also reports the `property.undeclared_member` and
+  `property.member_type` warnings for the members of a catalog set, when
+  the build carries the property catalog.
+
+Semver: no code change; patch when released.
+
 ## [0.4.0] - 2026-10-20
 
 ### Added (#469)
@@ -160,7 +301,12 @@ Semver: patch.
 
 Semver: a new crate, first release 0.1.0.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.4.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.6.1...HEAD
+[0.6.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.1
+[0.6.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.0
+[0.5.2]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.5.2
+[0.5.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.5.1
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.5.0
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.4.0
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.3.0
 [0.2.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.2.0

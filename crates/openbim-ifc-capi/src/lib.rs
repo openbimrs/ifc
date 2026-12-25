@@ -35,6 +35,7 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+mod alignments;
 mod attributes;
 mod authoring;
 mod buffer;
@@ -45,23 +46,34 @@ mod domains;
 mod edits;
 mod errors;
 mod geometry;
+mod governance;
 mod graph;
 mod header;
+mod history;
 mod ifczip;
 mod inverse;
+mod layers;
 mod model;
 mod open;
 mod options;
+mod patch;
 mod registry;
 mod relations;
 mod removal;
+mod resources;
+mod schedule;
+mod schema_info;
 mod selector;
 mod status;
+mod structural;
+mod styles;
 mod table;
 pub mod tape;
+mod tools;
 mod units;
 mod xml;
 
+pub use alignments::*;
 pub use attributes::*;
 pub use authoring::*;
 pub use checks::*;
@@ -71,19 +83,29 @@ pub use domains::*;
 pub use edits::*;
 pub use errors::*;
 pub use geometry::*;
+pub use governance::*;
 pub use graph::*;
 pub use header::*;
+pub use history::*;
 pub use ifczip::*;
 pub use inverse::*;
+pub use layers::*;
 pub use model::*;
 pub use open::*;
 pub use options::*;
+pub use patch::*;
 pub use relations::*;
 pub use removal::*;
+pub use resources::*;
+pub use schedule::*;
+pub use schema_info::*;
 pub use selector::*;
 pub use status::{OpenbimIfcStatus, OpenbimIfcVersion};
+pub use structural::*;
+pub use styles::*;
 pub use table::*;
 pub use tape::OpenbimIfcValueNode;
+pub use tools::*;
 pub use units::*;
 pub use xml::*;
 
@@ -104,6 +126,8 @@ mod geometry_tests;
 #[cfg(test)]
 mod graph_tests;
 #[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod inverse_tests;
 #[cfg(test)]
 mod plain_tests;
@@ -115,6 +139,8 @@ mod removal_tests;
 mod selector_tests;
 #[cfg(test)]
 mod table_tests;
+#[cfg(test)]
+mod tools_tests;
 #[cfg(test)]
 mod units_tests;
 

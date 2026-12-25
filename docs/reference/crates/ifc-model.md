@@ -11,7 +11,7 @@ The IFC entity graph: storage and structural queries, free of domain semantics a
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.3.1 (2026-10-02) |
+| Latest release | 0.4.9 (2026-12-25) |
 | Registries | [crates.io `ifc-model`](https://crates.io/crates/ifc-model) |
 | API documentation | [rustdoc](/api/rustdoc/ifc_model/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-model) |
 | Source | [`crates/ifc-model/`](https://github.com/openbimrs/ifc/tree/main/crates/ifc-model) |
@@ -29,25 +29,19 @@ serialization.
 
 ## Changes
 
-Latest release, 0.3.1 (2026-10-02):
+Latest release, 0.4.9 (2026-12-25):
 
-### Fixed
+### Added (#708)
 
-- `Model::type_histogram` no longer lists a type with a count of zero
-  after its last entity is removed (`remove`), retyped (`retype`) or
-  replaced under the same id by another type (`insert`). The emptied
-  type-index bucket is now dropped, so the histogram equals that of a
-  model rebuilt from the same entities (#106). `ids_of_type` was already
-  correct (an empty slice either way).
+- `ModelPatch`: the instances a change adds, changes and removes, from two versions (`between`) or a recorded change (`recorded`), and `Model::apply_patch`, which makes the first version the second, file order included. A patch that does not fit its base is a typed `PatchError` and changes nothing.
+- `Fingerprint`: a platform-independent hash of an entity, a header or a model.
 
-### Added
+Semver: minor (additive).
 
-- `tests/index_coherence_property.rs`: seeded random sequences of
-  `insert`, `push`, `remove`, `retype`, `set_attribute(s)` and committed,
-  refused and stale transactions, checked after every step against a
-  naive shadow store, a scan, a model rebuilt from scratch and an
-  independent reference walk for `ReverseIndex`; a refused transaction
-  must leave the model unchanged, revision included (#106). No new
-  dependency: a local SplitMix64 over fixed seeds keeps it deterministic.
+### Added (#601)
+
+- `Model::remove_many` removes many entities in one pass over the file order, the type buckets and the reverse index, with the result of `remove` for each in turn. A run of `Edit::Remove` in a `Transaction` uses it, and undo and redo restore a batch in one pass: 10,000 walls of 100,000 commit in 0.36 s instead of 83 s ([baseline](https://github.com/openbimrs/ifc/blob/main/benchmarks/baseline.md)).
+
+Semver: patch (additive).
 
 Full history: [`crates/ifc-model/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-model/CHANGELOG.md)

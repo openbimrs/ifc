@@ -28,6 +28,10 @@ const FIXTURE = path.resolve(
   "../../../../test/fixtures/synthetic-bindings/binding_geometry.ifc",
 );
 const bytes = readFileSync(FIXTURE);
+// Layered walls and slabs (#455): CavityWall (#36) is 5 m x 2.8 m.
+const layered = readFileSync(
+  path.resolve(here, "../../../../test/fixtures/synthetic-layers/material_layers.ifc"),
+);
 
 function near(actual, expected, what) {
   assert.equal(actual.length, expected.length, what);
@@ -105,6 +109,10 @@ DATA;
 #20=IFCLOCALPLACEMENT(#21,#2);
 #21=IFCLOCALPLACEMENT(#20,#2);
 #22=IFCWALL('1YvctVUKr0kugbFTf53O9L',$,'cyclic',$,$,#20,#4,$,$);
+#90=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#91=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#92=IFCUNITASSIGNMENT((#90,#91));
+#93=IFCPROJECT('3YvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,$,#92);
 ENDSEC;
 END-ISO-10303-21;
 `),
@@ -198,6 +206,22 @@ if (!mesh) {
     );
   });
 
+  test("measures are opt-in with the meshes: this build refuses them", () => {
+    const model = IfcModel.parse(bytes);
+    assert.throws(
+      () => model.productMeasures(),
+      (error) => error.name === "IfcError" && error.code === "feature-disabled",
+    );
+  });
+
+  test("layers are opt-in with the meshes: this build refuses them", () => {
+    const model = IfcModel.parse(layered);
+    assert.throws(
+      () => model.productLayerMeshes(),
+      (error) => error.code === "feature-disabled",
+    );
+  });
+
   test("curves are opt-in with the meshes: this build refuses them", () => {
     const model = IfcModel.parse(bytes);
     assert.throws(
@@ -223,7 +247,7 @@ if (!mesh) {
       // The lowest wire version the content needs: "1.0"; "1.1" when a
       // station carries a seam-snapping window, "1.2" when a run's sections do,
       // "1.3" when an offset run continues to a basis end the kernel measures,
-      // "1.4" when a polygonal bounded half-space clips.
+      // "1.4" when a polygonal bounded half-space clips, "1.5" when a graph holds a ruled surface (axiolid/kernel#402).
       console.log(product.typeName, format, version, Object.keys(graph.nodes.at(-1))[0]);
     }
     // docs:end
@@ -361,6 +385,85 @@ if (!mesh) {
     near(wall.transform, model.productPlacements([36n])[0].transform, "one placement");
   });
 
+  test("measures are metres with their source (#470)", () => {
+    const log = [];
+    const console = { log: (...args) => log.push(args) };
+    // docs:snippet js-geometry-measures
+    const model = IfcModel.parse(bytes);
+    for (const product of model.productMeasures()) {
+      if (product.volume === undefined) continue; // no solid, or refused
+      // source: "exact" from the boundary itself, or "tessellated" with the
+      // certified deviation of its triangles in metres.
+      const { value, source } = product.volume;
+      console.log(product.id, `${value.toFixed(3)} m³`, source);
+    }
+    // Less the openings that void it.
+    const [wall] = model.productMeasures([36n], true);
+    console.log(`${wall.footprintArea.value.toFixed(3)} m² seen from above`);
+    // docs:end
+    assert.deepEqual(log[0], [36n, "2.240 m³", "exact"]);
+    assert.deepEqual(log.at(-1), ["0.800 m² seen from above"]);
+    assert.deepEqual([wall.openings, wall.refusal, wall.undeclaredVolume], [[], undefined, undefined]);
+    assert.equal(wall.boundsMin.length, 3);
+    near([wall.boundsMax[2] - wall.boundsMin[2]], [2.8], "height");
+  });
+
+  test("a layered wall has a range per material layer (#700)", () => {
+    const log = [];
+    const console = { log: (...args) => log.push(args) };
+    const bytes = layered;
+    // docs:snippet js-geometry-layers
+    const model = IfcModel.parse(bytes);
+    for (const product of model.productLayerMeshes()) {
+      if (product.refusal) continue; // refusedLayer when one layer is why
+      // One positions and one indices array per product. In three.js:
+      // geometry.addGroup(layer.firstIndex, layer.indexCount, materialIndex)
+      for (const layer of product.layers) {
+        console.log(product.id, layer.material, layer.thickness, layer.indexCount / 3);
+      }
+    }
+    // docs:end
+    const rows = log.filter(([id]) => id === 36n);
+    assert.deepEqual(rows.map((row) => row[1]), [10n, 12n, undefined, 10n]);
+    near(rows.map((row) => row[2]), [0.115, 0.1, 0.04, 0.115], "thickness");
+
+    const opening = `#1000=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53O01',$,'Opening',$,$,#1001,#1004,$,.OPENING.);
+#1001=IFCLOCALPLACEMENT(#34,#1002);
+#1002=IFCAXIS2PLACEMENT3D(#1003,$,$);
+#1003=IFCCARTESIANPOINT((1500.,0.,0.));
+#1004=IFCPRODUCTDEFINITIONSHAPE($,$,(#1005));
+#1005=IFCSHAPEREPRESENTATION(#7,'Body','SweptSolid',(#1006));
+#1006=IFCEXTRUDEDAREASOLID(#1007,#1008,#1010,2100.);
+#1007=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,500.);
+#1008=IFCAXIS2PLACEMENT3D(#1009,$,$);
+#1009=IFCCARTESIANPOINT((0.,0.,0.));
+#1010=IFCDIRECTION((0.,0.,1.));
+#1011=IFCRELVOIDSELEMENT('3YvctVUKr0kugbFTf53O02',$,$,$,#36,#1000);
+`;
+    const text = layered.toString("utf8").replace("ENDSEC;\nEND-ISO", () => `${opening}ENDSEC;\nEND-ISO`);
+    const voided = IfcModel.parse(Buffer.from(text));
+    for (const [net, area] of [[false, 14], [true, 14 - 2.1]]) {
+      const [wall] = voided.productLayerMeshes([36n], net);
+      assert.ok(wall.positions instanceof Float32Array && wall.indices instanceof Uint32Array);
+      assert.deepEqual(wall.openings, net ? [1000n] : []);
+      for (const layer of wall.layers) {
+        let volume = 0;
+        const at = (k) => wall.positions.subarray(3 * wall.indices[k], 3 * wall.indices[k] + 3);
+        for (let k = layer.firstIndex; k < layer.firstIndex + layer.indexCount; k += 3) {
+          const [a, b, c] = [at(k), at(k + 1), at(k + 2)];
+          volume += a[0] * (b[1] * c[2] - b[2] * c[1]);
+          volume -= a[1] * (b[0] * c[2] - b[2] * c[0]);
+          volume += a[2] * (b[0] * c[1] - b[1] * c[0]);
+        }
+        assert.ok(Math.abs(volume / 6 - area * layer.thickness) < 1e-4, `${volume / 6}`);
+      }
+    }
+    assert.throws(
+      () => voided.productLayerMeshes(undefined, false, true),
+      (error) => error.code === "invalid-value",
+    );
+  });
+
   test("axis curves come as polylines relative to each product (#458)", () => {
     const log = [];
     const console = { log: (...args) => log.push(args) };
@@ -398,6 +501,20 @@ if (!mesh) {
     );
   });
 
+  test("meshes come from the contexts asked for (#457)", () => {
+    const model = IfcModel.parse(bytes);
+    const triangles = (contexts) =>
+      model.productMeshes([36n], undefined, contexts)[0].triangleCount;
+    assert.equal(triangles(["Plan", "Model"]), triangles(undefined));
+    assert.equal(triangles(["Plan"]), 0);
+    for (const slip of [["/"], "Model", [1]]) {
+      assert.throws(
+        () => triangles(slip),
+        (error) => error.name === "IfcError" && error.code === "invalid-value",
+      );
+    }
+  });
+
   test("meshes report their closure and select a representation (#458)", () => {
     const model = IfcModel.parse(bytes);
     assert.deepEqual(
@@ -407,6 +524,31 @@ if (!mesh) {
     for (const mesh of model.productMeshes(undefined, "Axis")) {
       assert.deepEqual([mesh.indices.length, mesh.refusal], [0, undefined]);
     }
+  });
+
+  test("a material set that agrees on a colour names its materials (#603)", () => {
+    const fixture = path.resolve(
+      here,
+      "../../../../test/fixtures/synthetic-colour/material_colour.ifc",
+    );
+    const twin =
+      "#900=IFCMATERIAL('Red twin',$,$);\n" +
+      "#901=IFCSTYLEDITEM($,(#27),$);\n" +
+      "#902=IFCSTYLEDREPRESENTATION(#6,'Style','Material',(#901));\n" +
+      "#903=IFCMATERIALDEFINITIONREPRESENTATION($,$,(#902),#900);\n";
+    const text = readFileSync(fixture, "utf8")
+      .replace("#127=IFCMATERIALLAYER(#31,", "#127=IFCMATERIALLAYER(#900,")
+      .replace("ENDSEC;\nEND-ISO", `${twin}ENDSEC;\nEND-ISO`);
+    const [material, multi] = IfcModel.parse(new TextEncoder().encode(text)).productMeshes([
+      58n,
+      125n,
+    ]);
+    assert.equal(material.colour.source, "material");
+    assert.deepEqual(material.colour.sourceMaterials, []);
+    assert.equal(multi.colour.source, "materialSet");
+    assert.equal(multi.colour.sourceMaterials.length, 2);
+    assert.equal(typeof multi.colour.sourceMaterials[0], "bigint");
+    assert.equal(multi.colourRefusal, undefined);
   });
 
   test("meshes carry the item, layer or material colour (#449)", () => {

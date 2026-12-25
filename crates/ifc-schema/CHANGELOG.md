@@ -12,6 +12,38 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-11-09
+
+### Changed
+
+- Requires `openbim-step` 0.11.4 (exact pin, as the workspace does), so it resolves together with `ifc-step` 0.6.5.
+
+Semver: patch.
+
+## [0.3.6] - 2026-11-04
+
+### Changed
+
+- Require `openbim-step` 0.11.3, the release ifc-step requires (#627).
+
+Semver: patch
+
+## [0.3.5] - 2026-10-28
+
+### Changed
+
+- Require `openbim-step` 0.11.2, the dual-licensed release
+  (`AGPL-3.0-or-later OR LicenseRef-Commercial`) (#583).
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.3.4] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
 ## [0.3.3] - 2026-10-20
 
 ### Added (#467)

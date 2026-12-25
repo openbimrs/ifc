@@ -5,12 +5,13 @@
 //! `SelectorIndex::plan_text_edits`: the value is read as the type of the
 //! attribute or property it writes, a value an entity already holds is
 //! left alone, and any refusal refuses the run with nothing written
-//! (exit 3). The edited model goes to `--output`, or over the input with
+//! (exit 3). With `--si` the numbers given are SI values, converted into the
+//! unit that applies (#754). The edited model goes to `--output`, or over the input with
 //! `--in-place`; `--dry-run` reports the plan and writes nothing.
 
 use std::io::Write;
 
-use ifc::selector::{value_text, Selector, SelectorIndex, TextEdit, ValuePath};
+use ifc::selector::{value_text, Selector, SelectorIndex, TextEdit, TextEditOptions, ValuePath};
 
 use crate::cli::EditArgs;
 use crate::error::{CliError, CliResult, Outcome};
@@ -43,10 +44,12 @@ pub(crate) fn run(args: &EditArgs, out: &mut impl Write) -> CliResult<Outcome> {
         selected: None,
         dry_run: args.output.dry_run,
         written: None,
+        si: args.si,
         changes: Vec::new(),
         refusals: Vec::new(),
     };
     let mut edits = Vec::new();
+    let seed = ifc::fresh_seed().map_err(|error| CliError::Unsupported(error.to_string()))?;
     let planned = {
         let index = SelectorIndex::new(&loaded.model, schema);
         let selected = index
@@ -58,7 +61,10 @@ pub(crate) fn run(args: &EditArgs, out: &mut impl Write) -> CliResult<Outcome> {
                 edits.push(TextEdit::new(*id, path.clone(), value.clone()));
             }
         }
-        index.plan_text_edits(&edits, &args.null)
+        let options = TextEditOptions::default()
+            .with_null(args.null.as_str())
+            .with_si(args.si);
+        index.plan_text_edits_with(&edits, &options, seed)
     };
     let plan = match planned {
         Ok(plan) => plan,

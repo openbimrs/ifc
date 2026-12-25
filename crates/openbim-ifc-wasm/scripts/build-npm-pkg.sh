@@ -11,7 +11,7 @@
 #   <out>/web/        --target web      ES module for a browser, no bundler
 #
 # from the default features (`@openbim/ifc`), and the same three under
-# <out>/mesh/ from the default features plus `mesh` and `graph`
+# <out>/mesh/ from the default features plus `mesh`, `graph` and `tools`
 # (`@openbim/ifc/mesh`, #369, #367), whose `productMeshes` links the
 # reference geometry backend and whose `productGeometry` the lowering
 # (ADR 0021). A consumer who never imports the mesh entry never downloads
@@ -108,19 +108,35 @@ bind() {
         return loader.then((load) => load(release, options));
     };
 }
+
+// Files by path (#491); appended by scripts/build-npm-pkg.sh.
+IfcModel.open = function open(path, options) {
+    let bytes;
+    try {
+        bytes = require("node:fs").readFileSync(path);
+    } catch (cause) {
+        const error = new Error(`cannot read file: ${cause.message}`);
+        error.name = "IfcError";
+        error.code = "io";
+        throw error;
+    }
+    return options === undefined ? IfcModel.parse(bytes) : IfcModel.parseWithOptions(bytes, options);
+};
 JS
     cat >>"$dir/bundler/openbim_ifc_wasm.js" <<JS
 
 // PSD/QTO catalog loader (#318); appended by scripts/build-npm-pkg.sh.
 import { IfcModel as __IfcModel } from "./openbim_ifc_wasm_bg.js";
-import { catalogLoader as __catalogLoader } from "${es_loader}";
+import { catalogLoader as __catalogLoader, noFiles as __noFiles } from "${es_loader}";
 __IfcModel.loadCatalog = __catalogLoader(__IfcModel);
+__IfcModel.open = __noFiles;
 JS
     cat >>"$dir/web/openbim_ifc_wasm.js" <<JS
 
 // PSD/QTO catalog loader (#318); appended by scripts/build-npm-pkg.sh.
-import { catalogLoader as __catalogLoader } from "${es_loader}";
+import { catalogLoader as __catalogLoader, noFiles as __noFiles } from "${es_loader}";
 IfcModel.loadCatalog = __catalogLoader(IfcModel);
+IfcModel.open = __noFiles;
 JS
 }
 
@@ -135,7 +151,7 @@ bind "$out" ./catalog.mjs ../catalog.mjs
 # graph per product, which costs little once `mesh` links the lowering.
 # Built after the default entry is bound, since both builds write the same
 # module path.
-(cd "$root" && cargo build -p openbim-ifc-wasm --target wasm32-unknown-unknown --release --features mesh,graph)
+(cd "$root" && cargo build -p openbim-ifc-wasm --target wasm32-unknown-unknown --release --features mesh,graph,tools)
 bind "$out/mesh" ../catalog.mjs ../../catalog.mjs
 
 # The nodejs glue is CommonJS. Without its own package.json, Node resolves
@@ -143,6 +159,10 @@ bind "$out/mesh" ../catalog.mjs ../../catalog.mjs
 # says "type": "module" and breaks loading. The manifest also makes `out` a
 # complete npm package; its "type": "commonjs" covers mesh/ too.
 cp "$crate_dir/npm/package.json" "$crate_dir/npm/catalog.mjs" "$crate_dir/README.md" "$out/"
+# The licence texts: the dual licence, and CC-BY-ND-4.0 for the catalog files.
+mkdir -p "$out/LICENSES"
+cp "$root/LICENSE" "$root/NOTICE" "$out/"
+cp "$root/LICENSES/LicenseRef-Commercial.txt" "$root/LICENSES/CC-BY-ND-4.0.txt" "$out/LICENSES/"
 
 # The catalog snapshots, one per edition (#318), shared by both entries.
 (cd "$root" && cargo run --quiet --release -p ifc-template-catalog --features runtime \
@@ -154,8 +174,10 @@ if [[ -n "${IFC_NPM_BUILD_ONLY:-}" ]]; then
 fi
 
 IFC_WASM_PKG="$out" node --test "$crate_dir/tests/js/smoke.mjs" "$crate_dir/tests/js/corpus.mjs" \
-    "$crate_dir/tests/js/geometry.mjs" "$crate_dir/tests/js/cookbook.mjs"
+    "$crate_dir/tests/js/geometry.mjs" "$crate_dir/tests/js/tools.mjs" \
+    "$crate_dir/tests/js/cookbook.mjs"
 # The mesh entry's graphs, meshes, refusals and the viewer example's scene code; the
 # packaged smoke below covers the rest of its surface and its catalog.
-IFC_WASM_PKG="$out/mesh" IFC_WASM_MESH=1 node --test "$crate_dir/tests/js/geometry.mjs"
+IFC_WASM_PKG="$out/mesh" IFC_WASM_MESH=1 node --test "$crate_dir/tests/js/geometry.mjs" \
+    "$crate_dir/tests/js/tools.mjs"
 node "$crate_dir/tools/check-package.mjs" "$out"

@@ -1,22 +1,30 @@
 //! Running a batch's operations against the overlay.
 
-use std::collections::HashMap;
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
+use ifc_model::guid::Guid;
 use ifc_model::{Entity, EntityId, Value};
 use ifc_schema::Schema;
 
 use super::check::{build, recheck, relations};
+use super::identity::{derived_global_id, Scope};
 use super::overlay::Overlay;
-use super::report::{CopyReport, RemovalReport};
+use super::owner::OwnerPolicy;
+use super::report::{CopyReport, ReassignReport, RemovalReport};
 use super::{AssignTypeOptions, AuthorOp, AuthoringFailure as F, NamedValues};
-use crate::name_guid::name_based_guid;
 
 /// The batch's state: the overlay, and what each operation produced.
 pub(super) struct Planner<'m, 's> {
     pub(super) schema: &'s Schema,
     pub(super) view: Overlay<'m>,
     seed: u128,
+    /// Where `GlobalId`s are derived now: `run` sets the operation; an append
+    /// never calls `run`.
+    scope: Scope,
+    /// Per type (upper case), how many `GlobalId`s the current scope derived.
+    drawn: BTreeMap<String, u32>,
     /// Per operation run so far, the entity it produced.
     pub(super) ids: Vec<Option<EntityId>>,
     /// Per operation run so far, the report of a removal or purge.
@@ -27,10 +35,21 @@ pub(super) struct Planner<'m, 's> {
     pub(super) copies: Vec<Option<CopyReport>>,
     /// The copy report of the operation running now.
     copy_report: Option<CopyReport>,
-    /// `GlobalId`s of the base model, read on first need.
-    base_global_ids: Option<HashMap<Arc<str>, EntityId>>,
+    /// Per operation run so far, the report of a reassignment (#483).
+    pub(super) reassignments: Vec<Option<ReassignReport>>,
+    /// The reassignment report of the operation running now.
+    reassign_report: Option<ReassignReport>,
     /// `GlobalId`s the batch wrote.
     batch_global_ids: HashMap<Arc<str>, EntityId>,
+    /// The `IfcRoot`s of the base model whose `GlobalId` text does not parse,
+    /// by that text, ids ascending. The model's GlobalId index leaves them
+    /// out; one scan on the first question serves the batch (#602).
+    malformed_global_ids: OnceCell<HashMap<Arc<str>, Vec<EntityId>>>,
+    /// Relationships whose whole record a type assignment checked: further
+    /// objects join them by an append (see `relate`).
+    pub(super) rechecked: HashSet<EntityId>,
+    /// Whose changes these are, when the caller asks for it (#485).
+    pub(super) owner: Option<OwnerPolicy>,
 }
 
 /// `IFCROOT` and its `GlobalId`, slot 0 in every release.
@@ -42,24 +61,34 @@ impl<'m, 's> Planner<'m, 's> {
             schema,
             view,
             seed,
+            scope: Scope::Append,
+            drawn: BTreeMap::new(),
             ids: Vec::new(),
             reports: Vec::new(),
             report: None,
             copies: Vec::new(),
             copy_report: None,
-            base_global_ids: None,
+            reassignments: Vec::new(),
+            reassign_report: None,
             batch_global_ids: HashMap::new(),
+            malformed_global_ids: OnceCell::new(),
+            rechecked: HashSet::new(),
+            owner: None,
         }
     }
 
     /// Run one operation, returning the entity it produced; its report,
     /// if it makes one, is pushed on [`Self::reports`].
-    pub(super) fn run(&mut self, op: AuthorOp) -> Result<Option<EntityId>, F> {
+    pub(super) fn run(&mut self, index: usize, op: AuthorOp) -> Result<Option<EntityId>, F> {
+        self.scope = Scope::Op(index);
+        self.drawn.clear();
         let produced = self.run_op(op)?;
         let report = self.report.take();
         self.reports.push(report);
         let copied = self.copy_report.take();
         self.copies.push(copied);
+        let reassigned = self.reassign_report.take();
+        self.reassignments.push(reassigned);
         Ok(produced)
     }
 
@@ -75,7 +104,15 @@ impl<'m, 's> Planner<'m, 's> {
                 None
             }
             AuthorOp::RemoveProduct { product, options } => {
-                self.report = Some(self.remove_product(product, options)?);
+                self.report = Some(self.remove_products(&[product], options)?);
+                None
+            }
+            AuthorOp::RemoveProducts { products, options } => {
+                self.report = Some(self.remove_products(&products, options)?);
+                None
+            }
+            AuthorOp::RemoveRelationship { relationship } => {
+                self.report = Some(self.remove_relationship(relationship)?);
                 None
             }
             AuthorOp::Purge(options) => {
@@ -141,11 +178,42 @@ impl<'m, 's> Planner<'m, 's> {
                 owner_history,
                 options,
             } => Some(self.aggregate(parent, &parts, owner_history, options.replace)?),
+            AuthorOp::Nest {
+                parent,
+                parts,
+                into,
+                owner_history,
+                options,
+            } => Some(self.nest(parent, &parts, into, owner_history, options.replace)?),
+            AuthorOp::ReorderNesting {
+                relationship,
+                parts,
+            } => Some(self.reorder_nesting(relationship, &parts)?),
+            AuthorOp::AddMembers { to, members } => Some(self.add_members(to, &members)?),
+            AuthorOp::SurveyPoint {
+                context,
+                location,
+                relative_to,
+                attributes,
+                owner_history,
+            } => Some(self.survey_point(
+                context,
+                location,
+                relative_to,
+                attributes,
+                owner_history,
+            )?),
             AuthorOp::Placement {
                 relative_to,
                 location,
                 axes,
             } => Some(self.placement(relative_to, location, axes)?),
+            AuthorOp::PlaceProduct {
+                product,
+                matrix,
+                frame,
+                children,
+            } => Some(self.place_product(product, &matrix, frame, children)?),
             AuthorOp::OwnerHistory(fields) => Some(self.owner_history(&fields)?),
             AuthorOp::ShapeRepresentation {
                 context,
@@ -182,6 +250,16 @@ impl<'m, 's> Planner<'m, 's> {
                 self.copy_report = Some(report);
                 Some(copy)
             }
+            AuthorOp::ReassignClass {
+                entity,
+                type_name,
+                attributes,
+                options,
+            } => {
+                self.reassign_report =
+                    Some(self.reassign_class(entity, &type_name, attributes, options)?);
+                Some(entity)
+            }
         })
     }
 
@@ -209,7 +287,15 @@ impl<'m, 's> Planner<'m, 's> {
             .iter()
             .any(|(name, _)| name.eq_ignore_ascii_case(GLOBAL_ID));
         if !supplied && self.schema.is_a(type_name, "IfcRoot") {
-            attributes.push((GLOBAL_ID.to_owned(), Value::Text(self.global_id(id).into())));
+            let global_id = self.fresh_global_id(id, type_name)?;
+            attributes.push((GLOBAL_ID.to_owned(), Value::Text(global_id.into())));
+        }
+        let owned = attributes
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("OwnerHistory"));
+        if !owned && self.owner.is_some() && self.schema.is_a(type_name, "IfcRoot") {
+            let history = self.added_history()?;
+            attributes.push(("OwnerHistory".to_owned(), Value::Ref(history)));
         }
         let entity = build(self.schema, type_name, &attributes)?;
         relations(self.schema, &self.view, &entity, None)?;
@@ -347,7 +433,7 @@ impl<'m, 's> Planner<'m, 's> {
     }
 
     /// A product that is not a spatial element.
-    fn product(
+    pub(super) fn product(
         &mut self,
         type_name: &str,
         attributes: NamedValues,
@@ -365,16 +451,21 @@ impl<'m, 's> Planner<'m, 's> {
         self.create(type_name, attributes)
     }
 
-    /// A fresh `GlobalId` for entity `id`: name-based over the batch seed,
-    /// so a seed drawn per batch keeps it unique, and a given seed
-    /// reproduces the file.
-    pub(super) fn global_id(&self, id: EntityId) -> String {
-        name_based_guid(&[
-            "openbim-ifc/authoring",
-            &format!("{:032x}", self.seed),
-            &id.0.to_string(),
-        ])
-        .to_string()
+    /// A new `GlobalId` for `id`, an entity of `type_name` the running operation creates
+    /// (see `identity`), recorded as the batch's. Refused with `SeedReused` when an entity
+    /// the batch so far leaves in the model holds it.
+    pub(super) fn fresh_global_id(&mut self, id: EntityId, type_name: &str) -> Result<String, F> {
+        let key = type_name.to_ascii_uppercase();
+        let count = self.drawn.entry(key.clone()).or_insert(0);
+        let ordinal = *count;
+        *count += 1;
+        let global_id = derived_global_id(self.seed, self.scope, &key, ordinal);
+        if let Some(holder) = self.global_id_holder(&global_id) {
+            return Err(F::SeedReused { global_id, holder });
+        }
+        self.batch_global_ids
+            .insert(Arc::from(global_id.as_str()), id);
+        Ok(global_id)
     }
 
     /// Record the `GlobalId` of `entity`, refusing one another entity holds.
@@ -382,12 +473,10 @@ impl<'m, 's> Planner<'m, 's> {
         let Some(Value::Text(global_id)) = entity.attributes.first() else {
             return Ok(());
         };
-        let holder = self
-            .batch_global_ids
-            .get(global_id)
-            .copied()
-            .or_else(|| self.base_global_ids().get(global_id).copied())
-            .filter(|holder| *holder != id && self.view.get(*holder).is_some());
+        let holder = match self.batch_global_ids.get(global_id) {
+            Some(&holder) => Some(holder).filter(|holder| *holder != id && self.present(*holder)),
+            None => self.base_holder(global_id, Some(id)),
+        };
         if let Some(holder) = holder {
             return Err(F::DuplicateGlobalId {
                 global_id: global_id.to_string(),
@@ -400,30 +489,65 @@ impl<'m, 's> Planner<'m, 's> {
 
     /// The entity that holds `global_id` as the batch so far leaves the
     /// model, if any.
-    pub(super) fn global_id_holder(&mut self, global_id: &str) -> Option<EntityId> {
-        self.batch_global_ids
-            .get(global_id)
-            .copied()
-            .or_else(|| self.base_global_ids().get(global_id).copied())
-            .filter(|holder| self.view.get(*holder).is_some())
+    pub(super) fn global_id_holder(&self, global_id: &str) -> Option<EntityId> {
+        match self.batch_global_ids.get(global_id) {
+            Some(&holder) => Some(holder).filter(|holder| self.present(*holder)),
+            None => self.base_holder(global_id, None),
+        }
     }
 
-    fn base_global_ids(&mut self) -> &HashMap<Arc<str>, EntityId> {
-        let (schema, base) = (self.schema, self.view.base());
-        self.base_global_ids.get_or_insert_with(|| {
-            let mut roots: HashMap<Arc<str>, bool> = HashMap::new();
-            base.iter()
-                .filter(|(_, entity)| {
-                    *roots
-                        .entry(entity.type_name.clone())
-                        .or_insert_with(|| schema.is_a(&entity.type_name, "IfcRoot"))
-                })
-                .filter_map(|(id, entity)| match entity.attributes.first() {
-                    Some(Value::Text(text)) => Some((text.clone(), id)),
-                    _ => None,
-                })
-                .collect()
-        })
+    fn present(&self, id: EntityId) -> bool {
+        self.view.get(id).is_some()
+    }
+
+    /// The `IfcRoot` of the base model holding `text` that the batch leaves
+    /// in the model, other than `except`; the lowest id when several do.
+    ///
+    /// Text of the GlobalId form is looked up in the model's GlobalId index;
+    /// anything else is not in it and is found by one scan per batch.
+    fn base_holder(&self, text: &str, except: Option<EntityId>) -> Option<EntityId> {
+        let base = self.view.base();
+        let holds = |id: EntityId, entity: &Entity| {
+            Some(id) != except
+                && self.present(id)
+                && self.schema.is_a(&entity.type_name, "IfcRoot")
+                && matches!(entity.attributes.first(), Some(Value::Text(t)) if &**t == text)
+        };
+        if let Some(guid) = Guid::parse(text) {
+            return base
+                .global_id_candidates(&guid)
+                .iter()
+                .copied()
+                .find(|id| base.get(*id).is_some_and(|entity| holds(*id, entity)));
+        }
+        self.malformed_global_ids
+            .get_or_init(|| self.scan_malformed())
+            .get(text)?
+            .iter()
+            .copied()
+            .find(|id| base.get(*id).is_some_and(|entity| holds(*id, entity)))
+    }
+
+    /// Every `IfcRoot` of the base model whose `GlobalId` text does not parse.
+    fn scan_malformed(&self) -> HashMap<Arc<str>, Vec<EntityId>> {
+        let base = self.view.base();
+        let mut found: HashMap<Arc<str>, Vec<EntityId>> = HashMap::new();
+        for (type_name, _) in base.type_histogram() {
+            if !self.schema.is_a(type_name, "IfcRoot") {
+                continue;
+            }
+            for (id, entity) in base.of_type(type_name) {
+                if let Some(Value::Text(text)) = entity.attributes.first() {
+                    if Guid::parse(text).is_none() {
+                        found.entry(Arc::clone(text)).or_default().push(id);
+                    }
+                }
+            }
+        }
+        for ids in found.values_mut() {
+            ids.sort_unstable();
+        }
+        found
     }
 }
 

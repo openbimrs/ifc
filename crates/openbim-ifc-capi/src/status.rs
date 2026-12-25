@@ -96,6 +96,21 @@ pub enum OpenbimIfcStatus {
     /// A by-name attribute write named an `INVERSE` attribute, which holds
     /// no slot (`inverse-attribute`).
     InverseAttribute = 35,
+    /// EXPRESS rule text declares another schema than the model's, or
+    /// disagrees with the release's tables (`express-mismatch`).
+    ExpressMismatch = 36,
+    /// EXPRESS rule text does not parse, or names something that binds to
+    /// nothing (`invalid-express`).
+    InvalidExpress = 37,
+    /// An undo or redo with nothing to step through: history is off, or
+    /// that stack is empty (`history-empty`).
+    HistoryEmpty = 38,
+    /// An undo or redo after the model changed outside the history
+    /// (`history-stale`); nothing was changed.
+    HistoryStale = 39,
+    /// A patch was made from another version than the model it is applied to
+    /// (`patch-mismatch`); nothing was changed.
+    PatchMismatch = 40,
     /// A Rust panic was contained at the boundary. Report it as a bug.
     Panic = 255,
 }
@@ -128,6 +143,11 @@ impl From<&BindingError> for OpenbimIfcStatus {
             BindingError::AmbiguousValue(_) => Self::AmbiguousValue,
             BindingError::InvalidSelector { .. } => Self::InvalidSelector,
             BindingError::InverseAttribute(_) => Self::InverseAttribute,
+            BindingError::ExpressMismatch(_) => Self::ExpressMismatch,
+            BindingError::InvalidExpress(_) => Self::InvalidExpress,
+            BindingError::HistoryEmpty(_) => Self::HistoryEmpty,
+            BindingError::HistoryStale(_) => Self::HistoryStale,
+            BindingError::PatchMismatch(_) => Self::PatchMismatch,
         }
     }
 }
@@ -261,6 +281,26 @@ mod tests {
             (
                 BindingError::InverseAttribute(String::new()),
                 OpenbimIfcStatus::InverseAttribute,
+            ),
+            (
+                BindingError::ExpressMismatch(String::new()),
+                OpenbimIfcStatus::ExpressMismatch,
+            ),
+            (
+                BindingError::InvalidExpress(String::new()),
+                OpenbimIfcStatus::InvalidExpress,
+            ),
+            (
+                BindingError::HistoryEmpty(String::new()),
+                OpenbimIfcStatus::HistoryEmpty,
+            ),
+            (
+                BindingError::HistoryStale(String::new()),
+                OpenbimIfcStatus::HistoryStale,
+            ),
+            (
+                BindingError::PatchMismatch(String::new()),
+                OpenbimIfcStatus::PatchMismatch,
             ),
         ];
         for (error, status) in cases {

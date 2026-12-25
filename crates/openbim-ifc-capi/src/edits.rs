@@ -4,16 +4,16 @@
 //! an `ENUM` (`SET` or `REMOVE`), the object (`REF` or `INTEGER`), the set
 //! name and the property name (`TEXT`), then, for `SET`, the value (the read
 //! side's `value` field, typed) and an optional set type (`TEXT` or
-//! `NULL`). The core reads it (`PropertyEdit::from_tagged`), so the layout
+//! `NULL`). A first element that is a bare `ENUM` `SI` reads every number of
+//! the batch as an SI value, converted into the unit that applies (#639).
+//! The core reads it (`property_edit::read_batch`), so the layout
 //! is the same one the other hosts' objects carry.
 //!
 //! A batch is applied once: unlike a read, it has no size query that runs
 //! it. The caller passes a buffer for one id per edit, which is checked
 //! before anything is written.
 
-use openbim_ifc_binding_core::property_edit::PropertyEdit;
-use openbim_ifc_binding_core::value::Tagged;
-use openbim_ifc_binding_core::BindingError;
+use openbim_ifc_binding_core::property_edit::read_batch;
 
 use crate::buffer::{bytes, fill, put, slice, text};
 use crate::model::{with_model, OpenbimIfcModel};
@@ -60,23 +60,7 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_set_properties(
                 (Err(status), _) | (_, Err(status)) => return status,
             };
         with_model(model, |m| {
-            let Tagged::List(items) = Reader::new(nodes, strings).single()? else {
-                return Err(BindingError::InvalidValue(
-                    "property edits are one LIST of edits".into(),
-                ));
-            };
-            let edits = items
-                .iter()
-                .enumerate()
-                .map(|(index, item)| {
-                    PropertyEdit::from_tagged(item).map_err(|error| match error {
-                        BindingError::InvalidValue(detail) => {
-                            BindingError::InvalidValue(format!("edit {index}: {detail}"))
-                        }
-                        other => other,
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let (edits, options) = read_batch(&Reader::new(nodes, strings).single()?)?;
             // SAFETY: checked non-null; caller contract above.
             if let Err(status) = unsafe { put(out_count, edits.len()) } {
                 return Ok(status);
@@ -84,7 +68,7 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_set_properties(
             if properties_capacity < edits.len() {
                 return Ok(OpenbimIfcStatus::BufferTooSmall);
             }
-            let result = m.set_properties(edits)?;
+            let result = m.set_properties_with(edits, options)?;
             let ids: Vec<u64> = result.properties.iter().map(|id| id.unwrap_or(0)).collect();
             let mut written = 0;
             // SAFETY: capacity checked above; caller contract above.

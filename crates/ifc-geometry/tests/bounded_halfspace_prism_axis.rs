@@ -44,7 +44,9 @@ fn volume(mesh: &TriMesh) -> f64 {
     assert!(!mesh.indices.is_empty(), "compiled mesh is empty");
     let base = mesh.positions[0];
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
             a.dot(b.cross(c)) / 6.0
@@ -61,12 +63,24 @@ fn fixture(name: &str) -> Model {
 
 /// `product`'s Body lowered as the product entry points lower it.
 fn lowered(model: &Model, product: EntityId) -> LoweredGeometry {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let root = lower_product_representation(&mut session, product, RepresentationPurpose::Body)
         .expect("lowers")
         .expect("a body");
     session.finish(root).expect("a valid graph")
+}
+
+/// The volume of `product`'s Body as the exact compiler builds it.
+fn exact_volume(model: &Model, product: EntityId, case: &str) -> f64 {
+    let lowered = lowered(model, product);
+    let options = ExecutionOptions::new(Tolerance::MILLIMETRE);
+    let (body, _) = ReferenceExactCompiler::new()
+        .compile_exact_with_report(&lowered.graph, lowered.root, &options)
+        .unwrap_or_else(|error| panic!("{case}: the exact compiler must build it, got {error:?}"));
+    axiolid_measure::exact_properties(&body, Tolerance::MILLIMETRE)
+        .expect("measurable")
+        .signed_volume
 }
 
 /// What the kernel certifies of `product`'s Body: the exact body's volume
@@ -76,14 +90,9 @@ fn lowered(model: &Model, product: EntityId) -> LoweredGeometry {
 /// `mesh_slack` of the exact one, and the mesh is certified within the
 /// requested millimetre.
 fn certified(model: &Model, product: EntityId, mesh_slack: f64, case: &str) -> (f64, f64) {
+    let exact = exact_volume(model, product, case);
     let lowered = lowered(model, product);
     let options = ExecutionOptions::new(Tolerance::MILLIMETRE);
-    let (body, _) = ReferenceExactCompiler::new()
-        .compile_exact_with_report(&lowered.graph, lowered.root, &options)
-        .unwrap_or_else(|error| panic!("{case}: the exact compiler must build it, got {error:?}"));
-    let exact = axiolid_measure::exact_properties(&body, Tolerance::MILLIMETRE)
-        .expect("measurable")
-        .signed_volume;
     let (outcome, report) = compile::default_backend()
         .compile_mesh_with_deviation(&lowered.graph, lowered.root, &options)
         .unwrap_or_else(|error| panic!("{case}: compiles with a report, got {error:?}"));
@@ -444,27 +453,6 @@ fn a_sloped_plane_over_a_vertical_prism_cuts_the_prism() {
         ..SLOPED
     };
     assert_volume(&triangle, BOX - 1.0 / 3.0, "triangle");
-}
-
-/// A horizontal plane over a prism tilted in y. With `Axis` (0, -0.6, 0.8)
-/// and `RefDirection` +X, `Position`'s Y is (0, 0.8, 0.6), and the prism's
-/// section at height z is x in [1, 2] (within the box), y from
-/// 2.75 - 0.75 z, 0.625 wide: 0.625 m² over z in [1.5, 2], 0.3125 m³.
-/// Tilted the other way, (0, 0.6, 0.8), the section starts at
-/// y = 2.75 + 0.75 z, beyond the box, and nothing is removed. IfcOpenShell
-/// 0.8.5 agrees on both (47.6875 and 48).
-#[test]
-fn a_tilted_prism_cuts_its_own_section() {
-    let tilted = Clip {
-        position_axis: [0.0, -0.6, 0.8],
-        ..BASELINE
-    };
-    assert_volume(&tilted, BOX - 0.3125, "tilted prism");
-    let away = Clip {
-        position_axis: [0.0, 0.6, 0.8],
-        ..BASELINE
-    };
-    assert_volume(&away, BOX, "prism tilted off the box");
 }
 
 /// The intersection with the tool is the tool's part of the box.

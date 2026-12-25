@@ -81,12 +81,18 @@
 //! a dry run. XLSX needs feature `sheet-xlsx` (default; the browser
 //! package leaves it out and refuses with `feature-disabled`).
 //!
+//! Tools that take a whole model (#801, [`tools`]) run by name with named
+//! arguments ([`IfcModel::run_tool`]): moving, extracting, merging, splitting
+//! and migrating, diagnosis, costing, and the exchange of cost tables, work
+//! schedules and COBie sheets.
+//!
 //! `INVERSE` attributes read by name too ([`inverse`], #462):
 //! `attribute_by_name(wall, "IsDefinedBy")` follows the declared release's
 //! `FOR` clause through a reverse index built on first use and rebuilt
 //! only after an edit; [`IfcModel::inverse_references`] and
 //! [`IfcModel::total_inverses`] list and count every referrer.
 
+pub mod alignments;
 mod attribute;
 pub mod authoring;
 pub mod catalog;
@@ -96,20 +102,29 @@ pub mod cost;
 mod error;
 pub mod geometry;
 pub mod georef;
+pub mod governance;
 pub mod header;
+pub mod history;
 pub mod ifczip;
 pub mod inverse;
 pub mod material;
 mod model;
 mod options;
+mod patch;
 pub mod properties;
 pub mod property_edit;
 pub mod record;
 pub mod relations;
+pub mod resources;
+pub mod schedule;
+pub mod schema_info;
 pub mod selector;
 pub mod spatial;
+pub mod structural;
+pub mod styles;
 pub mod systems;
 pub mod table;
+pub mod tools;
 pub mod units;
 pub mod unreachable;
 pub mod validation;
@@ -127,9 +142,12 @@ pub use geometry::curves::{ProductCurves, ProductPolyline};
 pub use geometry::graph::{
     GeometryEncoding, ProductGeometry, GEOMETRY_FORMAT, GEOMETRY_FORMAT_VERSION,
 };
+pub use geometry::layers::{LayerMesh, ProductLayers};
+pub use geometry::measures::{Measured, ProductMeasures};
 pub use geometry::{
     GeometryRefusal, ProductMesh, ProductPlacement, SelectedRepresentation, SurfaceColour,
 };
+pub use history::{HistoryChange, HistoryState};
 pub use inverse::{InverseAttributeInfo, InverseReference};
 pub use model::IfcModel;
 pub use options::{OnMalformed, ParseOptions};
@@ -137,6 +155,7 @@ pub use record::{Field, Record, ToRecord};
 pub use relations::{name_based_guid, new_guid, DuplicateGlobalId};
 pub use selector::{canonical_selector, Selected, SELECTOR_GRAMMAR_VERSION};
 pub use table::{TableChange, TableImport, TableRefusal};
+pub use tools::{ToolChange, ToolFile, ToolInput, ToolNote, ToolOutcome, ToolReport, ToolValue};
 pub use units::{
     convert_unit, format_length, ConvertedValues, KeptValues, LengthUnitOptions, LengthUnitReport,
 };

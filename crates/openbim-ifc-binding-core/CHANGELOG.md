@@ -8,6 +8,216 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#801)
+
+- `IfcModel::run_tool` and the features `recipes`, `doctor`, `costing`, `cost-sheet`, `plan-exchange` and `cobie`.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel::entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `alignments`, on by default: `IfcModel::alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `styles`, on by default: `IfcModel::styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `structural`, on by default: `IfcModel::structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `resources`, on by default: `IfcModel::resources` and `inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `governance`, on by default: `IfcModel::approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- Feature `schedule`, on by default: `IfcModel::schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- Operations `remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product` in `author`, and `FieldKind::Matrix`: sixteen numbers, column-major.
+
+- `IfcModel::patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel::product_layer_meshes`: the Body of each layered wall, slab or plate as one mesh per material layer, gross or net, one position and one index array per product and a range per layer (`ProductLayers`, `LayerMesh`). Feature `mesh` with `material`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `IfcModel::product_meshes_in`: meshes from named representation contexts.
+
+### Added (#470)
+
+- `IfcModel::product_measures` with the `ProductMeasures` and `Measured` records (feature `mesh`).
+
+### Added (#637, #639, #721)
+
+- The authoring tape carries `reassign_class` (`entity`, `type`, `attributes`, `drop_unmapped`, `remove_relationships`, `move_pairs`) and `remove_relationship` (`relationship`). A reassignment the type rules cannot decide is `unsupported`, one that would lose something `invalid-model` or `wrong-entity-type`.
+- `PropertyEditOptions` (`si`, `seed`), `set_properties_with` and `set_property_with`: numbers read in SI and converted into the unit that applies. `property_edit::read_batch` reads the C tape of a batch, whose first element may be a bare `ENUM SI`. A number no unit applies to is `type-mismatch`, `unsupported` or `invalid-model` by its cause.
+
+Semver: minor (additive).
+
+### Changed (#600)
+
+- Inverse lookups read the reverse index the model keeps current instead of a copy rebuilt after every edit.
+
+### Changed (wire format 1.5)
+
+- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+
+### Added (#603)
+
+- `SurfaceColour.source` can be `materialSet`, with `source_entity` the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) and the new `source_materials` listing the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); empty for other sources. The record carries `source_materials` last, after `surface_style`.
+
+Semver: minor (pre-1.0 breaking: a field is added to a public struct and a record).
+
+### Changed (#651)
+
+- The representation names include `Reference`, the void geometry of an IFC4 Reference View opening.
+
+Semver: patch (additive).
+
+### Changed (#614)
+
+- A diagnostic string with a position reads "warning at line L, column C
+  (bytes a..b): ...".
+
+Semver: patch (Display text changes)
+
+### Fixed (#617)
+
+- The first id handed out after a read is above every declared and
+  referenced id, so a new entity never takes the id of a dangling reference
+  or a skipped record.
+
+Semver: patch
+
+### Changed (#609)
+
+- `material(object)` resolves an object whose several
+  `IfcRelAssociatesMaterial` name one material, reporting the lowest-id
+  relationship.
+
+### Changed (#585)
+
+- A model without a declared, readable length unit now refuses each
+  product's placement or geometry with `invalid-model` instead of placing it
+  in metres.
+
+Semver: patch (internal crate, not published).
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later`; the embedded or shipped catalog stays `CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+### Changed (#573)
+
+- The unseeded `author`, `copy_product`, `append`, `set_properties`,
+  `set_property`, `remove_property`, `set_value` and `import_table` refuse
+  with `unsupported` when the build or host has no random source for their
+  seed, as `new_guid` does; natively the seed comes from the operating
+  system's generator.
+
+Semver: patch (internal crate, not published).
+
+### Changed (#566)
+
+- The catalog edition of a release is read from `openbim-ifc`'s
+  `release_edition`, the one copy of that table; behaviour is unchanged.
+
+Semver: patch (internal).
+
+### Added (#465)
+
+- Undo and redo: `set_history_limit`, `history`, `peek_undo`, `peek_redo`,
+  `undo`, `redo` and `clear_history` on `IfcModel`, and the records
+  `HistoryState` and `HistoryChange`. History is off until a limit is set;
+  then every public mutator is one entry (a test lists them from the source).
+- Errors `history-empty` and `history-stale`; `BindingError` gains
+  `HistoryEmpty` and `HistoryStale`.
+
+Semver: additive (internal crate, not published).
+
+### Added (#559)
+
+- `set_properties_seeded`, `set_property_seeded`, `remove_property_seeded`,
+  `set_value_seeded` and `import_table_seeded`, for hosts with their own
+  entropy and for journal replay. The unseeded forms draw `fresh_seed()` per
+  call.
+
+### Changed (#559)
+
+- `SeedReused` maps to `invalid-value`; an unseeded write gives other
+  `GlobalId`s per call.
+
+Semver: patch (internal crate, not published).
+
+### Changed (#548)
+
+- `SeedReused` maps to `invalid-value`; `author_seeded` documents the seed as
+  the batch's identity; `author` is unchanged.
+
+### Added (#548)
+
+- `IfcModel::copy_product_seeded` and `IfcModel::append_seeded`, the seeded
+  forms of `copy_product` and `append` (which draw `fresh_seed()`), for hosts
+  with entropy of their own and for journal replay.
+
+Semver: patch (internal crate, not published).
+
+### Added (#538, EXPRESS rules)
+
+- `IfcModel::validate_express(express, max_findings)` validates with the
+  EXPRESS rules of the declared release, parsed per call from the `.exp`
+  text the caller supplies (feature `validate-express`, on by default;
+  `feature-disabled` without it). New codes `express-mismatch` and
+  `invalid-express`.
+- `ValidationSummary::indeterminate`: EXPRESS rules that evaluated to
+  UNKNOWN (0 from `validate`).
+
+Semver: adding a field to `ValidationSummary` breaks literal construction
+(0.x minor); the crate is not published.
+
+### Changed (#537)
+
+- `validate` also reports `property.undeclared_member` and
+  `property.member_type` warnings for the members of a catalog set when a
+  catalog is built in or installed. No record or code changes.
+
+Semver: patch (internal crate, not published).
+
 ### Added (#479, copy and append)
 
 - `IfcModel::copy_product(id, CopyProductOptions)` and

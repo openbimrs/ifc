@@ -3,7 +3,7 @@
 :meth:`IfcModel.product_placements` gives each product's world placement
 and the Body representation a viewer draws;
 :meth:`IfcModel.product_geometry` its Body as Axiolid's exact geometry
-graph, serialised in Axiolid's wire format 1.0 to 1.4 (JSON ``str`` or CBOR
+graph, serialised in Axiolid's wire format 1.0 to 1.5 (JSON ``str`` or CBOR
 ``bytes``) for a host's own kernel; :meth:`IfcModel.product_meshes`
 gives its triangles, from a wheel built with the ``mesh`` feature. A
 product that cannot be placed or meshed carries a :class:`GeometryRefusal`
@@ -84,8 +84,9 @@ GEOMETRY_FORMAT = "axiolid-geometry-graph"
 #: a station carries a seam-snapping window (#423), ``"1.2"`` when a run's
 #: sections do (#429), ``"1.3"`` when an offset run continues to a basis
 #: end the kernel measures (#433), ``"1.4"`` when a polygonal bounded
-#: half-space clips (#515).
-GEOMETRY_FORMAT_VERSION = "1.4"
+#: half-space clips (#515), ``"1.5"`` when a graph holds a ruled
+#: surface (axiolid/kernel#402).
+GEOMETRY_FORMAT_VERSION = "1.5"
 
 
 @dataclass(frozen=True)
@@ -115,10 +116,15 @@ class SurfaceColour:
 
     ``red``, ``green`` and ``blue`` are in ``[0, 1]``; ``transparency`` too,
     0 opaque, and ``None`` when the file states none (which the standard
-    reads as opaque). ``source`` is ``item``, ``layer`` or ``material``, in
-    that precedence; ``source_entity`` the ``IfcStyledItem``, the layer
-    assignment or the ``IfcMaterial``; ``surface_style`` the
-    ``IfcSurfaceStyle``.
+    reads as opaque). ``source`` is ``item``, ``layer``, ``material`` or
+    ``materialSet``, in that precedence; ``source_entity`` the
+    ``IfcStyledItem``, the layer assignment, the ``IfcMaterial`` or, for
+    ``materialSet``, the layer, profile, constituent set or material list
+    (or a usage of one) whose materials all state the colour (#603);
+    ``surface_style`` the ``IfcSurfaceStyle``; ``source_materials`` the
+    materials of that set that colour the item, every one or the
+    constituents its shape aspects name (ascending id, distinct), else
+    ``()``.
     """
 
     red: float
@@ -128,6 +134,7 @@ class SurfaceColour:
     source: str
     source_entity: int
     surface_style: int
+    source_materials: Tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -202,6 +209,92 @@ class ProductCurves:
     positions: "array[float]"
 
 
+@dataclass(frozen=True)
+class Measured:
+    """One measure of a :class:`ProductMeasures`: ``value`` in square or cubic
+    metres, measured on the ``exact`` boundary or a ``tessellated`` one
+    (``source``), and the certified distance in metres within which the authored
+    surface lies of it (``deviation``; ``None`` when none is certified)."""
+
+    value: float
+    source: str
+    deviation: Optional[float]
+
+
+@dataclass(frozen=True)
+class ProductMeasures:
+    """What one product's Body measures (#470), in metres.
+
+    ``volume`` is ``None`` for a shape the file does not declare a solid;
+    ``undeclared_volume`` says what that one encloses when its triangles happen
+    to close. ``footprint_area`` is the area seen from above, along world Z.
+    ``openings`` are those subtracted from a net Body. A product without a Body
+    has no measures and no ``refusal``.
+    """
+
+    id: int
+    global_id: Optional[str]
+    type_name: str
+    volume: Optional[Measured]
+    undeclared_volume: Optional[Measured]
+    surface_area: Optional[Measured]
+    footprint_area: Optional[Measured]
+    bounds_min: Optional[Tuple[float, float, float]]
+    bounds_max: Optional[Tuple[float, float, float]]
+    openings: Tuple[int, ...]
+    refusal: Optional[GeometryRefusal]
+
+
+@dataclass(frozen=True)
+class LayerMesh:
+    """One material layer of a :class:`ProductLayers`, as a range of its arrays:
+    vertices ``first_vertex`` to ``first_vertex + vertex_count`` and ``indices``
+    ``first_index`` to ``first_index + index_count``. ``index`` is its place in
+    ``IfcMaterialLayerSet.MaterialLayers``, ``material`` its ``IfcMaterial``
+    (``None`` for an air gap), ``thickness`` in metres. A layer of no thickness,
+    or one the Body does not reach, has an empty range."""
+
+    index: int
+    layer: int
+    material: Optional[int]
+    thickness: float
+    first_vertex: int
+    vertex_count: int
+    first_index: int
+    index_count: int
+    closure: str
+
+
+@dataclass(frozen=True)
+class ProductLayers:
+    """One layered product's Body, split by material layer (#700).
+
+    ``positions`` holds ``x, y, z`` per vertex (``array('f')``, metres, relative
+    to ``transform``) and ``indices`` three vertex indices per triangle
+    (``array('I')``), every layer's in turn. ``boundaries`` are the signed
+    distances along ``normal`` of the planes between the layers, one more than
+    there are layers. ``openings`` were subtracted; ``taken_as_applied`` the Body
+    already carries. No layers and no refusal: a product without a layer set
+    usage, or without a Body.
+    """
+
+    id: int
+    global_id: Optional[str]
+    type_name: str
+    transform: Optional[Matrix4]
+    usage: Optional[int]
+    layer_set: Optional[int]
+    normal: Optional[Tuple[float, float, float]]
+    boundaries: Tuple[float, ...]
+    layers: Tuple[LayerMesh, ...]
+    openings: Tuple[int, ...]
+    taken_as_applied: Tuple[int, ...]
+    refusal: Optional[GeometryRefusal]
+    refused_layer: Optional[int]
+    positions: "array[float]"
+    indices: "array[int]"
+
+
 def _refusal(data: Optional[Dict[str, Any]]) -> Optional[GeometryRefusal]:
     if data is None:
         return None
@@ -211,7 +304,9 @@ def _refusal(data: Optional[Dict[str, Any]]) -> Optional[GeometryRefusal]:
 def _colour(data: Optional[Dict[str, Any]]) -> Optional[SurfaceColour]:
     if data is None:
         return None
-    return SurfaceColour(**{k: v for k, v in data.items() if k != "_record"})
+    fields = {k: v for k, v in data.items() if k != "_record"}
+    fields["source_materials"] = tuple(fields["source_materials"])
+    return SurfaceColour(**fields)
 
 
 def _matrix(data: Optional[Any]) -> Optional[Matrix4]:
@@ -228,6 +323,32 @@ def _placement(data: Dict[str, Any]) -> ProductPlacement:
         representation=None
         if body is None
         else SelectedRepresentation(**{k: v for k, v in body.items() if k != "_record"}),
+        refusal=_refusal(data["refusal"]),
+    )
+
+
+def _measured(data: Optional[Dict[str, Any]]) -> Optional[Measured]:
+    if data is None:
+        return None
+    return Measured(data["value"], data["source"], data["deviation"])
+
+
+def _corner(data: Optional[Any]) -> Optional[Tuple[float, float, float]]:
+    return None if data is None else (data[0], data[1], data[2])
+
+
+def _measures(data: Dict[str, Any]) -> ProductMeasures:
+    return ProductMeasures(
+        id=data["id"],
+        global_id=data["global_id"],
+        type_name=data["type_name"],
+        volume=_measured(data["volume"]),
+        undeclared_volume=_measured(data["undeclared_volume"]),
+        surface_area=_measured(data["surface_area"]),
+        footprint_area=_measured(data["footprint_area"]),
+        bounds_min=_corner(data["bounds_min"]),
+        bounds_max=_corner(data["bounds_max"]),
+        openings=tuple(data["openings"]),
         refusal=_refusal(data["refusal"]),
     )
 
@@ -266,6 +387,33 @@ def _mesh(data: Dict[str, Any]) -> ProductMesh:
     )
 
 
+def _layers(data: Dict[str, Any]) -> ProductLayers:
+    positions = array("f")
+    positions.frombytes(data["positions"])
+    indices = array("I")
+    indices.frombytes(data["indices"])
+    return ProductLayers(
+        id=data["id"],
+        global_id=data["global_id"],
+        type_name=data["type_name"],
+        transform=_matrix(data["transform"]),
+        usage=data["usage"],
+        layer_set=data["layer_set"],
+        normal=_corner(data["normal"]),
+        boundaries=tuple(data["boundaries"]),
+        layers=tuple(
+            LayerMesh(**{k: v for k, v in row.items() if k != "_record"})
+            for row in data["layers"]
+        ),
+        openings=tuple(data["openings"]),
+        taken_as_applied=tuple(data["taken_as_applied"]),
+        refusal=_refusal(data["refusal"]),
+        refused_layer=data["refused_layer"],
+        positions=positions,
+        indices=indices,
+    )
+
+
 def _curves(data: Dict[str, Any]) -> ProductCurves:
     positions = array("f")
     positions.frombytes(data["positions"])
@@ -289,8 +437,12 @@ __all__ = [
     "GEOMETRY_FORMAT",
     "GEOMETRY_FORMAT_VERSION",
     "GeometryRefusal",
+    "LayerMesh",
+    "Measured",
     "ProductCurves",
     "ProductGeometry",
+    "ProductLayers",
+    "ProductMeasures",
     "ProductMesh",
     "ProductPlacement",
     "ProductPolyline",

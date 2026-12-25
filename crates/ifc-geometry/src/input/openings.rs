@@ -132,6 +132,58 @@ pub(crate) fn voidings_of(model: &Model, host: EntityId) -> Vec<Voiding> {
     found
 }
 
+/// How many wholes a part is followed up through before the file is called
+/// malformed.
+#[cfg(feature = "lowering")]
+const MAX_AGGREGATION_DEPTH: usize = 64;
+
+/// The elements `part` is aggregated into through `IfcRelAggregates`, nearest
+/// first (#456). Slots 4 (`RelatingObject`) and 5 (`RelatedObjects`) in every
+/// release. The first relation by id wins when a file names two wholes.
+///
+/// # Errors
+///
+/// `CyclicChain` when an element is a part of itself, `ChainTooDeep` past 64
+/// levels.
+#[cfg(feature = "lowering")]
+pub(crate) fn wholes_of(model: &Model, part: EntityId) -> crate::GeometryResult<Vec<EntityId>> {
+    let mut wholes = Vec::new();
+    let mut current = part;
+    loop {
+        let whole = model
+            .of_type("IFCRELAGGREGATES")
+            .filter_map(|(relation, entity)| {
+                let slots = Slots::new(relation, entity);
+                let whole = ref_at(slots.opt(4))?;
+                let mut named = false;
+                slots
+                    .opt(5)?
+                    .for_each_ref(&mut |related| named |= related == current);
+                named.then_some((relation, whole))
+            })
+            .min()
+            .map(|(_, whole)| whole);
+        let Some(whole) = whole else {
+            return Ok(wholes);
+        };
+        if whole == part || wholes.contains(&whole) {
+            return Err(crate::GeometryError::CyclicChain {
+                entity: whole,
+                kind: "aggregation",
+            });
+        }
+        if wholes.len() >= MAX_AGGREGATION_DEPTH {
+            return Err(crate::GeometryError::ChainTooDeep {
+                entity: part,
+                kind: "aggregation",
+                limit: MAX_AGGREGATION_DEPTH,
+            });
+        }
+        wholes.push(whole);
+        current = whole;
+    }
+}
+
 /// The openings voiding `host`, in ascending id.
 ///
 /// Kernel-free: answering which openings a wall has is a slot read, so this
@@ -153,6 +205,18 @@ pub fn openings_of(model: &Model, host: EntityId) -> Vec<EntityId> {
         .into_iter()
         .map(|voiding| voiding.opening)
         .collect()
+}
+
+/// [`openings_of`] every host at once: each element some opening voids, with
+/// its openings in ascending id (#643). One scan, for a caller that asks about
+/// many products.
+pub fn openings_by_host(model: &Model) -> BTreeMap<EntityId, Vec<EntityId>> {
+    let mut by_host: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+    // One host per opening, in ascending opening id.
+    for (opening, host) in kept_hosts(&all_voidings(model)) {
+        by_host.entry(host).or_default().push(opening);
+    }
+    by_host
 }
 
 fn ref_at(value: Option<&Value>) -> Option<EntityId> {

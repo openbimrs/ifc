@@ -67,7 +67,7 @@ export type GeometryPayloadEncoding = "json" | "object" | "cbor";
 export type GeometryGraphNode = { [kind: string]: unknown };
 
 /**
- * Axiolid's versioned wire format of a geometry graph, 1.0 to 1.4
+ * Axiolid's versioned wire format of a geometry graph, 1.0 to 1.5
  * (Axiolid ADR 0085). A reader refuses another `format`, a major `version`
  * other than its own, a newer minor, and any kind, variant or field it
  * does not know.
@@ -79,9 +79,10 @@ export interface GeometryGraphEnvelope {
    * a station carries a seam-snapping window (#423), then `"1.1"`, or a
    * run's sections do (#429), then `"1.2"`, or an offset run continues to
    * a basis end the kernel measures (#433), then `"1.3"`, or a polygonal
-   * bounded half-space clips (#515), then `"1.4"` (axiolid/kernel#297,
-   * #301, #303, #321).
-   * This build writes at most `"1.4"`.
+   * bounded half-space clips (#515), then `"1.4"`, or the graph holds a
+   * ruled surface, then `"1.5"` (axiolid/kernel#297, #301, #303, #321,
+   * #402).
+   * This build writes at most `"1.5"`.
    */
   version: string;
   graph: {
@@ -145,11 +146,21 @@ export interface SurfaceColour {
   /** In `[0, 1]`, 0 opaque; `undefined` when the file states none (opaque). */
   transparency: number | undefined;
   /** Which assignment supplied the colour, in that precedence. */
-  source: "item" | "layer" | "material";
-  /** The `IfcStyledItem`, the layer assignment or the `IfcMaterial`. */
+  source: "item" | "layer" | "material" | "materialSet";
+  /**
+   * The `IfcStyledItem`, the layer assignment, the `IfcMaterial` or, for
+   * `materialSet`, the layer, profile, constituent set or material list (or
+   * a usage of one) whose materials all state this colour (#603).
+   */
   sourceEntity: bigint;
   /** The `IfcSurfaceStyle`. */
   surfaceStyle: bigint;
+  /**
+   * For `materialSet`, the materials of the set that colour the item: every
+   * one, or the constituents its shape aspects name (ascending id,
+   * distinct); empty otherwise.
+   */
+  sourceMaterials: bigint[];
 }
 
 /** One product's Body as triangles, from `IfcModel.productMeshes`. */
@@ -193,7 +204,91 @@ export type RepresentationName =
   | "Axis"
   | "FootPrint"
   | "Annotation"
-  | "Surface";
+  | "Surface"
+  | "Reference";
+
+/** One measure of a `ProductMeasures` (#470). */
+export interface Measured {
+  /** Square or cubic metres. */
+  value: number;
+  /** Measured on the exact boundary or on its triangles. */
+  source: "exact" | "tessellated";
+  /**
+   * Certified bound, metres, on how far the authored surface lies from what
+   * was measured; `undefined` when none is certified.
+   */
+  deviation: number | undefined;
+}
+
+/** What one product's Body measures, from `IfcModel.productMeasures` (#470). */
+export interface ProductMeasures {
+  id: bigint;
+  globalId: string | undefined;
+  typeName: string;
+  /** `undefined` for a shape that is no declared solid. */
+  volume: Measured | undefined;
+  /** What such a shape encloses, when its triangles happen to close. */
+  undeclaredVolume: Measured | undefined;
+  surfaceArea: Measured | undefined;
+  /** The area seen from above, along world Z. */
+  footprintArea: Measured | undefined;
+  /** The corners of the world bounds, `[x, y, z]` in metres. */
+  boundsMin: [number, number, number] | undefined;
+  boundsMax: [number, number, number] | undefined;
+  /** The openings subtracted; empty for gross measures. */
+  openings: bigint[];
+  refusal: GeometryRefusal | undefined;
+}
+
+/** One material layer of a `ProductLayers`, as a range of its arrays (#700). */
+export interface LayerMesh {
+  /** Its place in `IfcMaterialLayerSet.MaterialLayers`. */
+  index: number;
+  layer: bigint;
+  /** Its `IfcMaterial`; `undefined` for an air gap. */
+  material: bigint | undefined;
+  /** Metres. */
+  thickness: number;
+  firstVertex: number;
+  vertexCount: number;
+  /** Its first entry in `indices`; `indexCount` is three per triangle. */
+  firstIndex: number;
+  indexCount: number;
+  /** `unknown` for a layer of no thickness, whose range is empty. */
+  closure: "solid" | "surface" | "unknown";
+}
+
+/**
+ * One layered product's Body split by material layer, from
+ * `IfcModel.productLayerMeshes` (#700). No layers and no refusal is a product
+ * without a layer set usage, or without a Body.
+ */
+export interface ProductLayers {
+  id: bigint;
+  globalId: string | undefined;
+  typeName: string;
+  /** Column-major 4x4, metres: the frame of everything below. */
+  transform: number[] | undefined;
+  /** The `IfcMaterialLayerSetUsage`. */
+  usage: bigint | undefined;
+  layerSet: bigint | undefined;
+  /** The unit normal of the planes between the layers. */
+  normal: [number, number, number] | undefined;
+  /** Signed distances along `normal`, metres, one more than `layers`. */
+  boundaries: number[];
+  layers: LayerMesh[];
+  /** The openings subtracted; empty for a gross Body. */
+  openings: bigint[];
+  /** The openings the Body is taken to carry already. */
+  takenAsApplied: bigint[];
+  refusal: GeometryRefusal | undefined;
+  /** The index of the layer that could not be split off, when that is why. */
+  refusedLayer: number | undefined;
+  /** `x, y, z` per vertex, metres, relative to `transform`. */
+  positions: Float32Array;
+  /** Three vertex indices per triangle. */
+  indices: Uint32Array;
+}
 
 /** One curve of a `ProductCurves`, as a slice of its `positions` (#458). */
 export interface ProductPolyline {

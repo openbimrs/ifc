@@ -9,9 +9,17 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+mod whole;
+
+pub(crate) use whole::{
+    DoctorArgs, ExportCobieArgs, ExportCostsArgs, ExportPlanArgs, ImportCostsArgs, ImportPlanArgs,
+    Keep, PatchArgs, PatchCommon, Phase, PlanFormat, Recipe, Release,
+};
+
 /// Validate, convert, inspect and query IFC files (STEP, ifcXML and ifcZIP).
 ///
-/// Exit codes: 0 success, 1 findings (validate, lint), 2 usage error,
+/// Exit codes: 0 success, 1 findings (validate, lint) or products left out
+/// (export), 2 usage error,
 /// unreadable input or a refusal, 3 an edit refused (edit, import-table;
 /// nothing written).
 #[derive(Debug, Parser)]
@@ -20,7 +28,8 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
     version,
     about,
     long_about = None,
-    after_help = "Exit codes: 0 success, 1 findings (validate, lint), 2 usage error, \
+    after_help = "Exit codes: 0 success, 1 findings (validate, lint) or products left out \
+                  (export), 2 usage error, \
                   unreadable input or a refusal, 3 an edit refused (edit, import-table; \
                   nothing written).\nGuide: https://openbimrs.github.io/ifc/guide/cli"
 )]
@@ -36,6 +45,9 @@ pub(crate) enum Command {
     Validate(ValidateArgs),
     /// Convert between STEP, ifcXML (native or XSD layout) and ifcZIP.
     Convert(ConvertArgs),
+    /// Write each product's mesh as glTF, GLB or OBJ (exit 1 when a product
+    /// had to be left out). Needs a build with the `mesh` feature.
+    Export(ExportArgs),
     /// Show the header, the declared schema and entity counts.
     Info(InfoArgs),
     /// Show the property and quantity sets of one entity or type object.
@@ -49,6 +61,14 @@ pub(crate) enum Command {
     /// Convert the model's length unit, rescaling every length, area and
     /// volume, and write it as STEP.
     ConvertUnits(ConvertUnitsArgs),
+    /// Find what is wrong with valid models beside a reference: stated
+    /// origins, positions, turns, units, sites and storeys (exit 1 on
+    /// findings), and fix one of them.
+    Doctor(DoctorArgs),
+    /// Change the whole model by a recipe: purge it, give it new GlobalIds,
+    /// move it or its origin, reset the origin of its contexts, extract
+    /// elements, join other models or split it by storey.
+    Patch(PatchArgs),
     /// Set values by path on the entities a selector selects, as one
     /// checked transaction, into a new file (exit 3 on a refusal).
     Edit(EditArgs),
@@ -68,6 +88,20 @@ pub(crate) enum Command {
     /// Show every cost schedule with its tree of cost items, values and
     /// rolled-up totals.
     Cost(CostArgs),
+    /// Write a cost schedule, worked out, as a table: one row for each item
+    /// with its level, quantity, costs by category and total.
+    ExportCosts(ExportCostsArgs),
+    /// Build a cost schedule from such a table into a new file, with
+    /// quantities linked to the elements a selector selects.
+    ImportCosts(ImportCostsArgs),
+    /// Write the COBie 2.4 handover sheets for facility management, and say
+    /// what they lack.
+    ExportCobie(ExportCobieArgs),
+    /// Write a work schedule as Microsoft Project or Primavera P6 XML.
+    ExportPlan(ExportPlanArgs),
+    /// Add a Microsoft Project or Primavera P6 XML file to a model as a work
+    /// schedule, into a new file.
+    ImportPlan(ImportPlanArgs),
     /// Show every work schedule and work plan with its tree of tasks and
     /// their scheduled times.
     Schedule(CostArgs),
@@ -125,6 +159,14 @@ pub(crate) struct ValidateArgs {
     /// counted in the summary either way and never fail the run.
     #[arg(long)]
     pub(crate) include_unsupported: bool,
+    /// Also evaluate every WHERE, type and global rule of the release from
+    /// its EXPRESS schema text (`IFC4.exp` and the like), which you supply:
+    /// the schemas are CC BY-ND and not bundled. Repeat it for several
+    /// releases, one file each; a file is checked with the one that declares
+    /// its release, and refused with `express-mismatch` when none or
+    /// several do.
+    #[arg(long = "express", value_name = "FILE.exp")]
+    pub(crate) express: Vec<PathBuf>,
     #[command(flatten)]
     pub(crate) input: InputArgs,
 }
@@ -159,6 +201,27 @@ pub(crate) enum OutputLayout {
     Xsd,
 }
 
+/// How `convert` and `export` write to standard error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum LogFormat {
+    /// Readable lines.
+    Text,
+    /// One JSON object per line.
+    Json,
+}
+
+/// Which products `convert` and `export` work on.
+#[derive(Debug, Clone, Args)]
+pub(crate) struct FilterArgs {
+    /// Only what this selector selects: a class (`IfcWall`), a `GlobalId`, or
+    /// any other selector. Repeat it to add more.
+    #[arg(long, value_name = "QUERY")]
+    pub(crate) include: Vec<String>,
+    /// All but what this selector selects. Repeat it to leave out more.
+    #[arg(long, value_name = "QUERY")]
+    pub(crate) exclude: Vec<String>,
+}
+
 /// `convert`.
 #[derive(Debug, Args)]
 pub(crate) struct ConvertArgs {
@@ -176,6 +239,84 @@ pub(crate) struct ConvertArgs {
     /// The ifcXML layout to write [default: native].
     #[arg(long, value_enum)]
     pub(crate) layout: Option<OutputLayout>,
+    /// Replace the output file if it exists.
+    #[arg(long)]
+    pub(crate) force: bool,
+    #[command(flatten)]
+    pub(crate) filter: FilterArgs,
+    /// How to write messages to standard error.
+    #[arg(long, value_enum, default_value_t = LogFormat::Text)]
+    pub(crate) log_format: LogFormat,
+    #[command(flatten)]
+    pub(crate) input_options: InputArgs,
+}
+
+/// Output formats of `export`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum MeshFormat {
+    /// glTF 2.0 as one JSON file, its buffer inside.
+    Gltf,
+    /// glTF 2.0 binary.
+    Glb,
+    /// Wavefront OBJ, with an `.mtl` beside it.
+    Obj,
+}
+
+/// `export`.
+#[derive(Debug, Args)]
+#[cfg_attr(not(feature = "mesh"), allow(dead_code))]
+pub(crate) struct ExportArgs {
+    /// The file to read (STEP, ifcXML or ifcZIP).
+    pub(crate) input: PathBuf,
+    /// The file to write, or `-` for standard output (needs `--to gltf` or
+    /// `--to glb`).
+    pub(crate) output: PathBuf,
+    /// The mesh format; by default from the output extension (`.gltf`,
+    /// `.glb` or `.obj`).
+    #[arg(long, value_enum)]
+    pub(crate) to: Option<MeshFormat>,
+    /// By default every product with a shape except openings and spatial
+    /// elements such as spaces.
+    #[command(flatten)]
+    pub(crate) filter: FilterArgs,
+    /// Leave openings in place instead of subtracting them.
+    #[arg(long)]
+    pub(crate) gross: bool,
+    /// Take shapes from this representation context; repeat it, best first.
+    /// `#12`, `ContextType/ContextIdentifier/TargetView` with parts left
+    /// empty or off (`Model/Body`, `/Fine`), or `*` for any [default: the
+    /// first Body each product has].
+    #[arg(long = "context", value_name = "CONTEXT")]
+    pub(crate) contexts: Vec<String>,
+    /// Turn the model this many degrees about the vertical axis through the
+    /// origin, counter-clockwise seen from above, before any offset.
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        default_value_t = 0.0,
+        allow_negative_numbers = true
+    )]
+    pub(crate) rotate: f64,
+    /// Move the model by these metres.
+    #[arg(
+        long,
+        value_name = "X,Y,Z",
+        value_delimiter = ',',
+        num_args = 1,
+        allow_hyphen_values = true,
+        conflicts_with = "center"
+    )]
+    pub(crate) offset: Vec<f64>,
+    /// Move the model so that the middle of its bounds is the origin; the
+    /// offset used is reported.
+    #[arg(long)]
+    pub(crate) center: bool,
+    /// How many threads mesh the products [default: one per processor].
+    #[arg(short = 'j', long, value_name = "N")]
+    pub(crate) threads: Option<std::num::NonZeroUsize>,
+    /// How to write messages to standard error.
+    #[arg(long, value_enum, default_value_t = LogFormat::Text)]
+    pub(crate) log_format: LogFormat,
     /// Replace the output file if it exists.
     #[arg(long)]
     pub(crate) force: bool,
@@ -344,6 +485,11 @@ pub(crate) struct EditArgs {
     /// The value text that writes `$` (NULL).
     #[arg(long, value_name = "TEXT", default_value = "$")]
     pub(crate) null: String,
+    /// Read every number as an SI value (metres, square metres, cubic metres,
+    /// radians, kilograms ...) and convert it into the unit that applies.
+    /// Without it, numbers are in the model's units.
+    #[arg(long)]
+    pub(crate) si: bool,
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
@@ -421,6 +567,12 @@ pub(crate) struct ImportTableArgs {
     /// The cell text of `$` (NULL).
     #[arg(long, value_name = "TEXT", default_value = "")]
     pub(crate) null: String,
+    /// Read every number as an SI value (metres, square metres, cubic metres,
+    /// radians, kilograms ...) and convert it into the unit that applies.
+    /// Without it, numbers are in the model's units. So are those of an exported
+    /// table: do not import one unchanged with this.
+    #[arg(long)]
+    pub(crate) si: bool,
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
@@ -475,6 +627,17 @@ pub(crate) struct CostArgs {
     pub(crate) format: TextFormat,
     #[command(flatten)]
     pub(crate) input: InputArgs,
+}
+
+impl Command {
+    /// How the command writes to standard error.
+    pub(crate) fn log_format(&self) -> LogFormat {
+        match self {
+            Self::Convert(args) => args.log_format,
+            Self::Export(args) => args.log_format,
+            _ => LogFormat::Text,
+        }
+    }
 }
 
 #[cfg(test)]

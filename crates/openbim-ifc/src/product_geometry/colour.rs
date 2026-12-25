@@ -35,15 +35,25 @@
 //!   (`ForLayerSet`, `ForProfileSet`; IFC2X3's `IfcMaterialLayerSetUsage`
 //!   too), and IFC2X3's `IfcMaterialList`: the one material their members
 //!   name. The standard does not say which layer or profile of a body a
-//!   viewer paints, so members naming two materials are
-//!   [`ColourError::AmbiguousMaterial`], never the first one.
+//!   viewer paints, so members naming several materials are resolved
+//!   together (see below), never by the first one.
 //! - `IfcMaterialConstituentSet` (IFC4, IFC4X3): by item. IFC4 associates a
 //!   constituent with "the part of the shape representation" through an
 //!   `IfcShapeAspect` whose `Name` is the constituent's `Name`
 //!   (`IfcMaterialConstituent`), so an item an aspect of this product
 //!   (or of a representation map it is drawn through) lists takes that
 //!   constituent's material. An item no aspect names takes the set's one
-//!   material, or is ambiguous.
+//!   material, or the set's materials together (see below).
+//!
+//! Several materials, which of them paints the item is not stated, so each
+//! one's own colour is resolved and they are compared. None styled gives no
+//! colour (a cavity wall of unstyled layers is simply unpainted); all styled
+//! with the same rgb and transparency give that colour (its source is
+//! [`ColourSource::MaterialSet`] naming the set and every material, #603; a
+//! set of one material is [`ColourSource::Material`]); anything else,
+//! differing styles or a mix of styled and unstyled materials, is
+//! [`ColourError::AmbiguousMaterial`] naming every material, never a pick of
+//! one.
 //!
 //! IFC4X1 and IFC4X2 files resolve item and layer styles; the material
 //! domain is not verified for those releases, so a material fallback there
@@ -55,14 +65,50 @@
 //! the product's colour is the colour its items agree on.
 //! [`ColourResolver::item_colours`] gives every item's; items that differ
 //! (one painted, one not, or two colours) are
-//! [`ColourError::ItemsDiffer`] for the product.
+//! [`ColourError::ItemsDiffer`] for the product. A viewer that colours per
+//! item meshes per item too, with
+//! `ifc::geometry::compile::compile_product_item_meshes` (#656).
+//!
+//! # What decides the colour
+//!
+//! [`ColourResolver::item_deciders`] and [`ColourResolver::product_decider`]
+//! name what decides the colour by the rules above: [`ColourDecider::ItemStyle`]
+//! (step 1), [`ColourDecider::Material`] (the one `IfcMaterial`, named also
+//! while it states no style), [`ColourDecider::Materials`] (a set, list or
+//! constituent set whose materials are all unstyled or styled alike) or
+//! [`ColourDecider::Nothing`]. `item_colours` reads `item_deciders`, so the
+//! two never disagree. An ambiguous material set refuses both with the same
+//! [`ColourError::AmbiguousMaterial`]. Items that agree on a colour through
+//! different deciders have no one decider for the product:
+//! [`ColourError::DecidersDiffer`]. Deciders are the same by identity: item styles by their
+//! `IfcSurfaceStyle` alone, so items each with their own `IfcStyledItem` of
+//! one surface style agree (the returned [`ColourDecider::ItemStyle`]'s
+//! source names the first item's styled item); two different surface styles,
+//! or an item style and a material, differ even when their colours are equal.
+//!
+//! # Cost
+//!
+//! A subset costs the subset (#608). Style, material and shape-aspect
+//! records are found through the referrers of what is asked about, never by
+//! walking the model, so colouring one product of N costs that product.
+//! [`ColourResolver::new`] makes the model keep its reverse index: the
+//! first resolver on a model scans it once, and every later one (also
+//! inside `Model::preview`) finds it built and kept current. A malformed
+//! record refuses only the products it reaches.
 
 #![cfg(feature = "colour")]
 
+mod aspects;
+mod decider;
+
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Mutex;
 
-use ifc_geometry::{select_shape_representation, GeometryError};
+use ifc_geometry::{
+    select_representation_in_contexts, select_shape_representation, ContextSelector, GeometryError,
+    RepresentationPurpose,
+};
 use ifc_material::{
     MaterialConstituent, MaterialConstituentSet, MaterialDefinition, MaterialError,
     MaterialLayerSet, MaterialProfileSet, MaterialUsageDefinition, MaterialView,
@@ -72,6 +118,7 @@ use ifc_model::{Entity, EntityId, Model, Value};
 use ifc_schema::{Schema, SchemaVersion};
 use ifc_style::{StyleError, StyleIndex, StyleView};
 
+pub use decider::ColourDecider;
 pub use ifc_style::{ColourSource, SurfaceColour};
 
 /// How deep mapped items and boolean operands are followed.
@@ -96,9 +143,10 @@ pub enum ColourError {
     /// The Body representation or a mapped item is malformed, cyclic or
     /// too deep.
     Geometry(GeometryError),
-    /// The material select names several materials and the standard does
-    /// not say which one paints the item: a layer or profile set of two
-    /// materials, a list, or a constituent set no shape aspect resolves.
+    /// The material select names several materials, some styled and not all
+    /// alike, and the standard does not say which one paints the item: a
+    /// layer or profile set, a list, or a constituent set no shape aspect
+    /// resolves.
     AmbiguousMaterial {
         /// The representation item.
         item: EntityId,
@@ -110,6 +158,15 @@ pub enum ColourError {
     /// The product's Body items resolve to different colours, or some to
     /// none; a mesh has one colour per product.
     ItemsDiffer {
+        /// The product.
+        product: EntityId,
+        /// Its Body's items, in representation order.
+        items: Vec<EntityId>,
+    },
+    /// The product's Body items agree on a colour, but not on what decides
+    /// it (an item style and a material, or two materials): no one decider
+    /// stands for the product.
+    DecidersDiffer {
         /// The product.
         product: EntityId,
         /// Its Body's items, in representation order.
@@ -132,13 +189,18 @@ impl fmt::Display for ColourError {
                 materials,
             } => write!(
                 f,
-                "item {item}: material {definition} names {} materials and none is defined to \
-                 colour it",
+                "item {item}: material {definition} names {} materials whose colours differ or \
+                 are not all stated",
                 materials.len()
             ),
             Self::ItemsDiffer { product, items } => write!(
                 f,
                 "the {} Body items of {product} resolve to different colours",
+                items.len()
+            ),
+            Self::DecidersDiffer { product, items } => write!(
+                f,
+                "the {} Body items of {product} agree on a colour but not on what decides it",
                 items.len()
             ),
         }
@@ -174,6 +236,16 @@ impl From<GeometryError> for ColourError {
     }
 }
 
+/// Whether two item colours are alike: both none, or the same rgb and
+/// transparency.
+fn same_colour(a: &Option<SurfaceColour>, b: &Option<SurfaceColour>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => a.rgb == b.rgb && a.transparency == b.transparency,
+        _ => false,
+    }
+}
+
 /// The surface colour of each of `products`, or, with `None`, of every
 /// product that has a shape ([`ifc_geometry::geometric_products`]), in id
 /// order. `Ok(None)`: nothing colours it.
@@ -200,25 +272,36 @@ pub fn product_colours(
     }
 }
 
-/// Every style assignment and shape aspect of a model, indexed once, for
-/// colour lookups per product.
-#[derive(Debug, Clone)]
+/// The style, material and shape-aspect lookups of a model, bound to its
+/// release, for colour lookups per product. Records are found through the
+/// model's reverse index, not indexed here (#608).
+#[derive(Debug)]
 pub struct ColourResolver<'m> {
     model: &'m Model,
     schema: &'static Schema,
     styles: StyleIndex<'m, 'static>,
     materials: MaterialView<'m>,
-    /// Representation item -> the `IfcShapeAspect`s listing it.
-    aspects: BTreeMap<EntityId, Vec<Aspect>>,
+    /// Each material's own colour, resolved once: a model whose products
+    /// share a few materials would otherwise resolve them per product.
+    material_colours: Mutex<BTreeMap<EntityId, Result<Option<SurfaceColour>, StyleError>>>,
+    contexts: Option<ContextSelector>,
 }
 
-/// One `IfcShapeAspect`, as the constituent lookup reads it.
-#[derive(Debug, Clone)]
-struct Aspect {
-    /// `PartOfProductDefinitionShape`, when stated.
-    owner: Option<EntityId>,
-    /// `Name`, which names the constituent.
-    name: Option<String>,
+impl Clone for ColourResolver<'_> {
+    fn clone(&self) -> Self {
+        Self {
+            model: self.model,
+            schema: self.schema,
+            styles: self.styles.clone(),
+            materials: self.materials,
+            contexts: self.contexts.clone(),
+            material_colours: Mutex::new(
+                self.material_colours
+                    .lock()
+                    .map_or_else(|poisoned| poisoned.into_inner().clone(), |g| g.clone()),
+            ),
+        }
+    }
 }
 
 /// One Body item, and what encloses it.
@@ -249,14 +332,17 @@ enum Made {
 }
 
 impl<'m> ColourResolver<'m> {
-    /// Index `model`'s styles and shape aspects against the release its
-    /// header declares.
+    /// Bind `model`'s styles, materials and shape aspects to the release its
+    /// header declares, and make sure the model keeps its reverse index
+    /// (built here on first use, one scan, then kept current by every write;
+    /// #608). Every lookup then reads the records that reference what it
+    /// asks about, so a product costs the product, and a malformed record
+    /// elsewhere refuses only the products it reaches.
     ///
     /// # Errors
     ///
     /// [`ColourError::UnsupportedSchema`] unless the header declares one
-    /// release this build bundles, and the style index's errors
-    /// ([`StyleIndex::new`]).
+    /// release this build bundles.
     pub fn new(model: &'m Model) -> Result<Self, ColourError> {
         let declared = &model.header().schema;
         let unsupported = || ColourError::UnsupportedSchema {
@@ -267,16 +353,38 @@ impl<'m> ColourResolver<'m> {
         };
         let version = SchemaVersion::from_header_token(token).ok_or_else(unsupported)?;
         let schema = ifc_schema::for_version(version).map_err(|_| unsupported())?;
+        model.reverse_index();
         let styles = StyleIndex::new(StyleView::new(model, schema))?;
-        let mut resolver = Self {
+        Ok(Self {
             model,
             schema,
             styles,
             materials: MaterialView::new(model),
-            aspects: BTreeMap::new(),
-        };
-        resolver.index_aspects()?;
-        Ok(resolver)
+            material_colours: Mutex::new(BTreeMap::new()),
+            contexts: None,
+        })
+    }
+
+    /// Read each product's colour off its Body in the contexts `contexts`
+    /// asks for (#457), as
+    /// `product_meshes_in_contexts` draws
+    /// it.
+    #[must_use]
+    pub fn with_contexts(mut self, contexts: ContextSelector) -> Self {
+        self.contexts = Some(contexts);
+        self
+    }
+
+    /// `material`'s own colour, from the cache once resolved (errors too).
+    fn material_colour(&self, material: EntityId) -> Result<Option<SurfaceColour>, StyleError> {
+        let mut cache = self
+            .material_colours
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cache
+            .entry(material)
+            .or_insert_with(|| self.styles.material_colour(material))
+            .clone()
     }
 
     /// The colour every Body item of `product` agrees on; `Ok(None)` when
@@ -291,13 +399,8 @@ impl<'m> ColourResolver<'m> {
         let Some((_, first)) = colours.first() else {
             return Ok(None);
         };
-        let same = |a: &Option<SurfaceColour>, b: &Option<SurfaceColour>| match (a, b) {
-            (None, None) => true,
-            (Some(a), Some(b)) => a.rgb == b.rgb && a.transparency == b.transparency,
-            _ => false,
-        };
-        if colours.iter().all(|(_, colour)| same(colour, first)) {
-            Ok(*first)
+        if colours.iter().all(|(_, colour)| same_colour(colour, first)) {
+            Ok(first.clone())
         } else {
             Err(ColourError::ItemsDiffer {
                 product,
@@ -310,6 +413,11 @@ impl<'m> ColourResolver<'m> {
     /// order with mapped representations expanded: `(item, colour)`.
     /// Empty when the product has no Body.
     ///
+    /// Lines up index by index with
+    /// `ifc::geometry::compile::compile_product_item_meshes`: the same item
+    /// at each index. That call also carries the mapped path, outermost
+    /// first (#656).
+    ///
     /// # Errors
     ///
     /// The first item's error, in order: a malformed or ambiguous style
@@ -321,75 +429,66 @@ impl<'m> ColourResolver<'m> {
         &self,
         product: EntityId,
     ) -> Result<Vec<(EntityId, Option<SurfaceColour>)>, ColourError> {
-        let mut made = None;
-        self.leaves(product)?
+        Ok(self
+            .item_deciders(product)?
             .into_iter()
-            .map(|leaf| {
-                let colour = self.leaf_colour(product, &leaf, &mut made)?;
-                Ok((leaf.item, colour))
-            })
-            .collect()
+            .map(|(item, decider)| (item, decider.colour()))
+            .collect())
     }
 
-    fn leaf_colour(
+    /// The colour `materials` (ascending, distinct) agree on: none when no
+    /// material is styled, the shared colour when all are styled with the
+    /// same rgb and transparency, else ambiguous (a mix of styled and
+    /// unstyled materials too: nothing says the unstyled one paints
+    /// nothing).
+    fn agreed(
         &self,
-        product: EntityId,
-        leaf: &Leaf,
-        made: &mut Option<Made>,
+        item: EntityId,
+        definition: EntityId,
+        materials: &[EntityId],
     ) -> Result<Option<SurfaceColour>, ColourError> {
-        // 1. The item, then a boolean's first operand, then the enclosing
-        //    mapped items.
-        let mut item = leaf.item;
-        for _ in 0..MAX_DEPTH {
-            if let Some(colour) = self.styles.item_colour(item)? {
+        let colours = materials
+            .iter()
+            .map(|&material| self.material_colour(material))
+            .collect::<Result<Vec<_>, _>>()?;
+        if colours.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+        if let Some(Some(first)) = colours.first() {
+            if colours.iter().all(|colour| {
+                colour
+                    .as_ref()
+                    .is_some_and(|c| (c.rgb, c.transparency) == (first.rgb, first.transparency))
+            }) {
+                // Named whole, so an edit of one material is not offered as
+                // the colour's cause (#603). A set of one material never
+                // gets here: it resolves as that material.
+                let mut colour = first.clone();
+                colour.source = ColourSource::MaterialSet {
+                    definition,
+                    materials: materials.to_vec(),
+                };
                 return Ok(Some(colour));
             }
-            let entity = self.entity(item, item)?;
-            if !self.schema.is_a(&entity.type_name, "IfcBooleanResult") {
-                break;
-            }
-            item = self.reference(item, entity, "FirstOperand")?;
         }
-        for &mapped in &leaf.mapped {
-            if let Some(colour) = self.styles.item_colour(mapped)? {
-                return Ok(Some(colour));
-            }
-        }
-        // 2. The material, resolved once per product.
-        if made.is_none() {
-            *made = Some(self.made_of(product)?);
-        }
-        let material = match made.as_ref().expect("resolved above") {
-            Made::Nothing => return Ok(None),
-            Made::One(material) => *material,
-            Made::Several {
-                definition,
-                materials,
-            } => {
-                return Err(ColourError::AmbiguousMaterial {
-                    item: leaf.item,
-                    definition: *definition,
-                    materials: materials.clone(),
-                })
-            }
-            Made::Constituents { set, parts } => self.constituent(leaf, *set, parts)?,
-        };
-        Ok(self.styles.material_colour(material)?)
+        Err(ColourError::AmbiguousMaterial {
+            item,
+            definition,
+            materials: materials.to_vec(),
+        })
     }
 
     /// The material of the constituent an `IfcShapeAspect` of this
-    /// product names for `leaf`.
+    /// product names for `leaf`, else every material of the set (ascending,
+    /// distinct).
     fn constituent(
         &self,
         leaf: &Leaf,
-        set: EntityId,
         parts: &[(Option<String>, EntityId)],
-    ) -> Result<EntityId, ColourError> {
+    ) -> Result<Vec<EntityId>, ColourError> {
         let mut materials: Vec<EntityId> = self
-            .aspects
-            .get(&leaf.item)
-            .into_iter()
-            .flatten()
+            .aspects_of(leaf.item)?
+            .iter()
             .filter(|aspect| {
                 aspect
                     .owner
@@ -405,19 +504,12 @@ impl<'m> ColourResolver<'m> {
             .collect();
         materials.sort_unstable();
         materials.dedup();
-        if let [material] = materials.as_slice() {
-            return Ok(*material);
-        }
         if materials.is_empty() {
             materials = parts.iter().map(|(_, material)| *material).collect();
             materials.sort_unstable();
             materials.dedup();
         }
-        Err(ColourError::AmbiguousMaterial {
-            item: leaf.item,
-            definition: set,
-            materials,
-        })
+        Ok(materials)
     }
 
     /// What `product` is made of, by its own association or its type's.
@@ -531,7 +623,16 @@ impl<'m> ColourResolver<'m> {
 
     /// The Body's items, with mapped representations expanded.
     fn leaves(&self, product: EntityId) -> Result<Vec<Leaf>, ColourError> {
-        let Some(body) = select_shape_representation(self.model, product)? else {
+        let body = match &self.contexts {
+            Some(contexts) => select_representation_in_contexts(
+                self.model,
+                product,
+                RepresentationPurpose::Body,
+                contexts,
+            )?,
+            None => select_shape_representation(self.model, product)?,
+        };
+        let Some(body) = body else {
             return Ok(Vec::new());
         };
         let entity = self.entity(product, product)?;
@@ -587,32 +688,6 @@ impl<'m> ColourResolver<'m> {
         Ok(())
     }
 
-    /// Index every `IfcShapeAspect` by the items of its representations.
-    fn index_aspects(&mut self) -> Result<(), ColourError> {
-        if self.schema.entity("IfcShapeAspect").is_none() {
-            return Ok(());
-        }
-        for (id, entity) in self.model.of_type("IFCSHAPEASPECT") {
-            let name = self
-                .value(id, entity, "Name")?
-                .and_then(|value| value.unwrap_typed().as_text())
-                .map(str::to_owned);
-            let owner = self
-                .value(id, entity, "PartOfProductDefinitionShape")?
-                .and_then(Value::as_ref_id);
-            for representation in self.references(id, entity, "ShapeRepresentations")? {
-                let representation_entity = self.entity(id, representation)?;
-                for item in self.references(representation, representation_entity, "Items")? {
-                    self.aspects.entry(item).or_default().push(Aspect {
-                        owner,
-                        name: name.clone(),
-                    });
-                }
-            }
-        }
-        Ok(())
-    }
-
     fn entity(&self, referrer: EntityId, id: EntityId) -> Result<&'m Entity, ColourError> {
         self.model.get(id).ok_or_else(|| {
             GeometryError::MissingEntity {
@@ -631,13 +706,7 @@ impl<'m> ColourResolver<'m> {
         entity: &'m Entity,
         name: &'static str,
     ) -> Result<Option<&'m Value>, ColourError> {
-        let type_name = &entity.type_name;
-        let slot = (0..self.schema.attribute_count(type_name))
-            .find(|&slot| {
-                self.schema
-                    .attribute_at(type_name, slot)
-                    .is_some_and(|attribute| attribute.name.eq_ignore_ascii_case(name))
-            })
+        let slot = slot_named(self.schema, &entity.type_name, name)
             .ok_or_else(|| missing(id, entity, name))?;
         Ok(entity
             .attribute(slot)
@@ -676,6 +745,15 @@ impl<'m> ColourResolver<'m> {
             })
             .collect()
     }
+}
+
+/// The position of attribute `name` on `type_name` in `schema`.
+fn slot_named(schema: &Schema, type_name: &str, name: &str) -> Option<usize> {
+    (0..schema.attribute_count(type_name)).find(|&slot| {
+        schema
+            .attribute_at(type_name, slot)
+            .is_some_and(|attribute| attribute.name.eq_ignore_ascii_case(name))
+    })
 }
 
 fn missing(id: EntityId, entity: &Entity, attribute: &'static str) -> GeometryError {

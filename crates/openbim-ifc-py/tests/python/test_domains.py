@@ -8,6 +8,7 @@ import io
 import os
 import unittest
 
+import openbim_ifc
 from openbim_ifc import (
     Bool,
     IfcError,
@@ -16,6 +17,7 @@ from openbim_ifc import (
     ObjectPropertySets,
     PropertySet,
     Real,
+    Text,
     Typed,
     Unknown,
 )
@@ -107,6 +109,93 @@ class Domains(unittest.TestCase):
             .replace(b"FILE_SCHEMA(('IFC4'))", b"FILE_SCHEMA(('IFC4X1'))")
         )
         self.assertCode("unsupported-schema", ifc4x1.property_sets_many)
+
+    def test_approvals_constraints_and_controls(self):
+        model = fixture("synthetic-governance/governance_ifc4.ifc")
+        concept, facade = model.approvals()
+        self.assertEqual((concept.status, concept.objects), ("Approved", (10, 11)))
+        self.assertEqual(concept.time_of_approval, Text("2027-02-01T09:00:00"))
+        self.assertIsNone(facade.level)
+        width, _, quality = model.constraints()
+        self.assertEqual(width.data_value, Typed("IFCPOSITIVELENGTHMEASURE", Real(0.4)))
+        self.assertEqual((quality.benchmark_values, quality.benchmark), ((31, 30), None))
+        permit, order = model.controls()
+        self.assertEqual((permit.identification, order.objects), ("P-7", (11, 10)))
+
+    def test_resources_and_inventories(self):
+        model = fixture("synthetic-resources/resources_ifc4.ifc")
+        crew, mason, mixer = model.resources()
+        self.assertEqual((crew.children, crew.objects), ((22, 21), (10,)))
+        self.assertEqual((mason.parent, mason.usage.schedule_work), (20, "PT64H"))
+        self.assertIsNone(mixer.usage)
+        (furniture,) = model.inventories()
+        self.assertEqual(furniture.last_update_date, Text("2027-02-01"))
+        self.assertEqual(furniture.items, (11,))
+
+    def test_structural_analysis(self):
+        found = fixture("synthetic-structural/structural_ifc4.ifc").structural_analysis()
+        self.assertEqual(found.models[0].items, (20, 21, 22, 23))
+        self.assertIsNone(found.models[0].orientation_of_2d_plane)
+        pin, spring = (c.applied_condition for c in found.connections)
+        self.assertEqual((pin.translational_z, pin.rotational_y), (Bool(True), None))
+        self.assertEqual(spring.translational_z, Real(5000000.0))
+        snow, crane, reaction = found.activities
+        self.assertEqual((snow.target, reaction.is_reaction), (20, True))
+        loads = {load.id: load for load in found.loads}
+        self.assertEqual(
+            [(c.name, c.value) for c in loads[snow.load].components], [("LinearForceZ", -1500.0)]
+        )
+        self.assertEqual([at.coordinates for at in loads[crane.load].locations], [(1.0,), (3.5,)])
+
+    def test_styles_and_layers(self):
+        styles = fixture("synthetic-styles/styles_ifc4.ifc").styles()
+        self.assertEqual(styles.styled_items[0].styles, (22, 30))
+        glass = styles.surface_styles[0]
+        self.assertEqual((glass.colour.rgb, glass.transparency), ((0.5, 0.75, 1.0), 0.6))
+        self.assertEqual(glass.rendering.diffuse.factor, 0.8)
+        self.assertIsNone(glass.rendering.reflection)
+        self.assertEqual(styles.curve_styles[0].colour.name, "red")
+        self.assertEqual(styles.fill_styles[0].colour.rgb, ())
+        self.assertEqual(styles.text_styles[0].font_family, ("Arial", "sans-serif"))
+        self.assertEqual([layer.is_on for layer in styles.layers], [None, True])
+
+    def test_alignments(self):
+        railway, track = fixture("synthetic-alignments/alignments_ifc4x3.ifc").alignments()
+        line, curve, _ = railway.horizontal
+        self.assertEqual((line.predefined_type, curve.start_point), ("LINE", (0.0, 100.0)))
+        self.assertAlmostEqual(line.start_direction, 1.5707963267948966)
+        self.assertAlmostEqual(railway.rail_head_distance, 1.5)
+        self.assertIsNone(railway.stations[0].incoming_station)
+        self.assertEqual((track.parent, track.horizontal_layout, track.horizontal), (20, 30, ()))
+
+    def test_schedules_working_days_and_the_critical_path(self):
+        printed = []
+        print = printed.append  # noqa: A001
+        path = os.path.join(FIXTURES, "synthetic-schedule", "schedule_ifc4.ifc")
+        # docs:snippet py-schedule
+        model = openbim_ifc.open(path)
+        schedule = model.schedule()
+        names = {task.id: task.name for task in schedule.tasks}
+        plan = model.critical_path("2027-01-04", schedule.controls[0].id)
+        for task in plan.tasks:
+            mark = "critical" if task.is_critical else f"{task.total_float} days of float"
+            print(f"{names[task.task]}: {task.early_start} to {task.early_finish}, {mark}")
+        calendar = schedule.calendars[0].id
+        print(model.offset_working_days(calendar, "2027-01-05", 1))
+        # docs:end
+        self.assertIn("Excavate: 2027-01-04 to 2027-01-11, critical", printed)
+        self.assertIn("Order windows: 2027-01-04 to 2027-01-07, 9 days of float", printed)
+        self.assertEqual(printed[-1], "2027-01-07")
+        self.assertEqual(plan.finish, "2027-01-20")
+        excavate = next(task for task in schedule.tasks if task.id == 20)
+        self.assertEqual(excavate.times[0].schedule_duration, Text("P5D"))
+        self.assertIsNone(excavate.times[0].early_start)
+        days = model.working_days(calendar, "2027-01-04", "2027-01-08")
+        self.assertEqual([day.date[-2:] for day in days], ["04", "05", "07", "08"])
+        self.assertEqual(days[0].periods, (28800.0, 43200.0, 46800.0, 61200.0))
+        with self.assertRaises(IfcError) as raised:
+            model.critical_path("soon")
+        self.assertEqual(raised.exception.code, "invalid-value")
 
     def test_spatial_tree_systems_cost_and_georeferencing(self):
         tree = fixture("synthetic-properties/synthetic_properties.ifc").spatial_tree()

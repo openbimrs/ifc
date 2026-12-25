@@ -109,8 +109,12 @@ impl<'a> Machine<'a> {
         result
     }
 
+    /// The index the model keeps, or one of the run's own: validating a
+    /// model leaves no index behind in it.
     pub(crate) fn reverse(&self) -> &ReverseIndex {
-        self.reverse.get_or_init(|| ReverseIndex::build(self.model))
+        self.model
+            .reverse_index_if_built()
+            .unwrap_or_else(|| self.reverse.get_or_init(|| ReverseIndex::build(self.model)))
     }
 
     /// The entity index of a type name as the file spells it.

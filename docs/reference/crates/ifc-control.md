@@ -11,7 +11,7 @@ Bounded IFC control semantics: permits, project orders, action requests, and per
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.3.1 (2026-10-02) |
+| Latest release | 0.5.0 (2026-12-25) |
 | Registries | [crates.io `ifc-control`](https://crates.io/crates/ifc-control) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `control` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_control/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-control) |
@@ -51,6 +51,16 @@ as absent.
 `ifc-cost` and `ifc-schedule`: the crates split by domain, not by
 supertype, so those entities do not move here.
 
+## Features
+
+| Feature | Default | Enables |
+| --- | --- | --- |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+
 ## Depends on
 
 - [`ifc-model`](./ifc-model)
@@ -58,21 +68,12 @@ supertype, so those entities do not move here.
 
 ## Changes
 
-Latest release, 0.3.1 (2026-10-02):
+Latest release, 0.5.0 (2026-12-25):
 
-### Added
+### Changed (#491)
 
-- Borrowed read views for the four controls (#100): `read_control` and
-  `read_controls` return a `Control` with `GlobalId`, `OwnerHistory`,
-  `Name`, `Description`, `ObjectType`, `Identification` (IFC2X3
-  `PermitID`, `RequestID`, `ID`), `PredefinedType`, `Status`,
-  `LongDescription` and `LifeCyclePhase`, each found by name in the
-  model's declared release, plus `Control::declares` and
-  `Control::assignments` (`ControlAssignment` views of the
-  `IfcRelAssignsToControl` the crate writes). A record that does not fit
-  its release is refused with the new `ControlError::InvalidAttribute` or
-  `ControlError::ExtraAttributes`, or with `MissingAttribute`; a foreign
-  type with `ForeignControl`.
-- `ControlKind::from_type_name`.
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
 
 Full history: [`crates/ifc-control/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-control/CHANGELOG.md)

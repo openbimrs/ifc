@@ -13,7 +13,7 @@
 use std::io::Cursor;
 
 use calamine::{Data, Reader, Xlsx};
-use rust_xlsxwriter::{Format, Workbook};
+use rust_xlsxwriter::{DocProperties, ExcelDateTime, Format, Workbook, Worksheet};
 
 use super::grid::{Sheet, SheetFormatError};
 
@@ -22,8 +22,30 @@ const MAX_ROWS: usize = 1_048_576;
 const MAX_COLUMNS: usize = 16_384;
 const MAX_CELL_CHARS: usize = 32_767;
 
-/// `sheet` as a workbook of one worksheet named `IFC`.
-pub(super) fn write(sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
+/// A workbook with one worksheet for each named sheet.
+pub(super) fn write(sheets: &[(&str, &Sheet)]) -> Result<Vec<u8>, SheetFormatError> {
+    let mut workbook = Workbook::new();
+    // The workbook stamps its created and modified time (one property) with
+    // the clock, which would make the same table differ byte for byte from one
+    // export to the next. Pin it to the ZIP epoch, 1980-01-01T00:00:00Z, the
+    // value the writer already gives every ZIP entry.
+    let epoch = ExcelDateTime::from_ymd(1980, 1, 1).map_err(xlsx)?;
+    workbook.set_properties(&DocProperties::new().set_creation_datetime(&epoch));
+    let bold = Format::new().set_bold();
+    for (name, sheet) in sheets {
+        let worksheet = workbook.add_worksheet();
+        worksheet.set_name(*name).map_err(xlsx)?;
+        fill(worksheet, sheet, &bold)?;
+    }
+    workbook.save_to_buffer().map_err(xlsx)
+}
+
+#[allow(clippy::needless_pass_by_value)] // for `map_err`
+fn xlsx(error: rust_xlsxwriter::XlsxError) -> SheetFormatError {
+    SheetFormatError::Xlsx(error.to_string())
+}
+
+fn fill(worksheet: &mut Worksheet, sheet: &Sheet, bold: &Format) -> Result<(), SheetFormatError> {
     let rows = sheet.rows.len() + 1;
     if rows > MAX_ROWS {
         return Err(SheetFormatError::TooLarge(format!(
@@ -37,11 +59,6 @@ pub(super) fn write(sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
             "{width} columns; a worksheet holds {MAX_COLUMNS}"
         )));
     }
-    let xlsx = |error: rust_xlsxwriter::XlsxError| SheetFormatError::Xlsx(error.to_string());
-    let mut workbook = Workbook::new();
-    let bold = Format::new().set_bold();
-    let worksheet = workbook.add_worksheet();
-    worksheet.set_name("IFC").map_err(xlsx)?;
     for (row, record) in records.enumerate() {
         for (column, text) in record.iter().enumerate() {
             let chars = text.chars().count();
@@ -57,7 +74,7 @@ pub(super) fn write(sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
             let (r, c) = (row as u32, column as u16);
             if row == 0 {
                 worksheet
-                    .write_string_with_format(r, c, text, &bold)
+                    .write_string_with_format(r, c, text, bold)
                     .map_err(xlsx)?;
             } else {
                 worksheet.write_string(r, c, text).map_err(xlsx)?;
@@ -73,7 +90,7 @@ pub(super) fn write(sheet: &Sheet) -> Result<Vec<u8>, SheetFormatError> {
             .autofilter(0, 0, last_row, last_column)
             .map_err(xlsx)?;
     }
-    workbook.save_to_buffer().map_err(xlsx)
+    Ok(())
 }
 
 /// The first worksheet of a workbook, from cell A1.

@@ -178,7 +178,14 @@ const fromXml = IfcModel.parseIfcXml(xml);
 - **Validation.** `validate(maxFindings?)` checks the model against the
   schema its header declares and returns a `ValidationReport`: counts by
   severity, `conformant`, `truncated`, and findings sorted by severity,
-  rule, entity and slot.
+  rule, entity and slot. `validateExpress(express, maxFindings?)` also
+  evaluates every WHERE, type and global rule of the declared release from
+  `express`, the text of that release's `.exp` file, which you supply (the
+  schemas are CC BY-ND, so none is bundled); `indeterminate` counts the
+  rules that evaluated to UNKNOWN. The text is parsed on every call. Text
+  that declares another schema than the model's, or disagrees with the
+  release's tables, throws `express-mismatch`; text that does not parse
+  throws `invalid-express`.
 - **ifcXML.** `writeIfcXml()` and `IfcModel.parseIfcXml(bytes)` use this
   library's lossless layout; pass `"IFC4"` or `"IFC4X3_ADD2"` for the
   buildingSMART XSD layout of that release, which refuses with `write`
@@ -196,7 +203,8 @@ const fromXml = IfcModel.parseIfcXml(xml);
   draw, each with a stable `reason`.
 
 Validation, ifcXML and the reachability lint are cargo features of
-`openbim-ifc-wasm` (`validate`, `ifcxml`, `unreachable`), on by default.
+`openbim-ifc-wasm` (`validate`, `validate-express`, `ifcxml`,
+`unreachable`), on by default.
 A size-trimmed browser build can leave them out, as it can leave out IFC
 releases; their methods then throw `feature-disabled`. Measured after
 `wasm-bindgen`, without `wasm-opt`, on an IFC4-only build: ifcXML adds
@@ -267,6 +275,35 @@ view reads the model as it is at the call; edit the model and call again.
 - **Systems.** `systems()` lists every `IfcSystem` subtype the release has,
   with members and served structures, and reports memberships it could
   not honour.
+- **Approvals, constraints and controls.** `approvals()`, `constraints()` (metrics and
+  objectives) and `controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
+- **Resources.** `resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `inventories()` with
+  what each lists. Strict as the approvals are.
+- **Structural analysis.** `structuralAnalysis()` returns the analysis models, load
+  and result groups, members, supports and joints with their conditions, and
+  actions and reactions with their loads. Nothing is computed or converted.
+  Strict as the approvals are.
+- **Styles and layers.** `styles()` returns the presentation layers, styled items
+  and surface, curve, fill and text styles as stated, colours as numbers. What
+  colour a product ends up with, layers and materials included, is on
+  `productMeshes`.
+- **The schema.** `entityInfo(typeName)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `typeInfo(typeName)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `referencedEntities(id)` follows references from one entity to all it needs.
+- **Alignments.** `alignments()` returns the alignments of an IFC4X3 model with the
+  segments of their horizontal, vertical and cant layouts and their stationing,
+  in metres and radians whatever units the file uses. The design's parameters
+  as stated: no curve is computed.
+- **Schedules.** `schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `workingDays(calendar, from, to)` and
+  `offsetWorkingDays(calendar, date, days)` evaluate an `IfcWorkCalendar`, and
+  `criticalPath(start, schedule?)` gives each task its early and late dates and
+  float. See [below](#schedules).
 - **Cost.** `cost()` lists cost schedules and items with their nesting,
   values (`appliedValue` tagged, `IFCMONETARYMEASURE` included), unit bases
   and component trees; operators are reported, never evaluated.
@@ -282,7 +319,9 @@ with `budget-exceeded`, a construct a view does not interpret with
 `unsupported`, and a query on an entity of the wrong kind with
 `wrong-entity-type`. Each domain is a cargo feature of
 `openbim-ifc-wasm` (`properties`, `spatial`, `classification`,
-`material`, `systems`, `cost`, `georef`), on by default; a left-out
+`material`, `systems`, `cost`, `schedule`, `governance`, `resources`, `structural`, `styles`,
+`alignments`, `georef`), on by
+default; a left-out
 domain's methods throw `feature-disabled`. Measured after `wasm-bindgen`,
 without `wasm-opt`, over a build with every release and capability: the
 seven add 446 KB together (1.89 MB to 2.34 MB, 143 KB under `gzip -9`);
@@ -316,6 +355,11 @@ const fireRating = model
 ```
 
 <!-- /SNIPPET -->
+
+`setProperties(edits, { si: true })` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch; `setProperty` takes the same options last.
 
 `setProperties(edits)` writes and removes property and quantity values as
 one checked transaction: every edit, in order, or, when any is refused,
@@ -376,9 +420,9 @@ call, or a concurrent one, reads nothing.
 
 | Edition | File | Bytes | gzip -9 | brotli 11 |
 | --- | --- | ---: | ---: | ---: |
-| IFC2X3 TC1 | `catalog/ifc2x3-tc1.bin` | 325,739 | 105,577 | 87,767 |
+| IFC2X3 TC1 | `catalog/ifc2x3-tc1.bin` | 325,279 | 105,382 | 87,630 |
 | IFC4 ADD2 TC1 | `catalog/ifc4-add2-tc1.bin` | 1,015,315 | 368,172 | 280,574 |
-| IFC4X3 ADD2 | `catalog/ifc4x3-add2.bin` | 1,086,526 | 401,730 | 308,355 |
+| IFC4X3 ADD2 | `catalog/ifc4x3-add2.bin` | 1,086,514 | 401,727 | 308,335 |
 
 Where the bytes come from:
 
@@ -426,7 +470,7 @@ several entities carry throws `invalid-model` naming them all, and
 (IFC2X3's `IsDefinedBy` included); `openingsOf`, `fillingsOf` and
 `voidedElementOf` read `IfcRelVoidsElement` and `IfcRelFillsElement`.
 `IfcModel.newGuid()` draws a random version-4 `GlobalId` from the host's
-`crypto.getRandomValues` (browsers, Node 19 and later), and
+`crypto.getRandomValues`, and
 `IfcModel.nameBasedGuid(parts)` derives a reproducible version-8 one. The
 [cookbook](/cookbook/javascript#find-entities-by-globalid-types-and-openings)
 has a recipe.
@@ -455,10 +499,37 @@ checked transaction and returns a `TableImport`: `applied`, every
 `TableChange` and every `TableRefusal` by row and column, with `code` and,
 for a header that does not parse, `span`. Refusals are data, not
 exceptions: any refusal means nothing was written, as does `dryRun`. The
-npm package leaves XLSX out (`feature-disabled`); a build of the crate with
-`sheet-xlsx` carries it. The
+`@openbim/ifc/mesh` entry reads and writes XLSX too; the default entry leaves
+it out (`feature-disabled`). The
 [cookbook](/cookbook/javascript#export-a-table-and-import-it-back) has a
 recipe.
+
+## Tools for a whole model
+
+`model.runTool(name, args, data)` runs a [tool](/guide/tools) and returns `{
+report, files }`, each file a `name` and its `data`. `model.runToolWith(name,
+other, args)` takes another model: the one `merge` joins, or the reference of
+`doctor`. The arguments are in camelCase, and `ToolArguments` types them:
+
+<!-- SNIPPET:js-tools -->
+
+```js
+const handover = model.runTool("export-cobie", { format: "xlsx" });
+for (const note of handover.report.notes) {
+  console.log(note.code, note.entities, note.message); // what it still lacks
+}
+const workbook = handover.files[0].data; // a Uint8Array
+
+model.runTool("import-costs", { name: "Estimate" }, costs);
+model.runToolWith("merge", structure);
+const { report } = model.runTool("migrate", { to: "ifc4x3" });
+```
+
+<!-- /SNIPPET -->
+
+Import `IfcModel` from `@openbim/ifc/mesh`, the entry with the tools; the
+default one throws `feature-disabled`, so that a page that only reads files does not load them
+([sizes](#module-size)).
 
 ## Geometry
 
@@ -560,8 +631,13 @@ Each mesh also carries its surface `colour`
 ([#449](https://github.com/openbimrs/ifc/issues/449)): `red`, `green`,
 `blue` and `transparency` (each in `[0, 1]`; `transparency` is
 `undefined` when the file states none, which reads as opaque), the
-`source` that supplied it, `item`, `layer` or `material` in that
-precedence, the `sourceEntity` and the `surfaceStyle`. The colour comes
+`source` that supplied it, `item`, `layer`, `material` or `materialSet` in
+that precedence, the `sourceEntity` and the `surfaceStyle`, and
+`sourceMaterials` (`bigint[]`): for `materialSet` (a layer, profile or
+constituent set or material list whose materials all state the colour,
+[#603](https://github.com/openbimrs/ifc/issues/603)) `sourceEntity` is the
+set and `sourceMaterials` the materials that colour the item, ascending,
+else empty. The colour comes
 from the Body item's `IfcStyledItem`, else its styled presentation layer,
 else the `IfcMaterialDefinitionRepresentation` of the material the
 product (or its type) is made of: an `IfcMaterial`, the one material of a
@@ -579,7 +655,7 @@ have no area and so no triangles. `representation` picks the
 representation as the context selector does: `"Plan"` (the default)
 takes the best drawing curves, `Plan`, then `Annotation`, `FootPrint`
 and `Axis`, preferring one in a `PLAN_VIEW` context; `"Axis"`,
-`"FootPrint"`, `"Annotation"`, `"Body"` or `"Surface"` name one
+`"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"` name one
 `RepresentationIdentifier`; any other throws `invalid-value`:
 
 <!-- SNIPPET:js-geometry-curves -->
@@ -627,6 +703,76 @@ bounds in `closure`: `"solid"`, `"surface"` (a surface model, a face, a
 rectangular trimmed surface: an area and no volume) or `"unknown"` for an
 empty or refused mesh. Only a Body mesh carries a colour.
 
+`productMeshes(ids, "Body", ["/Fine", "*"])` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
+`productLayerMeshes(ids?, net?, referenceOnlyApplied?)` splits the Body of each
+layered wall, slab or plate into one mesh per material layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same
+`@openbim/ifc/mesh` entry:
+
+<!-- SNIPPET:js-geometry-layers -->
+
+```js
+const model = IfcModel.parse(bytes);
+for (const product of model.productLayerMeshes()) {
+  if (product.refusal) continue; // refusedLayer when one layer is why
+  // One positions and one indices array per product. In three.js:
+  // geometry.addGroup(layer.firstIndex, layer.indexCount, materialIndex)
+  for (const layer of product.layers) {
+    console.log(product.id, layer.material, layer.thickness, layer.indexCount / 3);
+  }
+}
+```
+
+<!-- /SNIPPET -->
+
+A product has one `positions` and one `indices` array, and each `LayerMesh` of
+its `layers` names its range of both, in the order of the
+`IfcMaterialLayerSet`: an air gap has no `material`, and a layer of no thickness
+an empty range. Everything is in the frame `transform` places, `boundaries`
+along `normal` included. With `net` the openings are left out; one that states
+only a `Reference` shape refuses the product, unless `referenceOnlyApplied`
+takes the Body to carry it already and lists it in `takenAsApplied`. Without
+`ids` every product with an `IfcMaterialLayerSetUsage` and a shape answers. One
+that cannot be split has a `refusal` and, when one layer is why,
+`refusedLayer`.
+
+`productMeasures(ids?, net?)` measures each Body
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same
+`@openbim/ifc/mesh` entry:
+
+<!-- SNIPPET:js-geometry-measures -->
+
+```js
+const model = IfcModel.parse(bytes);
+for (const product of model.productMeasures()) {
+  if (product.volume === undefined) continue; // no solid, or refused
+  // source: "exact" from the boundary itself, or "tessellated" with the
+  // certified deviation of its triangles in metres.
+  const { value, source } = product.volume;
+  console.log(product.id, `${value.toFixed(3)} m³`, source);
+}
+// Less the openings that void it.
+const [wall] = model.productMeasures([36n], true);
+console.log(`${wall.footprintArea.value.toFixed(3)} m² seen from above`);
+```
+
+<!-- /SNIPPET -->
+
+Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclaredVolume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
+
 `crates/openbim-ifc-wasm/examples/viewer/` draws a file's meshes with
 plain WebGL2 and no build step beyond the module. Its `viewer.mjs` imports
 `@openbim/ifc/mesh/web`, and the page's import map says where that is:
@@ -667,7 +813,7 @@ for (const product of model.productGeometry(undefined, "object")) {
   // The lowest wire version the content needs: "1.0"; "1.1" when a
   // station carries a seam-snapping window, "1.2" when a run's sections do,
   // "1.3" when an offset run continues to a basis end the kernel measures,
-  // "1.4" when a polygonal bounded half-space clips.
+  // "1.4" when a polygonal bounded half-space clips, "1.5" when a graph holds a ruled surface (axiolid/kernel#402).
   console.log(product.typeName, format, version, Object.keys(graph.nodes.at(-1))[0]);
 }
 ```
@@ -756,11 +902,18 @@ its release first (`setHeader`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `removeProducts` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes their materials too |
+| `removeRelationship` | removes `relationship` and leaves what it relates |
+| `reassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `project` | the model's one `IfcProject` |
 | `spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
 | `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
 | `typeObject` | a type object (`IfcWallType`, ...) |
 | `assignType`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `nest`, `reorderNesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `addMembers` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `surveyPoint` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `placeProduct` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame: "parent"` to its parent placement; what is placed relative to it follows, or with `children: "stay"` keeps its place |
 | `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relativeTo`; `axis` and `refDirection` both or neither |
 | `ownerHistory` | an `IfcOwnerHistory` with its person, organization and application |
 | `shapeRepresentation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |
@@ -782,8 +935,8 @@ than a relationship still needs is `still-referenced`.
 An `IfcRoot` created without a `GlobalId` gets a fresh one. `OwnerHistory`
 is never invented: a builder writes the one it is given on every record it
 creates, and IFC2X3, which requires it, refuses a record without
-(`missing-attribute`). The module has no entropy of its own, so the seed
-fresh `GlobalId`s derive from is drawn from `Math.random`; the TypeScript
+(`missing-attribute`). The seed fresh `GlobalId`s derive from is drawn from the
+host's `crypto.getRandomValues` (browsers, Node 20 and later). The TypeScript
 declarations type every operation as `AuthorOp`.
 
 ## Assigning types
@@ -990,6 +1143,74 @@ naming each. The
 [cookbook](/cookbook/javascript#convert-units-and-a-model-s-length-unit) has
 a recipe.
 
+## Schedules
+
+Early and late dates, float and the critical path, from the tasks' durations,
+their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
+
+<!-- SNIPPET:js-schedule -->
+
+```js
+const model = IfcModel.parse(bytes);
+const schedule = model.schedule();
+const names = new Map(schedule.tasks.map((task) => [task.id, task.name]));
+const plan = model.criticalPath("2027-01-04", schedule.controls[0].id);
+for (const task of plan.tasks) {
+  console.log(names.get(task.task), task.earlyStart, task.earlyFinish, task.isCritical);
+}
+const calendar = schedule.calendars[0].id;
+console.log(model.offsetWorkingDays(calendar, "2027-01-05", 1));
+```
+
+<!-- /SNIPPET -->
+
+Everything is planned in whole days; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named: without
+it, a task that has none of its own works every day. A task or sequence that
+cannot be planned (a loop, no duration, or one that is not whole days) refuses the
+plan with `invalid-model` and is named in the message.
+
+## Send a change instead of the file
+
+`model.patchFrom(base)` gives the change from `base` to `model` as a `Uint8Array`,
+and `applyPatch` turns another copy of `base` into `model`: both then write the
+same file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:js-patch -->
+
+```js
+const before = IfcModel.parse(bytes);
+const model = IfcModel.parse(bytes);
+model.remove(2n);
+const patch = model.patchFrom(before); // Uint8Array: send this, not the file
+
+const copy = IfcModel.parse(bytes); // the receiver's
+copy.applyPatch(patch); // copy.write() equals model.write() now
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from throws `patch-mismatch` and
+stays as it is: send the whole file, or the patches between. The patch recognises
+its base by all of it; `patchFrom(base, true)` states only what it replaces or
+removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
+
+## Undo and redo
+
+History is off until `model.setHistoryLimit(n)` bounds the undo entries (0
+turns it off and drops what is held); then every method that changes the model
+is one entry, `author` for its whole batch. `model.history()` returns a
+`HistoryState` (`limit`, `undo`, `redo`). `model.undo()` restores the model to
+the state before the last entry, entities under their ids and at their file
+positions, the header included, and returns a `HistoryChange` (`created`,
+`removed`, `modified`, `header`); `model.redo()` reverses an undo, and
+`model.clearHistory()` drops the entries. With nothing to step through, or
+while history is off, they throw `history-empty`; after a change made outside
+the history, `history-stale`, with the model unchanged. Undoing a creation
+frees its id again.
+
+
 ## Module size
 
 Size of the module after `wasm-bindgen` (0.2.128), without `wasm-opt`,
@@ -1097,6 +1318,42 @@ it is opt-in. Beside `mesh`, which links the lowering already, it adds
 286 KB (88 KB under `gzip -9`, 46 KB under brotli), so the mesh entry
 carries both.
 
+The tools ([#801](https://github.com/openbimrs/ifc/issues/801)), measured on
+2026-12-24 the same way (`gzip` level 9):
+
+| Features | Raw | gzip -9 |
+| --- | ---: | ---: |
+| default | 5,307,458 | 1,840,956 |
+| default + `recipes` | 5,606,772 | 1,949,367 |
+| default + `doctor` (brings the recipes it applies) | 5,404,920 | 1,876,887 |
+| default + `costing` | 5,352,813 | 1,858,262 |
+| default + `cost-sheet` (brings `costing`) | 5,420,141 | 1,883,754 |
+| default + `plan-exchange` | 5,469,057 | 1,898,995 |
+| default + `cobie` | 5,609,266 | 1,939,318 |
+| default + `tools` (all of them and `sheet-xlsx`) | 7,147,096 | 2,507,837 |
+| default + `mesh,graph` | 11,669,691 | 4,194,352 |
+| default + `mesh,graph,tools` (the mesh entry) | 13,486,053 | 4,848,636 |
+
+With XLSX they add 1.8 MB to a module (0.67 MB under `gzip -9`), a third of the
+default entry, so only the mesh entry carries them.
+
+EXPRESS rules ([#538](https://github.com/openbimrs/ifc/issues/538)),
+measured on 2026-10-26 the same way (`gzip -9` from the `gzip` command,
+brotli 11 from `node:zlib`), at the commit that added `validate-express`:
+
+| Features | Raw | gzip -9 | brotli 11 |
+| --- | ---: | ---: | ---: |
+| default without `validate-express` | 4,057,299 | 1,387,141 | 936,472 |
+| default | 4,364,373 | 1,491,016 | 1,007,194 |
+| `ifc4,validate` | 1,458,404 | 562,413 | 434,546 |
+| `ifc4,validate,validate-express` | 1,765,081 | 665,314 | 507,062 |
+
+The EXPRESS evaluator adds 307 KB to the default module (104 KB under
+`gzip -9`, 71 KB under brotli), so the default carries it and a size-trimmed
+build can leave `validate-express` out; `validateExpress` then throws
+`feature-disabled`. The earlier tables were measured before later domains
+and geometry grew the default; compare rows within a table.
+
 ### Package size
 
 The npm package carries two entries ([#369](https://github.com/openbimrs/ifc/issues/369)),
@@ -1186,12 +1443,9 @@ class, interface and type the package's `.d.ts` declares.
 | `model.writeIfcZip(inner: string \| undefined, profile: string \| undefined): Uint8Array` | yes | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or with `inner` `"ifcxml"` ifcXML (`model.ifcXML`) in the layout `profile` names, as for `writeIfcXml`. `parse` reads it back. |
 | `model.header(): IfcHeader` |  | The STEP file header: description, name, time stamp, author, organization, preprocessor, originating system, authorization and schema tokens. |
 | `model.setHeader(header: IfcHeader): void` | yes | Replace the STEP file header; every field is required. |
-| `model.validate(maxFindings: number \| undefined): ValidationReport` | yes | Validate against the schema the header declares; findings are sorted by severity, rule, entity and slot. `maxFindings` caps the report (default 10,000) and sets `truncated` when reached. |
 | `model.unreachableProducts(): UnreachableProduct[]` | yes | Products no viewer will draw (outside the spatial structure, or with geometry only in non-model contexts), with a stable `reason`. |
-| `model.productPlacements(ids: bigint[] \| BigUint64Array \| undefined): ProductPlacement[]` | yes | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, without, for every product with a shape. A product that cannot be placed is a record with a typed `refusal`; the call itself throws only `unsupported-schema` or `feature-disabled` (feature `placements`). |
-| `model.productGeometry(ids: bigint[] \| BigUint64Array \| undefined, encoding: GeometryPayloadEncoding \| undefined): ProductGeometry[]` | yes | Each product's Body as Axiolid's neutral geometry graph (#367), exact (extrusions, sweeps, B-splines, unevaluated booleans), for `ids` or, without, every product with a shape, in Axiolid's versioned wire format: `{ format: "axiolid-geometry-graph", version: "1.0", graph: { nodes, roots } }` (the lowest version the content needs, `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding` picks the `payload`: `"json"` (the default) the text, `"object"` the text parsed, `"cbor"` the CBOR bytes as a `Uint8Array`. A product that cannot be lowered has a typed `refusal`; the call itself throws only `unsupported-schema`, `feature-disabled` (feature `graph`) or `invalid-value` for an unknown encoding. |
-| `model.productMeshes(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined): ProductMesh[]` | yes | Each product's Body as triangles from the reference backend: `positions` (`Float32Array`, metres, relative to `transform`) and `indices` (`Uint32Array`), for `ids` or, without, every product with a shape. A product that cannot be meshed has a typed `refusal`. `representation` meshes another one instead (#458), such as `"Surface"`; its curves are left to `productCurves`, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. Opt-in: a build without the `mesh` feature (the npm package's default entry) throws `feature-disabled`; import `@openbim/ifc/mesh` for it. |
-| `model.productCurves(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined): ProductCurves[]` | yes | Each product's curves as polylines from the reference backend (#458), for `ids` or, without, every product with a shape: `positions` (`Float32Array`, metres, relative to `transform`), every polyline's vertices in turn, and per curve its slice, whether it is closed and its certified chord bound. `representation` is `"Plan"` by default (the best drawing curves), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"`; another throws `invalid-value`. Trimmed, composite, offset and intrinsic curves compile (#506); a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is an `unsupported` refusal naming the product. Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Opt-in with the meshes: import `@openbim/ifc/mesh`. |
+| `model.productMeasures(ids: bigint[] \| BigUint64Array \| undefined, net: boolean \| undefined): ProductMeasures[]` | yes | What each product's Body measures (#470), for `ids` or, without, every product with a shape: `volume`, `surfaceArea` and `footprintArea` (seen from above), each with its `source` (`"exact"` or `"tessellated"`) and certified `deviation`, and the world bounds, in metres. `net` leaves out the openings. Not the `Qto_*` quantities the file states. A shape the file does not declare a solid has no `volume`; `undeclaredVolume` says what it encloses when it happens to close. Opt-in with the meshes: import `@openbim/ifc/mesh`. |
+| `model.productCurves(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined): ProductCurves[]` | yes | Each product's curves as polylines from the reference backend (#458), for `ids` or, without, every product with a shape: `positions` (`Float32Array`, metres, relative to `transform`), every polyline's vertices in turn, and per curve its slice, whether it is closed and its certified chord bound. `representation` is `"Plan"` by default (the best drawing curves), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"`, `"Reference"`; another throws `invalid-value`. Trimmed, composite, offset and intrinsic curves compile (#506); a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is an `unsupported` refusal naming the product. Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Opt-in with the meshes: import `@openbim/ifc/mesh`. |
 | `model.propertySets(id: bigint): PropertySet[]` | yes | The property sets, quantity sets and predefined property sets that apply to object `id`: its own first, then those inherited from its type object, an occurrence property overriding an inherited one. Values keep their declared IFC type (`typed IFCLENGTHMEASURE(...)`). |
 | `model.propertySetsMany(ids: bigint[] \| BigUint64Array \| undefined): ObjectPropertySets[]` | yes | The property sets of each of `ids`, in that order, or, with no ids, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass (#358): the file's property relationships are validated once for the call, so resolving every object is linear in the model. Each `ObjectPropertySets` holds exactly what `propertySets` returns for its object, or, in `refusal`, the code and message it throws; only a refusal of the whole model throws. No index outlives the call. |
 | `model.resolveUnit(measureType: string, unit: bigint \| undefined): ResolvedUnit` | yes | The effective unit of a `measureType` value (`"IFCAREAMEASURE"`): `unit` when given (a property's stated unit), otherwise the project default, resolved exactly to SI. |
@@ -1201,8 +1455,8 @@ class, interface and type the package's `.d.ts` declares.
 | `model.systems(): Systems` | yes | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost(): Cost` | yes | Every cost schedule and cost item, with values in the tagged encoding. |
 | `model.georeferencing(): MapConversion[]` | yes | Every coordinate operation (map conversion) resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
-| `model.setProperties(edits: PropertyEdit[]): PropertyEditResult` | yes | Write and remove property and quantity values as one checked transaction: every edit, in order, or none, and a refused batch leaves the model unchanged. A write's `value` is the read side's `value`; an inherited value is overridden on the occurrence, never changed on the shared type set. |
-| `model.setProperty(object: bigint, set: string, name: string, value: IfcValue, setType: string \| undefined): bigint` | yes | Write one value (`setProperties` with one edit); returns the entity holding it (`bigint`). |
+| `model.setProperties(edits: PropertyEdit[], options: PropertyEditOptions \| undefined): PropertyEditResult` | yes | Write and remove property and quantity values as one checked transaction: every edit, in order, or none, and a refused batch leaves the model unchanged. A write's `value` is the read side's `value`; an inherited value is overridden on the occurrence, never changed on the shared type set. With `{ si: true }` every number is an SI value, converted into the unit that applies. |
+| `model.setProperty(object: bigint, set: string, name: string, value: IfcValue, setType: string \| undefined, options: PropertyEditOptions \| undefined): bigint` | yes | Write one value (`setProperties` with one edit); returns the entity holding it (`bigint`). |
 | `IfcModel.catalogFile(release: string): string` | yes | The file name of `release`'s PSD/QTO catalog snapshot, such as `"ifc4x3-add2.bin"`; the package ships it as `catalog/<name>`. `release` is a header schema token: `"IFC2X3"`, `"IFC4"` or `"IFC4X3"` (`"IFC4X3_ADD2"`). |
 | `IfcModel.catalogLoaded(release: string): boolean` | yes | Whether `release`'s catalog is loaded in this module instance, so a write to its `Pset_`/`Qto_` sets can be checked. |
 | `IfcModel.loadCatalogBytes(release: string, bytes: Uint8Array): void` | yes | Load `release`'s catalog from the bytes of its snapshot file, checked against the pinned SHA-256 (`invalid-value` otherwise). The synchronous half of `IfcModel.loadCatalog`, for a host that reads the file itself. |
@@ -1220,7 +1474,7 @@ class, interface and type the package's `.d.ts` declares.
 | `model.openingsOf(id: bigint): bigint[]` | yes | Every opening voiding element `id` (`IfcRelVoidsElement`). |
 | `model.fillingsOf(id: bigint): bigint[]` | yes | Every element filling opening `id` (`IfcRelFillsElement`). |
 | `model.voidedElementOf(id: bigint): bigint \| undefined` | yes | The element opening `id` voids, or `undefined`. |
-| `IfcModel.newGuid(): string` | yes | A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's `crypto.getRandomValues`, in IFC's 22-character form. Throws `unsupported` on a host without it (Node 18). |
+| `IfcModel.newGuid(): string` | yes | A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's `crypto.getRandomValues`, in IFC's 22-character form. Throws `unsupported` on a host without it. |
 | `IfcModel.nameBasedGuid(parts: string[]): string` |  | The `GlobalId` named by `parts` (RFC 9562 version 8): the same parts give the same `GlobalId` in every binding and release. |
 | `model.typeOf(id: bigint): string` | yes | The upper-case type name of entity `id`. |
 | `model.attributes(id: bigint): IfcValue[]` | yes | Every attribute of entity `id`, as tagged values. |
@@ -1236,17 +1490,55 @@ class, interface and type the package's `.d.ts` declares.
 | `model.removeWithRelationships(id: bigint): void` | yes | Remove entity `id` with its relationships, leaving nothing dangling (`author` with one `remove`); refused with `still-referenced` while an entity other than a relationship needs it. |
 | `IfcModel.handle(index: number): bigint` |  | The handle of the entity operation `index` of an `author` batch produces, usable wherever a later operation takes an id (`bigint`). |
 | `model.danglingReferences(): [bigint, bigint][]` |  | Every `[from, to]` pair (`bigint`s) where `to` does not exist. |
+| `model.copyProduct(id: bigint, options: CopyProductOptions \| undefined): CopyReport` | yes | Copy product (or type object) `id` with everything it solely owns, as one checked transaction: what `removeProduct` would remove with it is copied (its placement, representation, own property sets, material usage, ports and, unless `openings` or `fillings` is `false`, its openings and the doors and windows filling them), what it would keep is shared, the copy joining the relationship (its type, shared property sets, classification and, unless `container` or `aggregate` is `false`, its container and whole). `offset` moves the copy in its parent placement's frame; `placement` places it by that `IfcObjectPlacement` instead. The report maps every original to its copy; with `dryRun` nothing changes. Refused with `wrong-entity-type` for neither a product nor a type object, `invalid-value` for both `offset` and `placement`, `unsupported` for an offset onto a placement that is not a local placement with a Cartesian location, or a moved copy whose openings are not placed relative to it. |
+| `model.append(source: IfcModel, ids: bigint[] \| BigUint64Array, options: AppendOptions \| undefined): CopyReport` | yes | Copy entities `ids` of `source` into this model with what belongs to them, as one checked transaction: what they reference, their property sets, type, material and classification, their openings, fillings and ports, and what attaches to their geometry. Units, contexts, the owner history, materials and styles equal to this model's are reused (`reuse` names the kinds; all by default). Relationships to objects not copied (a spatial container) are skipped and reported. `globalIds`: `keep` (the default; one this model holds is refused), `merge` (an `IfcRoot` this model holds by `GlobalId` and type is reused, its relationships joined), `regenerate` or `regenerate-colliding`. Refused with `unsupported` when the models' length or plane angle units differ, `unsupported-schema` for an entity this model's release cannot hold, `invalid-value` for a kept `GlobalId` this model holds. |
+| `model.approvals(): Approval[]` | yes | Every approval, in file order. |
+| `model.constraints(): Constraint[]` | yes | Every metric and objective, in id order. |
+| `model.controls(): Control[]` | yes | Every permit, project order, action request and performance history, in id order. |
+| `model.resources(): ConstructionResource[]` | yes | Every construction resource, in file order. |
+| `model.inventories(): Inventory[]` | yes | Every inventory, in file order. |
+| `model.structuralAnalysis(): StructuralAnalysis` | yes | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
+| `model.styles(): Styles` | yes | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
+| `model.alignments(): Alignment[]` | yes | Every alignment, in file order, with its layouts and stationing. |
+| `model.entityInfo(typeName: string): EntityInfo` | yes | Entity type `typeName` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `model.typeInfo(typeName: string): TypeInfo` | yes | Type `typeName` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
+| `model.referencedEntities(id: bigint, maxDepth: number \| undefined): bigint[]` | yes | Every entity that entity `id` references, directly or through others, nearest first and each once, without `id` itself; `maxDepth` 1 stops at the direct ones. Throws `missing-reference` when one of them is not in the file. |
+| `model.setHistoryLimit(limit: number): void` | yes | Keep at most `limit` undo entries; `0` (the default) turns history off and drops what is held. While it is on, every method that changes the model is one entry (`author` is one entry for its whole batch). Refused with `invalid-value` for a `limit` that is not a whole number of at least 0 that fits the platform. |
+| `model.history(): HistoryState` |  | The history bound and how many entries each direction holds. |
+| `model.undo(): HistoryChange` | yes | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. Refused with `history-empty` when there is nothing to undo (also while history is off) and `history-stale` when the model changed outside the history; the model is unchanged then. |
+| `model.redo(): HistoryChange` | yes | Reverse the last `undo`. Refused with `history-empty` when there is nothing to redo and `history-stale` as `undo` is. |
+| `model.clearHistory(): void` |  | Drop every undo and redo entry, keeping the limit. |
 | `model.inverseAttributeNames(id: bigint): InverseAttributeInfo[]` | yes | Every `INVERSE` attribute of entity `id`, inherited ones first, as the declared release defines them (#462). |
 | `model.inverseReferences(id: bigint): InverseReference[]` | yes | Every reference to entity `id`: the referencing entity and the attribute index it references through, in ascending order (#462). |
 | `model.totalInverses(id: bigint): number` | yes | How many distinct entities reference entity `id` (#462). |
+| `model.patchFrom(base: IfcModel, touchedOnly: boolean \| undefined): Uint8Array` | yes | The change from `base`, an earlier version of this model or any other, to this model (#708), for `applyPatch` on another copy. The patch recognises its base by all of it, or with `touchedOnly` by the records it replaces or removes, the header and the number of entities: cheaper, and a copy that differs elsewhere goes unnoticed. `base` stays usable. |
+| `model.applyPatch(patch: Uint8Array): void` | yes | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. Throws `patch-mismatch` when this model is another version, in which case the whole file is needed, and `parse` for bytes that are no patch; the model is unchanged then. |
+| `model.productPlacements(ids: bigint[] \| BigUint64Array \| undefined): ProductPlacement[]` | yes | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, without, for every product with a shape. A product that cannot be placed is a record with a typed `refusal`; the call itself throws only `unsupported-schema` or `feature-disabled` (feature `placements`). |
+| `model.productGeometry(ids: bigint[] \| BigUint64Array \| undefined, encoding: GeometryPayloadEncoding \| undefined): ProductGeometry[]` | yes | Each product's Body as Axiolid's neutral geometry graph (#367), exact (extrusions, sweeps, B-splines, unevaluated booleans), for `ids` or, without, every product with a shape, in Axiolid's versioned wire format: `{ format: "axiolid-geometry-graph", version: "1.0", graph: { nodes, roots } }` (the lowest version the content needs, `"1.0"` to `"1.5"`), in world coordinates, metres. `encoding` picks the `payload`: `"json"` (the default) the text, `"object"` the text parsed, `"cbor"` the CBOR bytes as a `Uint8Array`. A product that cannot be lowered has a typed `refusal`; the call itself throws only `unsupported-schema`, `feature-disabled` (feature `graph`) or `invalid-value` for an unknown encoding. |
+| `model.productMeshes(ids: bigint[] \| BigUint64Array \| undefined, representation: RepresentationName \| undefined, contexts: string[] \| undefined): ProductMesh[]` | yes | Each product's Body as triangles from the reference backend: `positions` (`Float32Array`, metres, relative to `transform`) and `indices` (`Uint32Array`), for `ids` or, without, every product with a shape. A product that cannot be meshed has a typed `refusal`. `representation` meshes another one instead (#458), such as `"Surface"`; its curves are left to `productCurves`, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Opt-in: a build without the `mesh` feature (the npm package's default entry) throws `feature-disabled`; import `@openbim/ifc/mesh` for it. |
+| `model.productLayerMeshes(ids: bigint[] \| BigUint64Array \| undefined, net: boolean \| undefined, referenceOnlyApplied: boolean \| undefined): ProductLayers[]` | yes | The Body of each layered wall, slab or plate as one mesh per material layer (#700), for `ids` or, without, every product with a layer set usage and a shape. A product has one `positions` (`Float32Array`, metres, relative to `transform`) and one `indices` (`Uint32Array`), and each of its `layers` names its range of both, ready for a draw group per material. `net` leaves out the openings; one that states only a `Reference` shape refuses the product, unless `referenceOnlyApplied` takes the Body to carry it already. A product that cannot be split has a typed `refusal` and, when one layer is why, its index in `refusedLayer`. Opt-in with the meshes: import `@openbim/ifc/mesh`. |
 | `model.removeProduct(id: bigint, options: RemoveProductOptions \| undefined): RemovalReport` | yes | Remove product (or type object) `id` with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction, keeping what is shared (a property set another object uses, a type's representation maps). The report says what went, what stayed and why; with `dryRun` nothing changes. Refused with `still-referenced` while other placements are relative to its placement (unless `rebasePlacements`) or a type object types objects (unless `untypeOccurrences`), `wrong-entity-type` for neither a product nor a type object, `unsupported` for a placement that cannot be re-based. |
 | `model.purge(options: PurgeOptions \| undefined): RemovalReport` | yes | Remove unreferenced entities as one checked transaction; with `dryRun`, only report. Without `classes`, every resource entity no `IfcRoot` reaches (nor annotates something reached); with them, the entities of those classes nothing references, an `IfcRoot` only with `includeRoots`. The owner history stays unless `includeOwnerHistory`. Refused with `unsupported-schema` for a class the release does not declare. |
 | `model.removeRepresentation(id: bigint, options: RemoveRepresentationOptions \| undefined): RemovalReport` | yes | Remove shape representation `id` with what only it uses (#481), as one checked transaction: taken off its product definition shape (which goes when left empty), representation map or shape aspects, then removed with its items down to what nothing else uses. Shared items, profiles, points and styles stay, and the report says why; with `dryRun` nothing changes. Refused with `still-referenced` for a representation map an `IfcMappedItem` still maps, `wrong-entity-type` for an entity that is not an `IfcShapeModel`. |
+| `model.schedule(): Schedule` | yes | Every work plan and schedule, task, sequence, calendar and event. Dates and durations are as authored: ISO 8601 text in IFC4 and IFC4X3; in IFC2X3 a reference to a date record, and a real in the project's time unit. |
+| `model.workingDays(calendar: bigint, from: string, to: string): WorkingDay[]` | yes | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. Refused with `unsupported` for a recurrence by count, which the standard does not define, and `invalid-model` for a calendar that contradicts itself or states no working times. |
+| `model.offsetWorkingDays(calendar: bigint, date: string, days: number): string` | yes | The `days`-th working day after `date`, before it when negative. Refused with `out-of-range` when 100 years go by without another one. |
+| `model.criticalPath(start: string, schedule: bigint \| undefined): CriticalPath` | yes | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. Everything is planned in whole days, from the tasks' durations, their calendars and the sequences; dates the file states are not constraints. A calendar assigned to a schedule counts only when that schedule is named: without it, a task that has none of its own works every day. Refused with `invalid-model`, naming the task or sequence, for one that cannot be planned: a loop, no duration, or one that is not whole days. |
 | `model.select(query: string, base: bigint[] \| BigUint64Array \| undefined): bigint[]` | yes | The ids selector `query` selects, ascending (#464); with `base`, from those entities alone. |
 | `model.getValue(id: bigint, path: string): IfcSelectedValue` | yes | The value `path` reads from entity `id`: `"type.Name"`, `"Pset_WallCommon.FireRating"`, `"materials.Name"`, `"occurrences.count"`. |
 | `model.setValue(id: bigint, path: string, value: IfcValue \| IfcPlainValue): void` | yes | Write `value` at `path` of entity `id` as one checked transaction: an attribute coerced as `setAttributeByName` coerces a plain value, or a property from a typed value, or a plain one when the property already states its type. A refused write changes nothing. |
 | `IfcModel.canonicalSelector(query: string): string` | yes | Selector `query` in its canonical form: spacing, quoting and aliases normalised. Throws `invalid-selector`. |
 | `IfcModel.selectorGrammarVersion(): string` |  | The version of the selector grammar this build parses (`"1.0"`). |
+| `model.exportTable(query: string, columns: string[], options: TableOptions \| undefined): Uint8Array` | yes | The entities selector `query` selects as a table (#474), as bytes: `options.format` `"csv"` (default), `"tsv"` or `"xlsx"` (in `@openbim/ifc/mesh`; the default entry throws `feature-disabled`), the key column first (`"GlobalId"`, or `"id"` with `options.key`), then one column per value path of `columns` (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell the value the path reads as text, `NULL` as `options.null` (empty by default). Throws `invalid-selector` for a query or path that does not parse, `invalid-value` for an unknown format or key, and `wrong-entity-type` for an entity without a `GlobalId` in a table keyed by it. |
+| `model.importTable(data: Uint8Array, options: TableImportOptions \| undefined): TableImport` | yes | Apply a table (`Uint8Array`) back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one; a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. The answer lists every change and every refusal by row and column; any refusal means nothing was written, as does `options.dryRun`. Throws only for a call that cannot start: an unknown format or key, bytes that are no table of the format. |
+| `model.runTool(name: keyof ToolArguments, args: ToolArgumentsOf<keyof ToolArguments> \| undefined, data: Uint8Array \| undefined): ToolOutcome` | yes | Run a tool that takes a whole model (#801) by name with named arguments: `ToolArguments` lists them, and each also takes `dryRun`, which reports what would change. `data` is the table or schedule an import reads. The answer is the report and the files written; a refused call leaves the model unchanged. |
+| `model.runToolWith(name: keyof ToolArguments, other: IfcModel, args: ToolArgumentsOf<keyof ToolArguments> \| undefined): ToolOutcome` | yes | `runTool` with another model: the one `merge` joins, or the reference of `doctor`. That model is not changed. |
+| `IfcModel.convertUnit(value: number, from: string, to: string): number` | yes | Convert `value` from the unit named `from` to the unit named `to`: an SI unit with its prefix (`METRE`, `MILLIMETRE`, `MILLI METRE`, `SQUARE_MILLIMETRE`, `KILOGRAM`) or a named unit of IFC4 Table 673 with exact factors (`inch`, `foot`, `square foot`, `gallon US`, `pound` ...). Throws `type-mismatch` for units of different dimensions, `invalid-value` for an unknown unit, `unsupported` for a unit with an offset (degree Fahrenheit, #110). |
+| `IfcModel.formatLength(value: number, unit: string, options: LengthFormatOptions \| undefined): string` | yes | Write `value`, a length in the unit named `unit`, as text: decimal in `displayUnit`, or feet and inches with fractions (`5' - 6 1/2"`). |
+| `model.convertUnitValue(value: number, from: bigint, to: bigint): number` | yes | Convert `value` from unit entity `from` to unit entity `to` of this model (`IfcSIUnit`, `IfcConversionBasedUnit`, `IfcDerivedUnit`). |
+| `model.convertLengthUnit(target: string, options: LengthUnitOptions \| undefined): LengthUnitReport` | yes | Convert the model's length unit to the unit named `target` (an SI `METRE` with any prefix, or `inch`, `foot`, `yard`, `mile`, `US survey foot`), rescaling every length, area and volume value as one checked transaction; with `dryRun`, only report. Values with a unit of their own keep it; values the conversion cannot carry (a p-curve off a plane, a polynomial curve, a parameter on an undefined parameter space) refuse the whole conversion with `unsupported`, each named. |
+| `model.validate(maxFindings: number \| undefined): ValidationReport` | yes | Validate against the schema the header declares; findings are sorted by severity, rule, entity and slot. `maxFindings` caps the report (default 10,000) and sets `truncated` when reached. |
+| `model.validateExpress(express: string, maxFindings: number \| undefined): ValidationReport` | yes | Validate with the EXPRESS rules of the declared release, read from `express`, the text of that release's `.exp` file (#538). Throws `express-mismatch` for text that declares another schema or disagrees with the release's tables, and `invalid-express` for text that does not parse. `maxFindings` is as for `validate`. |
 
 Attribute values and error codes are typed by the package's `.d.ts`:
 
@@ -1307,7 +1599,12 @@ export type IfcErrorCode =
   | "type-mismatch"
   | "ambiguous-value"
   | "invalid-selector"
-  | "inverse-attribute";
+  | "inverse-attribute"
+  | "express-mismatch"
+  | "invalid-express"
+  | "history-empty"
+  | "history-stale"
+  | "patch-mismatch";
 
 /**
  * A value `IfcModel.getValue` reads by path (#464): a tagged value, a list
@@ -1339,6 +1636,13 @@ export declare namespace IfcModel {
    * write to a `Pset_`/`Qto_` set throws `catalog-not-loaded`.
    */
   function loadCatalog(release?: string, options?: CatalogLoadOptions): Promise<void>;
+
+  /**
+   * Read the file at `path`, on Node: `parse` of its bytes, or with `options`
+   * `parseWithOptions`. Throws `io` when the file cannot be read, and
+   * `unsupported` in the browser and bundler builds, which read no files.
+   */
+  function open(path: string | URL, options?: ParseOptions): IfcModel;
 }
 
 /** How `IfcModel.parseWithOptions` treats damaged input; omitted fields are strict. */
@@ -1367,7 +1671,12 @@ export interface IfcHeader {
 
 /** One validation finding. `entity` is `undefined` for the file as a whole. */
 export interface ValidationFinding {
-  severity: "error" | "evaluation-error" | "warning" | "unsupported";
+  severity:
+    | "error"
+    | "evaluation-error"
+    | "warning"
+    | "indeterminate"
+    | "unsupported";
   rule: string;
   entity: bigint | undefined;
   attributeIndex: number | undefined;
@@ -1376,7 +1685,7 @@ export interface ValidationFinding {
   message: string;
 }
 
-/** The result of `IfcModel.validate`. */
+/** The result of `IfcModel.validate` or `IfcModel.validateExpress`. */
 export interface ValidationReport {
   /** No errors and no evaluation errors; unsupported rules do not count. */
   conformant: boolean;
@@ -1385,6 +1694,8 @@ export interface ValidationReport {
   errors: number;
   evaluationErrors: number;
   warnings: number;
+  /** EXPRESS rules that evaluated to UNKNOWN; 0 without EXPRESS rules. */
+  indeterminate: number;
   unsupported: number;
   findings: ValidationFinding[];
 }

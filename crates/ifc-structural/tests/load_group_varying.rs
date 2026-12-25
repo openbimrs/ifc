@@ -3,6 +3,7 @@
 //! `IfcStructuralLoadCase` is a load group whose `PredefinedType`
 //! the schema pins to LOAD_CASE, so the subtype is not free to
 //! disagree with its own supertype slot.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_model::{Entity, Model, Transaction, Value};
 use ifc_schema::{ifc4, ifc4x3};

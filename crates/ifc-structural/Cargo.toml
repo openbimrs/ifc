@@ -1,10 +1,10 @@
 [package]
 name = "ifc-structural"
-version = "0.4.0"
+version = "0.6.0"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 description = "Structural analysis model: members, connections, actions, reactions, loads."
 readme = "README.md"
@@ -19,11 +19,22 @@ gaps = []
 group = "domain"
 
 [dependencies]
-ifc-schema = { workspace = true, features = ["default"] }
+ifc-schema.workspace = true
 ifc-model.workspace = true
 
 [dev-dependencies]
 ifc-step.workspace = true
+
+[features]
+default = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
+# One feature per bundled IFC release, forwarded to `ifc-schema` (#306), as in
+# the other domain crates: a release left out is refused with
+# `UnsupportedSchema`, and a browser build links only the tables it names.
+ifc2x3 = ["ifc-schema/ifc2x3"]
+ifc4 = ["ifc-schema/ifc4"]
+ifc4x1 = ["ifc-schema/ifc4x1"]
+ifc4x2 = ["ifc-schema/ifc4x2"]
+ifc4x3 = ["ifc-schema/ifc4x3"]
 
 [lints]
 workspace = true

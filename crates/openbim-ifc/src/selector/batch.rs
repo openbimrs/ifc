@@ -61,6 +61,59 @@ impl TextEdit {
     }
 }
 
+/// How a batch of [`TextEdit`]s is read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TextEditOptions {
+    /// The text that writes `$`.
+    pub null: String,
+    /// Read every number as an SI value and convert it into the unit that
+    /// applies to its target (#754): the explicit unit of a property or
+    /// quantity, else the project's unit of the measure. A text, a boolean and
+    /// a dimensionless number are written as given; a number whose unit cannot
+    /// be told is refused. Needs the features `authoring` and `properties`.
+    pub si: bool,
+}
+
+impl TextEditOptions {
+    /// These options writing `$` for `null`.
+    #[must_use]
+    pub fn with_null(mut self, null: impl Into<String>) -> Self {
+        self.null = null.into();
+        self
+    }
+
+    /// These options with `si` set.
+    #[must_use]
+    pub const fn with_si(mut self, si: bool) -> Self {
+        self.si = si;
+        self
+    }
+}
+
+/// The SI readers of a batch, made when a number first asks for one.
+#[cfg(all(feature = "authoring", feature = "properties"))]
+#[derive(Default)]
+struct SiReaders<'m> {
+    attributes: Option<crate::authoring::SiAttributes<'m>>,
+    properties: Option<crate::property_edit::SiProperties<'m>>,
+}
+
+/// Whether `value` holds a number.
+#[cfg(all(feature = "authoring", feature = "properties"))]
+fn has_number(value: &Value) -> bool {
+    matches!(value.unwrap_typed(), Value::Real(_) | Value::Integer(_))
+}
+
+/// Whether a converted number is the one held, up to the rounding of the
+/// conversion.
+fn holds(held: &Value, value: &Value) -> bool {
+    match (held.unwrap_typed().as_f64(), value.unwrap_typed().as_f64()) {
+        (Some(a), Some(b)) => a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs()),
+        _ => held == value,
+    }
+}
+
 /// One value a plan changes.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -202,6 +255,10 @@ impl SelectorIndex<'_> {
     /// type of the attribute or property it writes; `null` is the text
     /// that writes `$`.
     ///
+    /// `seed` is the batch's seed: the `GlobalId`s of the property sets and
+    /// relationships a property write creates derive from it (see
+    /// `apply_property_edits`); an attribute write ignores it.
+    ///
     /// # Errors
     ///
     /// Every refusal found, each naming its edit: the refusals of
@@ -215,14 +272,52 @@ impl SelectorIndex<'_> {
         &self,
         edits: &[TextEdit],
         null: &str,
+        seed: u128,
     ) -> Result<EditPlan, Vec<EditRefusal>> {
+        self.plan_text_edits_with(edits, &TextEditOptions::default().with_null(null), seed)
+    }
+
+    /// [`Self::plan_text_edits`] with [`TextEditOptions`]: numbers read in SI
+    /// (#754).
+    ///
+    /// The plan's `before` and `after` are in the model's units either way. A
+    /// number that converts to the one a target holds changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::plan_text_edits`]; in SI also
+    /// [`SelectorError::UnitConversion`] for an attribute and the property
+    /// edit's `UnitConversion` for a property or quantity.
+    pub fn plan_text_edits_with(
+        &self,
+        edits: &[TextEdit],
+        options: &TextEditOptions,
+        seed: u128,
+    ) -> Result<EditPlan, Vec<EditRefusal>> {
+        #[cfg(not(all(feature = "authoring", feature = "properties")))]
+        if options.si {
+            return Err(vec![EditRefusal {
+                edit: None,
+                error: SelectorError::FeatureDisabled("authoring and properties"),
+            }]);
+        }
+        #[cfg(all(feature = "authoring", feature = "properties"))]
+        let mut readers = SiReaders::default();
         let mut collected = Collected::default();
         for (index, edit) in edits.iter().enumerate() {
-            if let Err(error) = self.plan_one(index, edit, null, &mut collected) {
+            let mut read = |target: &SetTarget, value: Value| -> Result<Value, SelectorError> {
+                #[cfg(all(feature = "authoring", feature = "properties"))]
+                if options.si && has_number(&value) {
+                    return self.converted(&mut readers, target, value);
+                }
+                let _ = target;
+                Ok(value)
+            };
+            if let Err(error) = self.plan_one(index, edit, options, &mut read, &mut collected) {
                 collected.refuse(index, error);
             }
         }
-        let mut transaction = self.stage_properties_of(&mut collected);
+        let mut transaction = self.stage_properties_of(&mut collected, seed);
         for (entity, slot, value) in collected.attributes.drain(..) {
             transaction.set_attribute(entity, slot, value);
         }
@@ -240,23 +335,33 @@ impl SelectorIndex<'_> {
         &self,
         index: usize,
         edit: &TextEdit,
-        null: &str,
+        options: &TextEditOptions,
+        read: &mut dyn FnMut(&SetTarget, Value) -> Result<Value, SelectorError>,
         collected: &mut Collected,
     ) -> Result<(), SelectorError> {
+        let null = options.null.as_str();
         let before = self.value(edit.entity, &edit.path)?;
-        if value_text(&before, null) == edit.text {
+        // In SI the text of a number says nothing yet about the one held.
+        let number = matches!(before, SelectedValue::Real(_) | SelectedValue::Integer(_));
+        if value_text(&before, null) == edit.text && !(options.si && number) {
             return Ok(());
         }
         for target in self.set_targets(edit.entity, &edit.path)? {
             let planned = match &target {
                 SetTarget::Attribute { entity, name } => {
-                    self.plan_attribute(*entity, name, &edit.text, null)?
+                    self.plan_attribute(*entity, name, &edit.text, null, &mut |value| {
+                        read(&target, value)
+                    })?
                 }
                 SetTarget::Property {
                     object,
                     set,
                     property,
-                } => self.plan_property(*object, set, property, &edit.text, null)?,
+                } => {
+                    self.plan_property(*object, set, property, &edit.text, null, &mut |value| {
+                        read(&target, value)
+                    })?
+                }
             };
             let Some((key, before, value)) = planned else {
                 continue;
@@ -293,6 +398,49 @@ impl SelectorIndex<'_> {
         Ok(())
     }
 
+    /// The number `value` for `target`, from SI into the unit that applies.
+    #[cfg(all(feature = "authoring", feature = "properties"))]
+    fn converted<'s>(
+        &'s self,
+        readers: &mut SiReaders<'s>,
+        target: &SetTarget,
+        value: Value,
+    ) -> Result<Value, SelectorError> {
+        match target {
+            SetTarget::Attribute { entity, name } => {
+                let refuse = |failure: crate::AuthoringFailure| SelectorError::UnitConversion {
+                    entity: *entity,
+                    target: name.clone(),
+                    detail: failure.to_string(),
+                };
+                if readers.attributes.is_none() {
+                    let reader = crate::authoring::SiAttributes::new(self.model, self.schema);
+                    readers.attributes = Some(reader.map_err(refuse)?);
+                }
+                match &mut readers.attributes {
+                    Some(reader) => reader.convert(*entity, name, &value).map_err(refuse),
+                    None => Ok(value),
+                }
+            }
+            SetTarget::Property {
+                object,
+                set,
+                property,
+            } => {
+                if readers.properties.is_none() {
+                    let reader = crate::property_edit::SiProperties::new(self.model);
+                    readers.properties = Some(reader.map_err(SelectorError::PropertyEdit)?);
+                }
+                match &mut readers.properties {
+                    Some(reader) => reader
+                        .convert(*object, set, property, &value)
+                        .map_err(SelectorError::PropertyEdit),
+                    None => Ok(value),
+                }
+            }
+        }
+    }
+
     /// The write of `text` to attribute `name` of `entity`: `None` when it
     /// holds that value already.
     fn plan_attribute(
@@ -301,6 +449,7 @@ impl SelectorIndex<'_> {
         name: &str,
         text: &str,
         null: &str,
+        read: &mut dyn FnMut(Value) -> Result<Value, SelectorError>,
     ) -> Result<Option<(TargetKey, SelectedValue, Value)>, SelectorError> {
         let record = self.entity(entity)?;
         let (slot, declared) = attribute_type(self.schema, &record.type_name, name)?;
@@ -317,9 +466,10 @@ impl SelectorIndex<'_> {
                 }
             })?
         };
+        let value = read(value)?;
         let index = self.checked_slot(entity, name, &value)?;
         let held = current.unwrap_or(&Value::Null);
-        if *held == value {
+        if holds(held, &value) {
             return Ok(None);
         }
         Ok(Some((
@@ -339,6 +489,7 @@ impl SelectorIndex<'_> {
         property: &str,
         text: &str,
         null: &str,
+        read: &mut dyn FnMut(Value) -> Result<Value, SelectorError>,
     ) -> Result<Option<(TargetKey, SelectedValue, Value)>, SelectorError> {
         use ifc_properties::{ExactPropertyError, ExactResolution};
 
@@ -381,7 +532,12 @@ impl SelectorIndex<'_> {
                 },
             )?
         };
-        if SelectedValue::from_model(&value) == before {
+        let value = read(value)?;
+        let held = match before {
+            SelectedValue::Real(number) => holds(&Value::Real(number), &value),
+            _ => false,
+        };
+        if held || SelectedValue::from_model(&value) == before {
             return Ok(None);
         }
         Ok(Some((
@@ -400,6 +556,7 @@ impl SelectorIndex<'_> {
         _property: &str,
         _text: &str,
         _null: &str,
+        _read: &mut dyn FnMut(Value) -> Result<Value, SelectorError>,
     ) -> Result<Option<(TargetKey, SelectedValue, Value)>, SelectorError> {
         Err(SelectorError::FeatureDisabled("properties"))
     }
@@ -408,13 +565,13 @@ impl SelectorIndex<'_> {
     /// planner refuses is recorded and left out, and the rest replanned,
     /// up to [`PROPERTY_REFUSALS`] times.
     #[cfg(feature = "properties")]
-    fn stage_properties_of(&self, collected: &mut Collected) -> Transaction {
+    fn stage_properties_of(&self, collected: &mut Collected, seed: u128) -> Transaction {
         let mut pending = std::mem::take(&mut collected.properties);
         let mut refused = 0;
         while !pending.is_empty() {
             let edits: Vec<crate::PropertyEdit> =
                 pending.iter().map(|(_, edit)| edit.clone()).collect();
-            match crate::stage_property_edits(self.model, &edits) {
+            match crate::stage_property_edits(self.model, &edits, seed) {
                 Ok(staged) => return staged.transaction,
                 Err(error) => {
                     refused += 1;
@@ -437,7 +594,7 @@ impl SelectorIndex<'_> {
     }
 
     #[cfg(not(feature = "properties"))]
-    fn stage_properties_of(&self, _collected: &mut Collected) -> Transaction {
+    fn stage_properties_of(&self, _collected: &mut Collected, _seed: u128) -> Transaction {
         Transaction::new(self.model)
     }
 }
@@ -458,6 +615,10 @@ fn describe(target: &SetTarget) -> (EntityId, String) {
 /// them or none. Returns what changed; an empty list leaves the model and
 /// its revision untouched.
 ///
+/// `seed` is the batch's seed: the `GlobalId`s of the property sets and
+/// relationships a property write creates derive from it (see
+/// `apply_property_edits`); an attribute write ignores it.
+///
 /// # Errors
 ///
 /// As [`SelectorIndex::plan_text_edits`], and a batch refusal carrying
@@ -468,8 +629,9 @@ pub fn apply_text_edits(
     schema: &Schema,
     edits: &[TextEdit],
     null: &str,
+    seed: u128,
 ) -> Result<Vec<PlannedChange>, Vec<EditRefusal>> {
-    let plan = SelectorIndex::new(model, schema).plan_text_edits(edits, null)?;
+    let plan = SelectorIndex::new(model, schema).plan_text_edits(edits, null, seed)?;
     let changes = plan.changes.clone();
     plan.commit(model)
         .map_err(|error| vec![EditRefusal { edit: None, error }])?;

@@ -27,7 +27,8 @@ use axiolid_core::Transform3;
 use ifc_model::value::Value;
 use ifc_model::{Entity, EntityId, Model};
 
-use crate::context::OperationSource;
+use crate::context::{operation_source, OperationSource};
+use crate::crs::Damage;
 use crate::crs::{LengthUnit, ProjectedCrs};
 use crate::error::{GeorefError, GeorefResult};
 use crate::view::GeorefView;
@@ -167,6 +168,56 @@ impl ProjectToMap {
         std::array::from_fn(|i| c0[i] * point[0] + c1[i] * point[1] + c2[i] * point[2] + t[i])
     }
 
+    /// Carry a point from map metres to project metres: the inverse of
+    /// [`Self::map_point`], so rotation, `Scale`, the unit factors and the
+    /// IFC4X3 `FactorX`, `FactorY` and `FactorZ` are all undone.
+    ///
+    /// Equal to the point it came from up to the rounding of `f64` at the
+    /// map's magnitude (about 1e-9 m at an easting of 5,000,000).
+    ///
+    /// # Errors
+    ///
+    /// [`GeorefError::NonFiniteCoordinate`] for a coordinate that is not a
+    /// number or infinite; [`GeorefError::SingularOperation`] for an operation
+    /// that maps space onto a plane or worse, such as one with a zero factor.
+    pub fn project_point(&self, map: [f64; 3]) -> GeorefResult<[f64; 3]> {
+        if let Some(axis) = map.iter().position(|value| !value.is_finite()) {
+            return Err(GeorefError::NonFiniteCoordinate {
+                operation: self.operation,
+                axis,
+            });
+        }
+        let singular = GeorefError::SingularOperation {
+            operation: self.operation,
+        };
+        let [a, b, c] = self.linear;
+        let cross = |u: [f64; 3], v: [f64; 3]| {
+            [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ]
+        };
+        let dot = |u: [f64; 3], v: [f64; 3]| u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        // Rows of the inverse are the cofactor rows over the determinant.
+        let rows = [cross(b, c), cross(c, a), cross(a, b)];
+        let determinant = dot(a, rows[0]);
+        // Relative to the axes' lengths, so that a scale of 0.001 is not
+        // mistaken for a collapsed one.
+        let size = [a, b, c].map(|axis| dot(axis, axis).sqrt());
+        let relative = determinant / (size[0] * size[1] * size[2]);
+        if !relative.is_finite() || relative.abs() < 1e-12 {
+            return Err(singular);
+        }
+        let from_origin = std::array::from_fn(|i| map[i] - self.translation[i]);
+        let project = rows.map(|row| dot(row, from_origin) / determinant);
+        if project.iter().all(|value| value.is_finite()) {
+            Ok(project)
+        } else {
+            Err(singular)
+        }
+    }
+
     /// The linear part, metres to metres, as three columns: the images of
     /// the project's unit X, Y and Z axes. Scale, unit conversion, per-axis
     /// factors and rotation are folded in.
@@ -268,13 +319,16 @@ fn dispatch(
         metres_per_unit: project_metres_per_unit,
     };
     let actual_type = entity.type_name.to_ascii_uppercase();
+    let damage = Damage::of(model)?;
+    damage.check(id)?;
     let operation = Operation {
         model,
         view,
         id,
         entity,
+        damage: &damage,
     };
-    match actual_type.as_str() {
+    let lowered = match actual_type.as_str() {
         "IFCMAPCONVERSION" => map::lower(&operation, project_unit, false),
         "IFCMAPCONVERSIONSCALED" => map::lower(&operation, project_unit, true),
         "IFCRIGIDOPERATION" => rigid::lower(&operation, project_unit),
@@ -283,7 +337,8 @@ fn dispatch(
             expected: "IFCCOORDINATEOPERATION",
             actual: entity.type_name.to_string(),
         }),
-    }
+    }?;
+    damage.settle(lowered)
 }
 
 /// The operation being lowered, with the view that pinned it (if any).
@@ -292,9 +347,20 @@ pub(super) struct Operation<'m, 'v> {
     pub view: Option<&'v GeorefView<'m>>,
     pub id: EntityId,
     pub entity: &'m Entity,
+    /// The entry point's reader damage (#690), shared by every record read.
+    pub damage: &'v Damage,
 }
 
 impl Operation<'_, '_> {
+    /// Read the operation's source, refusing the operation record and the
+    /// source when the reader reported either (#690).
+    pub fn source(&self) -> GeorefResult<OperationSource> {
+        self.damage.check(self.id)?;
+        let source = operation_source(self.model, self.view, self.id, Some(self.damage))?;
+        self.damage.check(source.entity())?;
+        Ok(source)
+    }
+
     pub fn required_ref(&self, index: usize, name: &'static str) -> GeorefResult<EntityId> {
         self.entity
             .reference(index)

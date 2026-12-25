@@ -136,6 +136,7 @@ pub fn exact_material_property(
         release,
         &sets,
         ExactSource::Material(material),
+        None,
         set_name,
         property_name,
     )?
@@ -171,6 +172,7 @@ where
     let release = validate_model(model)?;
     let sets = material_sets(model, release, material)?;
     let mut selector = Selector {
+        kind: None,
         set: &mut select_set,
         property: &mut select_property,
     };
@@ -210,6 +212,7 @@ where
         release,
         &sets,
         ExactSource::Material(material),
+        None,
         &mut select_set,
     )
 }

@@ -45,33 +45,51 @@
 //! `property-catalog` feature, a set named in the release's PSD/QTO catalog
 //! (ADR 0017) is checked against its template too: set kind, value form,
 //! data type, enumeration members, quantity kind, and that a new property
-//! is one the template declares. With `property-catalog-runtime` instead,
+//! is one the template declares. A `Pset_` or `Qto_` set is created only when
+//! that catalog holds it and it applies to the object (#567); one the object
+//! or its type already states stays editable. With `property-catalog-runtime` instead,
 //! the same check reads the catalog the host installed
 //! (`property_catalog::runtime::install`), and a Set on a `Pset_` or `Qto_`
 //! set is refused with [`PropertyEditFailure::CatalogNotLoaded`] until the
 //! release's edition is installed. Without either feature such a set cannot
 //! be checked and a Set on one is refused.
 //!
+//! # Input units
+//!
+//! Numbers are written as given unless `PropertyEditOptions` asks for
+//! `InputUnits::Si` (`apply_property_edits_with`): then they are SI values
+//! converted into the unit that applies to the property, or refused. See
+//! the `input_units` module for the rule.
+//!
 //! # New records
 //!
 //! Sets and relationships are written by the release-bound `ifc-properties`
 //! writers. They take the `OwnerHistory` of the edited object, which IFC2X3
 //! requires; one is never invented. Their `GlobalId`s are name-based
-//! (UUID version 8): derived from the object's `GlobalId`, the set name, the
-//! record's role and the model's next free id, so the same edit of the same
-//! file gives the same file, and no two new records share one.
+//! (UUID version 8): derived from the batch seed, the object's `GlobalId`,
+//! the set name, the record's role and a serial, never from an entity id, so
+//! the same edits under the same seed reproduce their `GlobalId`s after a
+//! write/read cycle. A derived `GlobalId` the model holds is refused with
+//! `SeedReused`. Reusing a seed for other objects or sets, or after its
+//! records were removed, is accepted. Draw one per batch with `fresh_seed`.
 #![cfg(feature = "properties")]
 
+mod applicable;
 mod checks;
 mod edit;
 mod emit;
 mod guid;
 mod holder;
 mod plan;
+mod si;
 mod template;
 mod value;
 
+#[cfg(all(feature = "selector", feature = "authoring"))]
+pub(crate) use si::SiProperties;
+
 pub use edit::{
-    apply_property_edits, stage_property_edits, PropertyEdit, PropertyEditError,
-    PropertyEditFailure, PropertyEditOutcome, SetType, StagedPropertyEdits,
+    apply_property_edits, apply_property_edits_with, stage_property_edits,
+    stage_property_edits_with, PropertyEdit, PropertyEditError, PropertyEditFailure,
+    PropertyEditOutcome, SetType, StagedPropertyEdits,
 };

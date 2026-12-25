@@ -39,6 +39,10 @@ DATA;
 #22=IFCWALL('1YvctVUKr0kugbFTf53O9L',$,'cyclic',$,$,#20,#4,$,$);
 #30=IFCLOCALPLACEMENT($,#1);
 #31=IFCWALL('2YvctVUKr0kugbFTf53O9L',$,'point',$,$,#30,#4,$,$);
+#90=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#91=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#92=IFCUNITASSIGNMENT((#90,#91));
+#93=IFCPROJECT('3YvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,$,#92);
 ENDSEC;
 END-ISO-10303-21;
 ";
@@ -158,6 +162,37 @@ mod placements {
     }
 
     #[test]
+    fn a_model_without_a_length_unit_refuses_each_placement() {
+        let model = IfcModel::parse(
+            b"ISO-10303-21;
+HEADER;FILE_DESCRIPTION((''),'2;1');FILE_NAME('','',(''),(''),'','','');FILE_SCHEMA(('IFC4'));ENDSEC;
+DATA;
+#1=IFCPROJECT('3YvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,$,$);
+#2=IFCCARTESIANPOINT((1000.,0.,0.));
+#3=IFCAXIS2PLACEMENT3D(#2,$,$);
+#4=IFCLOCALPLACEMENT($,#3);
+#5=IFCBUILDINGELEMENTPROXY('1YvctVUKr0kugbFTf53O9L',$,'X',$,$,#4,#7,$,$);
+#6=IFCSHAPEREPRESENTATION($,'Body','SweptSolid',());
+#7=IFCPRODUCTDEFINITIONSHAPE($,$,(#6));
+ENDSEC;
+END-ISO-10303-21;
+",
+        )
+        .unwrap();
+        let placements = model.product_placements(None).unwrap();
+        assert_eq!(placements.len(), 1);
+        let refusal = placements[0].refusal.as_ref().expect("refused");
+        assert!(placements[0].transform.is_none());
+        assert_eq!(refusal.code, "invalid-model");
+        assert_eq!(refusal.entity, Some(1));
+        assert!(
+            refusal.message.contains("length unit"),
+            "{}",
+            refusal.message
+        );
+    }
+
+    #[test]
     fn an_id_the_model_lacks_is_refused_not_dropped() {
         let placements = fixture().product_placements(Some(&[9999])).unwrap();
         assert_eq!(placements.len(), 1);
@@ -199,6 +234,30 @@ fn placements_refuse_without_the_feature() {
 #[cfg(feature = "mesh")]
 mod mesh {
     use super::*;
+
+    #[test]
+    fn measures_are_metres_with_their_source() {
+        let model = fixture();
+        let measures = model.product_measures(None, false).unwrap();
+        let wall = &measures[0];
+        // 4 m by 0.2 m by 2.8 m.
+        let volume = wall.volume.as_ref().expect("a solid");
+        assert!((volume.value - 2.24).abs() < 1e-6, "{volume:?}");
+        assert_eq!(volume.source, "exact");
+        let footprint = wall.footprint_area.as_ref().expect("measured");
+        assert!((footprint.value - 0.8).abs() < 1e-6, "{footprint:?}");
+        let (min, max) = (wall.bounds_min.unwrap(), wall.bounds_max.unwrap());
+        assert!((max[2] - min[2] - 2.8).abs() < 1e-6);
+        // Nothing voids it.
+        assert_eq!(model.product_measures(Some(&[36]), true).unwrap()[0], *wall);
+        // An axis only: nothing measured, nothing refused. A text: refused.
+        let axis = measures.iter().find(|m| m.id == 53).unwrap();
+        assert_eq!((&axis.surface_area, &axis.refusal), (&None, &None));
+        let text = measures.iter().find(|m| m.id == 65).unwrap();
+        assert!(text.volume.is_none() && text.refusal.is_some());
+        let record = openbim_ifc_binding_core::ToRecord::to_record(wall);
+        assert_eq!(record.fields.len(), 11);
+    }
 
     #[test]
     fn the_wall_meshes_in_its_own_frame_and_the_text_is_refused() {
@@ -363,6 +422,10 @@ DATA;
 #32=IFCSHAPEREPRESENTATION(#1,'Axis','Curve2D',(#33));
 #33=IFCOFFSETCURVE2D(#34,0.1,.F.);
 #34=IFCOFFSETCURVE2D(#23,0.1,.F.);
+#90=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#91=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
+#92=IFCUNITASSIGNMENT((#90,#91));
+#93=IFCPROJECT('3YvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,$,#92);
 ENDSEC;
 END-ISO-10303-21;
 ",
@@ -376,7 +439,7 @@ END-ISO-10303-21;
         let line = &arc.polylines[0];
         assert_eq!((line.curve, line.closed), (Some(23), false));
         assert!(line.chord_bound > 0.0 && line.chord_bound <= line.chord_requested);
-        for vertex in arc.positions.chunks_exact(3) {
+        for vertex in arc.positions.as_chunks::<3>().0 {
             let radius = f64::from(vertex[0]).hypot(f64::from(vertex[1]));
             assert!((radius - 1.0).abs() < 1e-6, "{vertex:?}");
         }
@@ -429,11 +492,58 @@ END-ISO-10303-21;
     }
 
     #[test]
+    fn a_material_set_that_agrees_on_a_colour_names_its_materials() {
+        use openbim_ifc_binding_core::ToRecord;
+        // MULTI_LAYER's second layer made of a twin of its first layer's
+        // material, which states the same colour (#603).
+        let path = format!(
+            "{}/../../test/fixtures/synthetic-colour/material_colour.ifc",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).expect("fixture");
+        let twin = "#900=IFCMATERIAL('Red twin',$,$);\n\
+            #901=IFCSTYLEDITEM($,(#27),$);\n\
+            #902=IFCSTYLEDREPRESENTATION(#6,'Style','Material',(#901));\n\
+            #903=IFCMATERIALDEFINITIONREPRESENTATION($,$,(#902),#900);\n";
+        let text = text
+            .replace("#127=IFCMATERIALLAYER(#31,", "#127=IFCMATERIALLAYER(#900,")
+            .replace("ENDSEC;\nEND-ISO", &format!("{twin}ENDSEC;\nEND-ISO"));
+        let model = IfcModel::parse(text.as_bytes()).expect("parses");
+        let meshes = model.product_meshes(Some(&[58, 125])).unwrap();
+
+        let set = meshes[1].colour.as_ref().expect("the layers agree");
+        assert_eq!(set.source, "materialSet");
+        assert_eq!(set.source_materials.len(), 2);
+        assert_ne!(set.source_entity, set.source_materials[0]);
+        assert_eq!(meshes[1].colour_refusal, None);
+        // The record carries the materials last, after the style (the C tape's positions).
+        let record = meshes[1].colour.as_ref().unwrap().to_record();
+        let names: Vec<&str> = record.fields.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names[4..],
+            [
+                "source",
+                "source_entity",
+                "surface_style",
+                "source_materials"
+            ]
+        );
+
+        // A single material keeps the material source and lists none.
+        let single = meshes[0].colour.as_ref().expect("a material colour");
+        assert_eq!(single.source, "material");
+        assert!(single.source_materials.is_empty());
+    }
+
+    // One fixture is left without `ifc4x3`.
+    #[allow(clippy::single_element_loop)]
+    #[test]
     fn meshes_carry_the_item_layer_or_material_colour() {
         use openbim_ifc_binding_core::ToRecord;
         for (name, ids) in [
             // MATERIAL, ITEM_OVER_MATERIAL, LAYER_OVER_MATERIAL, MULTI_LAYER
             ("material_colour.ifc", [58, 89, 107, 125]),
+            #[cfg(feature = "ifc4x3")]
             ("material_colour_ifc4x3.ifc", [58, 89, 107, 125]),
         ] {
             let model = colour_fixture(name);
@@ -471,14 +581,17 @@ END-ISO-10303-21;
             );
         }
 
-        let meshes = colour_fixture("material_colour_ifc2x3.ifc")
-            .product_meshes(Some(&[57]))
-            .unwrap();
-        let colour = meshes[0].colour.as_ref().expect("IFC2X3 material colour");
-        assert_eq!(
-            (colour.source.as_str(), colour.transparency),
-            ("material", Some(0.25))
-        );
+        #[cfg(feature = "ifc2x3")]
+        {
+            let meshes = colour_fixture("material_colour_ifc2x3.ifc")
+                .product_meshes(Some(&[57]))
+                .unwrap();
+            let colour = meshes[0].colour.as_ref().expect("IFC2X3 material colour");
+            assert_eq!(
+                (colour.source.as_str(), colour.transparency),
+                ("material", Some(0.25))
+            );
+        }
     }
 }
 
@@ -497,6 +610,10 @@ fn meshes_refuse_without_the_feature() {
     );
     assert_eq!(
         model.product_curves(None, "Axis"),
+        Err(BindingError::FeatureDisabled("mesh"))
+    );
+    assert_eq!(
+        model.product_measures(None, false),
         Err(BindingError::FeatureDisabled("mesh"))
     );
 }

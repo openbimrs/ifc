@@ -12,6 +12,49 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Changed (#571)
+
+- Breaking: `add_owner_history` takes the model's release `Schema` as its second argument and checks `ChangeAction` against that release's `IfcChangeActionEnum`, refusing with `AuthorError::NotEnumerationMember` instead of `TypeMismatch`. On IFC2X3 `MODIFIEDADDED` and `MODIFIEDDELETED` are now accepted and `NOTDEFINED`, which that release does not declare, is refused. The constant is written in upper case.
+
+Semver: minor (pre-1.0 breaking).
+
+## [0.4.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.4.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.4.0] - 2026-10-27
+
+### Fixed (#565)
+
+- The declared-type check refuses an enumeration constant that is not a
+  member of the declared enumeration (through defined-type aliases and
+  SELECTs of enumerations), as the new `AuthorError::NotEnumerationMember`
+  naming the enumeration, the constant and the allowed members. `.PIERCAP.`
+  on an IFC4 `IfcBeam` was written; it is now refused, and still accepted on
+  IFC4X3. Members compare case-insensitively, as the reader upper-cases
+  constants. A typed parameter in a SELECT slot is checked against the
+  member it names (`IFCNULLSTYLE(.BOGUS.)`).
+- A record read from a file that already carries a non-member constant now
+  refuses edits to its other slots, fail-closed like `TypeMismatch`.
+- Semver: patch.
+
+### Added (#565)
+
+- `AuthorError::NotEnumerationMember { entity, attribute, enumeration,
+  constant, allowed }`; the enum is `#[non_exhaustive]`.
+
 ## [0.3.2] - 2026-10-14
 
 ### Fixed (#481)
@@ -112,7 +155,11 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-author-v0.3.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-author-v0.5.0...HEAD
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.5.0
+[0.4.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.2
+[0.4.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.1
+[0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.4.0
 [0.3.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.3.2
 [0.3.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.3.1
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-author-v0.3.0

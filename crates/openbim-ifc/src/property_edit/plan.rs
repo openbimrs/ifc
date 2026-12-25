@@ -9,16 +9,23 @@
 use std::collections::BTreeMap;
 
 use ifc_model::{EntityId, Model, ReverseIndex, Value};
-use ifc_properties::{exact_schema, ExactPropertyError, PropertyIndex, QuantityKind};
+use ifc_properties::{
+    exact_schema, ExactPropertyError, ExactUnitError, PropertyIndex, QuantityKind,
+    UnitConversionError,
+};
 
+use super::applicable::check_applicable;
 use super::checks::{
     agree, check_set_template, check_template, default_form, describe_payload, same_value,
     template_form,
 };
 use super::edit::{PropertyEdit, PropertyEditError, PropertyEditFailure, SetType};
 use super::holder::{holding, sole_member, Holder, Link, Release};
-use super::template::{template, SetTemplate};
+use super::si::SiInput;
+use super::template::{reserved, template, SetTemplate};
 use super::value::{check_ifc_value, describe, quantity_number, wrapper};
+use crate::input_units::InputUnits;
+use crate::unit_rules::governing::is_temperature_difference_property;
 
 /// The member forms this writer writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +103,6 @@ pub(super) struct SetDraft {
 pub(super) struct Planner<'m> {
     pub(super) model: &'m Model,
     pub(super) release: Release,
-    reverse: Option<ReverseIndex>,
     /// The property assignments of the model as it was, scanned on first
     /// use (#352). It borrows `model` like the planner does, so it cannot
     /// outlive the planning: the plan is staged and committed afterwards.
@@ -107,11 +113,18 @@ pub(super) struct Planner<'m> {
     templates: BTreeMap<String, Option<SetTemplate>>,
     /// Per edit: the draft and member name a Set wrote; `None` for a Remove.
     pub(super) results: Vec<Option<(usize, String)>>,
+    /// The SI converter; `None` when numbers are read as given.
+    si: Option<SiInput<'m>>,
+    /// The last edit's value as the batch reads it, after conversion.
+    pub(super) read: Option<Value>,
 }
 
 impl<'m> Planner<'m> {
     /// Bind the batch to `model`'s release.
-    pub(super) fn new(model: &'m Model) -> Result<Self, PropertyEditError> {
+    pub(super) fn new(
+        model: &'m Model,
+        input_units: InputUnits,
+    ) -> Result<Self, PropertyEditError> {
         let batch = |failure| PropertyEditError {
             edit: None,
             failure,
@@ -127,20 +140,21 @@ impl<'m> Planner<'m> {
         Ok(Self {
             model,
             release: Release { version, schema },
-            reverse: None,
             properties: None,
             holders: BTreeMap::new(),
             sets: Vec::new(),
             index: BTreeMap::new(),
             templates: BTreeMap::new(),
             results: Vec::new(),
+            si: (input_units == InputUnits::Si).then(|| SiInput::new(model, version)),
+            read: None,
         })
     }
 
-    /// The reverse index of the model as it was, built on first use.
-    pub(super) fn reverse(&mut self) -> &ReverseIndex {
-        self.reverse
-            .get_or_insert_with(|| ReverseIndex::build(self.model))
+    /// The reverse index the model keeps: built by the first edit that asks
+    /// and current after it, so a later edit does not scan the model (#598).
+    pub(super) fn reverse(&self) -> &'m ReverseIndex {
+        self.model.reverse_index()
     }
 
     /// Plan edit `index`.
@@ -207,6 +221,23 @@ impl<'m> Planner<'m> {
         // where the set's template could not be read.
         let is_type = self.holder(object)?.is_type;
         let template = self.template(set)?;
+        // What the object or its type already states is the file's.
+        let holder = &self.holders[&object];
+        let stated = holder.own.contains_key(set)
+            || holder.inherited_sets.contains_key(set)
+            || self.index.contains_key(&(object, set.to_owned()));
+        if !stated && reserved(set) {
+            match &template {
+                Some(template) => check_applicable(self.model, self.release, object, template)?,
+                None => {
+                    return Err(PropertyEditFailure::Template(format!(
+                        "{set} has the prefix of a buildingSMART set, and the {:?} catalog holds \
+                         none of that name",
+                        self.release.version
+                    )))
+                }
+            }
+        }
         let draft = self
             .draft(index, object, set, hint, template.as_ref(), true)?
             .expect("a draft is created when asked to");
@@ -222,6 +253,7 @@ impl<'m> Planner<'m> {
                     MemberState::InPlace { id, form, .. } => (*form, Some(*id)),
                     MemberState::Fresh { form, source, .. } => (*form, *source),
                 };
+                let value = &self.input_value((set, name), form, value, source)?;
                 self.check_value(form, value, source)?;
                 if let Some(member) = member_template {
                     check_template(self.release, set, name, member, form, value, false)?;
@@ -279,6 +311,7 @@ impl<'m> Planner<'m> {
                         set_type.entity()
                     )));
                 }
+                let value = &self.input_value((set, name), form, value, source)?;
                 if let Some(member) = member_template {
                     check_template(self.release, set, name, member, form, value, true)?;
                 }
@@ -481,6 +514,68 @@ impl<'m> Planner<'m> {
                 }
             },
         })
+    }
+
+    /// The `Unit` the existing member `source` states: that of a single,
+    /// list or quantity, and of an enumerated value's enumeration. `$` and
+    /// an absent member state none; any other `Unit` is malformed.
+    fn stated_unit(
+        &self,
+        form: Form,
+        source: Option<EntityId>,
+        measure: &str,
+    ) -> Result<Option<EntityId>, PropertyEditFailure> {
+        let (model, release) = (self.model, self.release);
+        let malformed = |entity| PropertyEditFailure::UnitConversion {
+            measure: measure.to_owned(),
+            error: UnitConversionError::Resolve(ExactUnitError::MalformedUnit {
+                entity,
+                attribute: "Unit",
+            }),
+        };
+        let Some(source) = source else {
+            return Ok(None);
+        };
+        let holder = match form {
+            Form::Enumerated => match release.attribute(model, source, "EnumerationReference") {
+                Some(Value::Ref(id)) => *id,
+                _ => return Ok(None),
+            },
+            _ => source,
+        };
+        match release.attribute(model, holder, "Unit") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::Ref(id)) => Ok(Some(*id)),
+            Some(_) => Err(malformed(holder)),
+        }
+    }
+
+    /// `value` as the batch reads its numbers: converted from SI into the
+    /// unit that applies to the member, or as given.
+    fn input_value(
+        &mut self,
+        (set, name): (&str, &str),
+        form: Form,
+        value: &Value,
+        source: Option<EntityId>,
+    ) -> Result<Value, PropertyEditFailure> {
+        if self.si.is_none() {
+            return Ok(value.clone());
+        }
+        let measure = match value {
+            Value::List(items) => items.first().and_then(wrapper),
+            other => wrapper(other),
+        };
+        let unit = self.stated_unit(form, source, measure.unwrap_or_default())?;
+        match &mut self.si {
+            Some(si) => {
+                let difference = is_temperature_difference_property(set, name);
+                let read = si.convert(form, value, unit, difference)?;
+                self.read = Some(read.clone());
+                Ok(read)
+            }
+            None => Ok(value.clone()),
+        }
     }
 
     /// The release's checks of `value` written as `form`, against the

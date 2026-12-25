@@ -92,10 +92,15 @@ fn a_rule_that_cannot_resolve_its_operand_makes_the_model_non_conformant() {
 fn the_same_record_under_complete_tables_is_conformant() {
     let schema = ifc_schema::ifc4();
     let mut model = declared("IFC4");
-    model.push(entity(
+    let layer = model.push(entity(
         schema,
         "IFCMATERIALLAYER",
         &[("LayerThickness", Value::Real(1.0))],
+    ));
+    model.push(entity(
+        schema,
+        "IFCMATERIALLAYERSET",
+        &[("MaterialLayers", Value::List(vec![Value::Ref(layer)]))],
     ));
     let report = validate(&model, schema);
     assert!(report.is_conformant(), "{:#?}", report.findings());

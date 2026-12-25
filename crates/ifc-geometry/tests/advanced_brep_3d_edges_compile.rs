@@ -122,7 +122,9 @@ fn solid(model: &Model, name: &str) -> TriMesh {
 fn signed_volume(mesh: &TriMesh) -> f64 {
     let base = mesh.positions[0];
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
             a.dot(b.cross(c)) / 6.0
@@ -155,7 +157,7 @@ fn assert_bounds(name: &str, mesh: &TriMesh, lo: [f64; 3], hi: [f64; 3], slack: 
 /// The deviation report of `name`'s body, compiled as the product entry
 /// points compile it.
 fn report(model: &Model, name: &str) -> axiolid_mesh_compile::DeviationReport {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let root = lower_product_representation(
         &mut session,
@@ -238,22 +240,15 @@ fn the_cylinder_is_certified_within_the_request() {
     }
 }
 
-/// The pillow's report is certified, but slightly ABOVE the 1 mm request:
-/// a curved face's bound adds its triangles' bound to the trim terms of its
-/// inverted boundary, so it may exceed the request (axiolid/kernel#310).
-/// This pins the kernel's answer rather than assuming the request is met:
-/// `meets_requested` is false, and the bound stays within a tenth of the
-/// request above it.
+/// The pillow's report is certified within the 1 mm request. A curved face's
+/// bound adds its triangles' bound to the trim terms of its inverted boundary;
+/// since `axiolid-mesh-compile` 0.3.54 the two share the budget
+/// (axiolid/kernel#462), where before the sum exceeded it slightly.
 #[test]
-fn the_pillow_is_certified_slightly_above_the_request() {
+fn the_pillow_is_certified_within_the_request() {
     for release in RELEASES {
         let report = report(&parse(&text(release)), "PILLOW");
-        let bound = report.bound.expect("certified");
-        assert!(!report.meets_requested(), "{release}: {report:?}");
-        assert!(
-            bound > report.requested && bound <= 1.1 * report.requested,
-            "{release}: {report:?}"
-        );
+        assert!(report.meets_requested(), "{release}: {report:?}");
         assert!(
             report
                 .contributions
@@ -462,8 +457,9 @@ fn half_circle_edges_compile_along_and_against_their_circles() {
 /// up to 0.05 m. Its samples have no parameters on the top surface, and the
 /// compilation is refused rather than meshed with a gap. The kernel's
 /// certified inversion gives up as a spent budget, not as an off-surface
-/// sample: `BudgetExceeded` naming the certified surface projection, a
-/// typed refusal in its own right, which this pins as reported.
+/// sample: `BudgetExceeded` naming the certified surface projection. Since
+/// `axiolid-mesh-compile` 0.3.42 the kernel names the off-surface edge
+/// instead (axiolid/kernel#320), as a `Degenerate` kernel refusal.
 #[test]
 fn an_edge_off_its_bspline_face_is_refused() {
     let model = edited(
@@ -481,8 +477,8 @@ fn an_edge_off_its_bspline_face_is_refused() {
         GeometryError::CompilationRefused { entity, reason } => {
             assert_eq!(entity, id);
             assert!(
-                reason.contains("BudgetExceeded")
-                    && reason.contains("certified surface projection"),
+                reason.contains("Degenerate")
+                    && reason.contains("leaves its B-spline face's surface"),
                 "{reason}"
             );
         }
@@ -541,19 +537,20 @@ END-ISO-10303-21;
 ";
 
 /// A meridian edge up to the pole of an `IfcSphericalSurface` has no
-/// determined parameters there: every longitude names the pole. The kernel
-/// refuses it by name rather than guess one.
+/// determined longitude there: every longitude names the pole. Since
+/// `axiolid-mesh-compile` 0.3.49 the kernel closes the trim across the pole
+/// (axiolid/kernel#463) instead of refusing the face by name: the half ball
+/// of radius 1 is closed, of volume 2 pi / 3 within its surface area times
+/// the tolerance.
 #[test]
-fn an_edge_through_a_sphere_pole_is_refused_by_name() {
-    let model = parse(HEMISPHERE);
-    let id = product(&model, "HEMISPHERE");
-    let error = compile_product_mesh(&model, id, Tolerance::MILLIMETRE)
-        .expect_err("the meridian reaches the pole");
-    match error {
-        GeometryError::CompilationRefused { entity, reason } => {
-            assert_eq!(entity, id);
-            assert!(reason.contains("sphere pole"), "{reason}");
-        }
-        other => panic!("expected CompilationRefused, got {other:?}"),
-    }
+fn an_edge_through_a_sphere_pole_compiles() {
+    let mesh = solid(&parse(HEMISPHERE), "HEMISPHERE");
+    let volume = signed_volume(&mesh);
+    let exact = 2.0 * PI / 3.0;
+    assert!(
+        volume <= exact && exact - volume <= 3.0 * PI * 1e-3,
+        "volume {volume}, exact {exact}"
+    );
+    let top = mesh.positions.iter().map(|p| p.z).fold(0.0, f64::max);
+    assert!((top - 1.0).abs() < 1e-9, "the pole is meshed: {top}");
 }

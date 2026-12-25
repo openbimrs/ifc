@@ -1,5 +1,6 @@
 //! Assertions of action/load attribute names and semantics against the
 //! bundled IFC2X3/IFC4/IFC4X3 schemas.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

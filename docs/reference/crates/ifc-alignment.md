@@ -11,7 +11,7 @@ IFC4x3 linear positioning: alignments, referents, linear placement, spirals.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.9.0 (2026-10-13) |
+| Latest release | 0.12.0 (2026-12-25) |
 | Registries | [crates.io `ifc-alignment`](https://crates.io/crates/ifc-alignment) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `alignment` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_alignment/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-alignment) |
@@ -26,6 +26,16 @@ IFC4x3 adds 14 alignment entities plus spiral curve types (`IfcClothoid`,
 `IfcCosineSpiral`). Isolated in its own crate because building-only
 consumers should never compile spiral curve laws.
 
+## Features
+
+| Feature | Default | Enables |
+| --- | --- | --- |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+
 ## Depends on
 
 - [`ifc-model`](./ifc-model)
@@ -33,18 +43,22 @@ consumers should never compile spiral curve laws.
 
 ## Changes
 
-Latest release, 0.9.0 (2026-10-13):
+Latest release, 0.12.0 (2026-12-25):
 
-### Fixed
+### Added (#491)
 
-- The writers' GlobalId check is `ifc_model::guid::Guid::parse` (#492):
-  22 characters were counted, so a text outside the IFC base-64 alphabet
-  or with a leading digit above `3` was staged. Both are now refused with
-  `AlignmentError::Invalid` naming `GlobalId`, before anything is staged.
-- The `authoring::layout` docs no longer claim `ifc-author` owns an
-  `IfcRelNests` writer; they say how to stage the nesting (#492).
+- `VerticalSegmentType::source_name` and `CantSegment::predefined_type_name` are public.
 
-Semver: minor. A writer now refuses GlobalIds it accepted; a well-formed
-GlobalId behaves as before.
+Semver: minor (additive).
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
+### Documentation
+
+- `authoring::layout` names the facade's `AuthorOp::Nest` for nesting layouts and segments (#486).
 
 Full history: [`crates/ifc-alignment/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-alignment/CHANGELOG.md)

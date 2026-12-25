@@ -53,6 +53,109 @@ pub enum AuthoringFailure {
     },
     /// The entity an operation edits or removes does not exist.
     MissingEntity(EntityId),
+    /// A reassignment would drop set attributes the new class does not
+    /// declare or derives (#483).
+    AttributesDropped {
+        /// The entity.
+        entity: EntityId,
+        /// Its class.
+        from: String,
+        /// The new class.
+        to: String,
+        /// The set attributes of `from` that would be lost.
+        attributes: Vec<String>,
+    },
+    /// A reassignment the schema tables cannot decide (#483, #636): a type
+    /// rule whose owner has no `{Owner}Type` in the release, or a type class
+    /// no occurrence class pairs with.
+    UnsupportedReassignment {
+        /// The entity.
+        entity: EntityId,
+        /// Its class.
+        from: String,
+        /// The new class.
+        to: String,
+        /// Why.
+        detail: String,
+    },
+    /// A relationship relates the entity as an end the new class does not
+    /// declare (#483).
+    RelationshipLost {
+        /// The entity.
+        entity: EntityId,
+        /// The relationship.
+        relationship: EntityId,
+        /// The inverse attribute of the old class the relationship fills.
+        inverse: String,
+        /// The new class.
+        to: String,
+    },
+    /// Removing a relationship, or taking an entity out of one, which removes
+    /// it, would leave another entity below a mandatory inverse attribute
+    /// (#635, #671).
+    RelationshipRequired {
+        /// The relationship that would be removed.
+        relationship: EntityId,
+        /// The entity left below the bound.
+        entity: EntityId,
+        /// Its inverse attribute.
+        inverse: String,
+        /// The declared lower bound.
+        lower: u64,
+    },
+    /// The entity as the new class would break the bounds of an inverse
+    /// attribute the new class declares (#483).
+    InverseCardinality {
+        /// The entity.
+        entity: EntityId,
+        /// The new class.
+        to: String,
+        /// The inverse attribute.
+        inverse: String,
+        /// The referrers found.
+        found: usize,
+        /// The declared lower bound.
+        lower: u64,
+        /// The declared upper bound; `None` for `?`.
+        upper: Option<u64>,
+    },
+    /// A typed object would fall under another type rule than its type
+    /// object is checked by, which the batch cannot check (#483).
+    TypeRuleChanged {
+        /// The object.
+        object: EntityId,
+        /// Its type object (the relationship, if it has no relating end).
+        type_object: EntityId,
+        /// The rule the old class falls under (`IfcWall.CorrectTypeAssigned`).
+        from_rule: Option<String>,
+        /// The rule the new class falls under.
+        to_rule: String,
+    },
+    /// A type object's new class does not accept an object it types (#636).
+    TypeNotAccepted {
+        /// The type object.
+        type_object: EntityId,
+        /// Its new class.
+        to: String,
+        /// The typed object.
+        object: EntityId,
+        /// The rule the object's class falls under (`IfcWall.CorrectTypeAssigned`).
+        rule: String,
+        /// The type class that rule requires (`IfcWallType`).
+        required: String,
+    },
+    /// An entity reassigned with the one asked for (`move_pairs`) was
+    /// refused (#636).
+    PairNotReassigned {
+        /// The paired entity.
+        entity: EntityId,
+        /// The class it was to become; where the schema cannot decide the
+        /// class (`UnsupportedReassignment` as the cause), the type class
+        /// it would need to pair with.
+        to: String,
+        /// Why it was refused.
+        cause: Box<AuthoringFailure>,
+    },
     /// A value references an entity that does not exist.
     MissingReference {
         /// The entity being written.
@@ -79,6 +182,15 @@ pub enum AuthoringFailure {
     /// A `GlobalId` another entity already holds.
     DuplicateGlobalId {
         /// The `GlobalId`.
+        global_id: String,
+        /// The entity holding it.
+        holder: EntityId,
+    },
+    /// A `GlobalId` derived from the batch seed that an entity of the model
+    /// already holds: the seed named an earlier batch (#548). Draw one seed
+    /// per batch ([`fresh_seed`](crate::fresh_seed)).
+    SeedReused {
+        /// The derived `GlobalId`.
         global_id: String,
         /// The entity holding it.
         holder: EntityId,
@@ -299,6 +411,31 @@ pub enum AuthoringFailure {
         /// The target model's unit.
         target: String,
     },
+    /// An SI number could not be converted into the unit that applies
+    /// (#638): no project unit, an offset unit, a non-finite number, a
+    /// measure with no unit mapping.
+    #[cfg(feature = "properties")]
+    UnitConversion {
+        /// The entity type holding the number.
+        entity_type: String,
+        /// The attribute.
+        attribute: String,
+        /// The measure type the number was classified as.
+        measure: String,
+        /// Why the conversion was refused.
+        error: Box<ifc_properties::UnitConversionError>,
+    },
+    /// A batch read in SI cannot run, or a value in it cannot be carried
+    /// (#638).
+    #[cfg(feature = "properties")]
+    SiInput {
+        /// The entity type the operation writes, when it is one value's.
+        entity_type: Option<String>,
+        /// The attribute, when the refusal is one value's.
+        attribute: Option<String>,
+        /// Why.
+        reason: super::si_refusal::SiInputRefusal,
+    },
 }
 
 impl AuthoringError {
@@ -330,6 +467,81 @@ impl fmt::Display for AuthoringFailure {
                 detail,
             } => write!(f, "`{entity}.{attribute}`: {detail}"),
             Self::MissingEntity(id) => write!(f, "no entity {id}"),
+            Self::AttributesDropped {
+                entity,
+                from,
+                to,
+                attributes,
+            } => write!(
+                f,
+                "{entity} as {to} would drop {from}'s {}, which {to} does not declare or derives; \
+                 set ReassignClassOptions::drop_unmapped to drop them",
+                attributes.join(", ")
+            ),
+            Self::UnsupportedReassignment {
+                entity,
+                from,
+                to,
+                detail,
+            } => write!(f, "cannot reassign {entity} from {from} to {to}: {detail}"),
+            Self::RelationshipLost {
+                entity,
+                relationship,
+                inverse,
+                to,
+            } => write!(
+                f,
+                "{relationship} relates {entity} as {inverse}, which {to} does not declare; \
+                 remove or edit the relationship first"
+            ),
+            Self::RelationshipRequired {
+                relationship,
+                entity,
+                inverse,
+                lower,
+            } => write!(
+                f,
+                "removing {relationship} would leave {entity} without its {inverse}, which \
+                 requires at least {lower}: remove or edit {entity} first"
+            ),
+            Self::InverseCardinality {
+                entity,
+                to,
+                inverse,
+                found,
+                lower,
+                upper,
+            } => write!(
+                f,
+                "{entity} as {to} would have {found} {inverse}; {to} requires [{lower}:{}]",
+                upper.map_or_else(|| "?".to_owned(), |upper| upper.to_string())
+            ),
+            Self::TypeRuleChanged {
+                object,
+                type_object,
+                from_rule,
+                to_rule,
+            } => write!(
+                f,
+                "{object} is typed by {type_object}; as the new class it falls under {to_rule}, \
+                 not {}, which the batch cannot check: unassign the type first, or set remove_relationships \
+                 or move_pairs",
+                from_rule.as_deref().unwrap_or("no type rule")
+            ),
+            Self::TypeNotAccepted {
+                type_object,
+                to,
+                object,
+                rule,
+                required,
+            } => write!(
+                f,
+                "{type_object} as {to} does not satisfy {rule} of {object}, which requires \
+                 {required}: reassign {object} too (move_pairs) or unassign the type first"
+            ),
+            Self::PairNotReassigned { entity, to, cause } => {
+                write!(f, "paired {entity} cannot become {to}: {cause}")
+            }
             Self::MissingReference {
                 entity,
                 attribute,
@@ -348,6 +560,10 @@ impl fmt::Display for AuthoringFailure {
             Self::DuplicateGlobalId { global_id, holder } => {
                 write!(f, "GlobalId `{global_id}` is already held by {holder}")
             }
+            Self::SeedReused { global_id, holder } => write!(
+                f,
+                "GlobalId `{global_id}` derived from the batch seed is already held by {holder}; the seed names an earlier batch: draw one seed per batch"
+            ),
             Self::AlreadyRelated {
                 id,
                 relationship,
@@ -483,6 +699,32 @@ impl fmt::Display for AuthoringFailure {
                 "the source model's {unit_type} is {source}, the target's {target}; \
                  convert one model's length unit first (`convert_length_unit`, #469)"
             ),
+            #[cfg(feature = "properties")]
+            Self::UnitConversion {
+                entity_type,
+                attribute,
+                measure,
+                error,
+            } => write!(
+                f,
+                "`{entity_type}.{attribute}`: {measure} given in SI cannot be converted into \
+                 the unit that applies: {error}"
+            ),
+            #[cfg(feature = "properties")]
+            Self::SiInput {
+                entity_type,
+                attribute,
+                reason,
+            } => {
+                match (entity_type, attribute) {
+                    (Some(entity_type), Some(attribute)) => {
+                        write!(f, "`{entity_type}.{attribute}`: ")?;
+                    }
+                    (Some(entity_type), None) => write!(f, "`{entity_type}`: ")?,
+                    _ => {}
+                }
+                reason.fmt(f)
+            }
         }
     }
 }

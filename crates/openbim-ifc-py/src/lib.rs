@@ -8,12 +8,23 @@
 //! This crate adds calling-convention glue only. IFC behaviour belongs in
 //! `openbim-ifc`, shared binding behaviour in `openbim-ifc-binding-core`.
 
+mod alignments;
 mod authoring;
 mod convert;
 mod edits;
 mod error;
+mod geometry;
+mod governance;
 mod model;
+mod patch;
 mod records;
+mod reports;
+mod resources;
+mod schedule;
+mod schema_info;
+mod structural;
+mod styles;
+mod tools;
 mod units;
 
 use pyo3::prelude::*;
@@ -51,6 +62,15 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(name_based_guid, module)?)?;
     module.add_function(wrap_pyfunction!(canonical_selector, module)?)?;
     units::register(module)?;
+    schema_info::register(module)?;
+    alignments::register(module)?;
+    tools::register(module)?;
+    styles::register(module)?;
+    structural::register(module)?;
+    resources::register(module)?;
+    governance::register(module)?;
+    schedule::register(module)?;
+    patch::register(module)?;
     module.add(
         "SELECTOR_GRAMMAR_VERSION",
         openbim_ifc_binding_core::SELECTOR_GRAMMAR_VERSION,

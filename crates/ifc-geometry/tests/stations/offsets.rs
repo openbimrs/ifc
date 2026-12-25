@@ -271,7 +271,7 @@ mod kernel {
             .ids_of_type("IFCAXIS2PLACEMENTLINEAR")
             .last()
             .expect("the corner frame");
-        let scale = units::resolve(&model);
+        let scale = units::resolve(&model).expect("project units");
         let mut session = LoweringSession::new(&model, &scale);
         let node = lower_axis2_placement_linear_node(&mut session, id, Transform::identity())
             .expect("the frame lowers");
@@ -420,7 +420,9 @@ mod kernel {
     fn signed_volume(mesh: &TriMesh) -> f64 {
         let base = mesh.positions[0];
         mesh.indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
                 a.dot(b.cross(c)) / 6.0

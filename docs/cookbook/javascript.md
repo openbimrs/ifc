@@ -79,8 +79,8 @@ function plain(value) {
 <!-- SNIPPET:cookbook-js-open -->
 
 ```js
-// Node: a Buffer is a Uint8Array.
-const model = IfcModel.parse(readFileSync(path));
+// Node. IfcModel.parse(bytes) reads a Uint8Array from anywhere.
+const model = IfcModel.open(path);
 console.log(model.schema, model.size); // IFC4 68
 console.log(model.header().name, model.header().originatingSystem);
 ```
@@ -350,7 +350,7 @@ kernel. The mesh entry carries it:
 const kinds = new Map();
 for (const product of model.productGeometry(undefined, "object")) {
   if (product.refusal || !product.payload) continue; // refused, or no Body
-  const { graph } = product.payload; // with format "axiolid-geometry-graph", version "1.0" to "1.4"
+  const { graph } = product.payload; // with format "axiolid-geometry-graph", version "1.0" to "1.5"
   // Each node is tagged by its kind; a reference is an earlier node's index.
   kinds.set(product.id, graph.nodes.map((node) => Object.keys(node)[0]));
 }
@@ -395,9 +395,64 @@ log(IfcModel.nameBasedGuid(["my-exporter", "wall", "42"])); // same every run
 A `GlobalId` that several entities carry throws `IfcError` with `code`
 `invalid-model` naming every holder; `duplicateGlobalIds()` lists them
 all. `IfcModel.newGuid()` draws an RFC 9562 version-4 UUID from the host's
-`crypto.getRandomValues` (browsers, Node 19 and later; `unsupported` on
-Node 18); `IfcModel.nameBasedGuid(parts)` is version 8, the same for the
+`crypto.getRandomValues` (browsers, Node 20 and later); `IfcModel.nameBasedGuid(parts)` is version 8, the same for the
 same parts in every binding. Both are IFC's 22-character form.
+
+## Read alignments
+
+The alignments of an IFC4X3 model with their segments and stationing, read
+from `test/fixtures/synthetic-alignments/alignments_ifc4x3.ifc`. That file is
+in millimetres and degrees; the answer is in metres and radians.
+
+<!-- SNIPPET:cookbook-js-alignments -->
+
+```js
+for (const alignment of model.alignments()) { // metres and radians
+  log(alignment.name);
+  for (const segment of alignment.horizontal) {
+    log(segment.predefinedType, segment.length);
+  }
+  for (const { distance, station } of alignment.stations) {
+    log(distance, station);
+  }
+}
+// "Railway"
+// "LINE" 100
+// "CLOTHOID" 60
+// "CIRCULARARC" 0    the zero-length end IFC4X3 asks for
+// 0 1000
+// 50 2000            a station equation: it jumps here
+// "Track 2"          uses the horizontal layout of its parent
+```
+
+<!-- /SNIPPET -->
+
+The other domain views work the same way, one call and a record to walk:
+`schedule()`, `resources()`, `structuralAnalysis()`, `styles()`,
+`approvals()`, `constraints()` and `controls()`.
+
+## Ask the schema and follow references
+
+What the release a file declares says about a type, and every entity another
+one needs, read from the same file:
+
+<!-- SNIPPET:cookbook-js-schema -->
+
+```js
+const info = model.entityInfo("IfcAlignment"); // in the release the file declares
+log(info.supertypes.slice(0, 2)); // ["IfcLinearPositioningElement", "IfcPositioningElement"]
+log(info.attributes.filter((a) => !a.optional).map((a) => a.name)); // ["GlobalId"]
+log(model.typeInfo("IfcAlignmentTypeEnum").items); // ["USERDEFINED", "NOTDEFINED"]
+
+log(model.referencedEntities(35n)); // [38n], all that segment #35 needs
+```
+
+<!-- /SNIPPET -->
+
+`entityInfo(name)` describes an entity, `typeInfo(name)` an enumeration,
+select or defined type; a name the release lacks is refused with
+`invalid-value`. `referencedEntities(id)` lists the nearest first and each
+entity once, and can stop after a number of steps.
 
 ## Select entities and read values by path
 
@@ -463,7 +518,7 @@ log(model.importTable(bad).refusals.map((r) => [r.row, r.column, r.code])); // [
 
 <!-- /SNIPPET -->
 
-`exportTable` returns a `Uint8Array`; `importTable` reports every change and refusal without throwing. The npm package writes CSV and TSV; XLSX needs a build with `sheet-xlsx`. A cell whose text is what its path reads changes nothing;
+`exportTable` returns a `Uint8Array`; `importTable` reports every change and refusal without throwing. The default entry writes CSV and TSV; `@openbim/ifc/mesh` writes XLSX too. A cell whose text is what its path reads changes nothing;
 any refused cell refuses the whole table.
 
 ## Remove a product and purge

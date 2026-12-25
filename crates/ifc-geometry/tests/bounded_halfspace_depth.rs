@@ -57,7 +57,9 @@ fn volume(mesh: &TriMesh) -> f64 {
     assert!(!mesh.indices.is_empty(), "compiled mesh is empty");
     let base = mesh.positions[0];
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
             a.dot(b.cross(c)) / 6.0
@@ -102,7 +104,7 @@ fn model() -> Model {
 #[test]
 fn the_exact_body_and_the_mesh_are_cut_to_the_top_of_the_wall() {
     let model = model();
-    let scale = units::resolve(&model);
+    let scale = units::resolve(&model).expect("project units");
     let mut session = LoweringSession::new(&model, &scale);
     let root = lower_product_representation(&mut session, WALL, RepresentationPurpose::Body)
         .expect("lowers")

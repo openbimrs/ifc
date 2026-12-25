@@ -11,7 +11,7 @@ WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from J
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.13.0 (2026-10-20) |
+| Latest release | 0.17.0 (2026-12-25) |
 | Registries | [npm `@openbim/ifc`](https://www.npmjs.com/package/@openbim/ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_wasm/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-wasm/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-wasm) |
@@ -38,10 +38,16 @@ suites here cover only the JS conversion itself.
 
 | Feature | Default | Enables |
 | --- | --- | --- |
+| `alignments` | yes | `openbim-ifc-binding-core/alignments` |
 | `author` | yes | `openbim-ifc-binding-core/author` |
 | `classification` | yes | `openbim-ifc-binding-core/classification` |
+| `cobie` |  | `openbim-ifc-binding-core/cobie` |
 | `cost` | yes | `openbim-ifc-binding-core/cost` |
+| `cost-sheet` |  | `openbim-ifc-binding-core/cost-sheet` |
+| `costing` |  | `openbim-ifc-binding-core/costing` |
+| `doctor` |  | `openbim-ifc-binding-core/doctor` |
 | `georef` | yes | `openbim-ifc-binding-core/georef` |
+| `governance` | yes | `openbim-ifc-binding-core/governance` |
 | `graph` |  | `openbim-ifc-binding-core/graph` |
 | `ifc2x3` | yes | `openbim-ifc-binding-core/ifc2x3` |
 | `ifc4` | yes | `openbim-ifc-binding-core/ifc4` |
@@ -52,15 +58,23 @@ suites here cover only the JS conversion itself.
 | `material` | yes | `openbim-ifc-binding-core/material` |
 | `mesh` |  | `openbim-ifc-binding-core/mesh` |
 | `placements` | yes | `openbim-ifc-binding-core/placements` |
+| `plan-exchange` |  | `openbim-ifc-binding-core/plan-exchange` |
 | `properties` | yes | `openbim-ifc-binding-core/properties` |
 | `properties-write` | yes | `openbim-ifc-binding-core/properties-write` |
 | `property-catalog` |  | `openbim-ifc-binding-core/property-catalog` |
 | `property-catalog-runtime` | yes | `openbim-ifc-binding-core/property-catalog-runtime` |
+| `recipes` |  | `openbim-ifc-binding-core/recipes` |
+| `resources` | yes | `openbim-ifc-binding-core/resources` |
+| `schedule` | yes | `openbim-ifc-binding-core/schedule` |
 | `sheet-xlsx` |  | `openbim-ifc-binding-core/sheet-xlsx` |
 | `spatial` | yes | `openbim-ifc-binding-core/spatial` |
+| `structural` | yes | `openbim-ifc-binding-core/structural` |
+| `styles` | yes | `openbim-ifc-binding-core/styles` |
 | `systems` | yes | `openbim-ifc-binding-core/systems` |
+| `tools` |  | `recipes`, `doctor`, `costing`, `cost-sheet`, `plan-exchange`, `cobie`, `sheet-xlsx` |
 | `unreachable` | yes | `openbim-ifc-binding-core/unreachable` |
 | `validate` | yes | `openbim-ifc-binding-core/validate` |
+| `validate-express` | yes | `openbim-ifc-binding-core/validate-express` |
 | `zip` | yes | `openbim-ifc-binding-core/zip` |
 
 ## Depends on
@@ -69,55 +83,105 @@ suites here cover only the JS conversion itself.
 
 ## Changes
 
-Latest release, 0.13.0 (2026-10-20):
+Latest release, 0.17.0 (2026-12-25):
 
-### Added (#479, copy and append)
+### Added (#801)
 
-- `IfcModel.copyProduct(id, options?)` and `IfcModel.append(source, ids,
-  options?)`, returning a `CopyReport`; the `copyProduct` and `copyEntity`
-  batch operations. TypeScript: `CopyProductOptions`, `AppendOptions`,
-  `CopyReport`, `CopiedEntity`.
+- `exportTable` and `importTable` with `format: "xlsx"` in the `@openbim/ifc/mesh` entry.
 
-Semver: additive: minor.
+### Fixed (#801)
 
-### Added (#469, unit conversion)
+- A build with `sheet-xlsx` crashed when it wrote a workbook.
 
-- `IfcModel.convertUnit(value, from, to)` between units named as text (SI
-  with prefix, IFC4 Table 673 names with exact factors), and
-  `IfcModel.formatLength(value, unit, { style?, places?, displayUnit?,
-  suppressZeroInches? })` (decimal, feet-inches, inches with fractions).
-- `model.convertUnitValue(value, from, to)` between two unit entities of the
-  model.
-- `model.convertLengthUnit(target, { areaAndVolume?, removeReplacedUnits?,
-  dryRun? })`: rescales every length, area and volume value to a new
-  project length unit as one checked transaction, returning a
-  `LengthUnitReport` (`ConvertedValues`, `KeptValues`; `LengthUnitOptions`,
-  `LengthFormatOptions` in the declarations). Refusals use the existing
-  codes.
+Semver: minor (additive).
 
-### Added (#474, tables)
+### Added (#801)
 
-- `model.exportTable(query, columns, { format, key, null })` returns the
-  selected entities as a CSV or TSV `Uint8Array`, one column per value
-  path; `model.importTable(bytes, { format, key, null, dryRun })` applies
-  a table back by key as one checked transaction and returns a
-  `TableImport` (`applied`, `changes`, `refusals`); TypeScript types
-  `TableOptions`, `TableImportOptions`, `TableChange`, `TableRefusal`,
-  `TableImport`. XLSX throws `feature-disabled` in the npm package; the
-  crate's opt-in feature `sheet-xlsx` carries it.
+- `IfcModel.runTool` and `runToolWith`, in the `@openbim/ifc/mesh` entry: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
 
-Semver: additive, a minor release while 0.x.
+Semver: minor (additive).
 
-### Changed (#512)
+### Added (#491)
 
-- `productCurves` gives the curves of a representation that also holds text or a
-  fill area: a dimension `IfcAnnotation` (its lines as `IfcPolyline`s,
-  its value as an `IfcTextLiteralWithExtent`) was an `unsupported`
-  refusal and now returns its lines. `ProductCurves.skipped` (`bigint[]`), the record's new last
-  field, lists each `IfcTextLiteral`, `IfcTextLiteralWithExtent` and
-  `IfcAnnotationFillArea` of the representation by entity id: not drawn,
-  not a refusal.
+- `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.
 
-Semver: minor.
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.entityInfo`, `typeInfo` and `referencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.styles`, feature `styles`, on by default: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.structuralAnalysis`, feature `structural`, on by default: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`, feature `resources`, on by default: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`, feature `governance`, on by default: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `workingDays`, `offsetWorkingDays` and `criticalPath`, feature `schedule`, on by default: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
+
+- `IfcModel.patchFrom` and `applyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `productMeshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product. It adds 1.2 MB (0.43 MB gzip) to that entry; the default entry is unchanged.
+
+### Changed (breaking) (#574)
+
+- The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.
+
+### Added (#637, #639, #721)
+
+- `author` operations `reassignClass` and `removeRelationship`.
+- `setProperties(edits, { si: true })` and `setProperty(..., setType, { si: true })` read numbers in SI.
+
+Semver: minor (0.x breaking).
 
 Full history: [`crates/openbim-ifc-wasm/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-wasm/CHANGELOG.md)

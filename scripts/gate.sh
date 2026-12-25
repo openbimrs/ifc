@@ -66,6 +66,14 @@ gate_lint() {
       echo "docs build skipped (no node_modules)"
     fi
 
+    # What `openbim-ifc export` writes passes the Khronos glTF validator
+    # (#460), a pinned npm package like the docs toolchain.
+    if [ -d node_modules/gltf-validator ]; then
+      crates/openbim-ifc-cli/scripts/check-gltf.sh
+    else
+      echo "glTF validation skipped (no node_modules/gltf-validator)"
+    fi
+
     # Public API docs. Library crates enforce missing_docs through
     # [workspace.lints]; this fails for one that neither opts in nor carries a
     # measured budget, and for a budget that grew or shrank without being
@@ -110,9 +118,17 @@ gate_test() {
     # The same for the property-resolution benchmarks (#352): the smoke
     # scale, every equivalence assertion against the per-query functions.
     cargo test -p ifc-properties --bench properties
+    # And the material-resolution benchmarks (#609): the smoke scale, the
+    # index's every answer compared with the view's before any timing.
+    cargo test -p ifc-material --bench materials
     # And through the bindings (#358): the batch against the per-object
     # call, every answer compared before any timing.
     cargo test -p openbim-ifc-binding-core --bench property_sets
+    # Authoring against model size (#587): the smoke scale, entity counts
+    # and checksums asserted, the replicated model checked against authoring.
+    cargo test -p openbim-ifc --features authoring,ifc4x3 --bench authoring
+    # Meshing a subset (#608): the smoke scale, the mesh and its colour asserted.
+    cargo test -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh --bench mesh_subset
 
     cargo test -p ifc-model --test package_architecture
     cargo test -p ifc-model --test progressive_context
@@ -176,7 +192,7 @@ gate_features() {
 
     # `spatial` and `properties` need a release to read through (#306), so
     # their combinations name one; both crates refuse to compile without.
-    for features in "--no-default-features" "--features step" "--features ifcxml" "--features step,ifc4" "--features step,schema-api" "--features step,geometry-select" "--features step,ifc4,validate" "--features step,ifc4,spatial,geometry-select" "--features step,ifc4,properties,geometry-select" "--features step,ifc4,spatial,properties" "--features step,ifc4,georef,properties" "--features step,ifc4,properties,property-catalog-runtime" "--features step,ifc4,authoring" "--features step,ifc4,geometry-wire" "--features step,ifc4,selector" "--features step,ifc4,selector,properties" "--features step,ifc4,sheet" "--features step,ifc4,sheet-xlsx,properties" "--features zip" "--features ifcxml,zip" "--all-features"; do
+    for features in "--no-default-features" "--features step" "--features ifcxml" "--features step,ifc4" "--features step,schema-api" "--features step,geometry-select" "--features step,ifc4,validate" "--features step,ifc4,spatial,geometry-select" "--features step,ifc4,properties,geometry-select" "--features step,ifc4,spatial,properties" "--features step,ifc4,georef,properties" "--features step,ifc4,style,properties" "--features step,ifc4,material,geometry-select" "--features step,ifc4,properties,property-catalog-runtime" "--features step,ifc4,authoring" "--features step,ifc4,authoring,properties" "--features step,ifc4,geometry-wire" "--features step,ifc4,selector" "--features step,ifc4,selector,properties" "--features step,ifc4,sheet" "--features step,ifc4,sheet-xlsx,properties" "--features zip" "--features ifcxml,zip" "--all-features"; do
         # shellcheck disable=SC2086
         cargo build -p openbim-ifc $features
         # shellcheck disable=SC2086
@@ -189,6 +205,9 @@ gate_features() {
     # needs one the CLI does not ask for.
     cargo clippy -p openbim-ifc-cli --all-targets -- -D warnings
     cargo test -p openbim-ifc-cli
+    # And with `export` (#460), which only the opt-in `mesh` feature links.
+    cargo clippy -p openbim-ifc-cli --all-targets --features mesh -- -D warnings
+    cargo test -p openbim-ifc-cli --features mesh
 
     # The unreachable-product lint spans two sibling domains, so it exists
     # only when both are on. `--all-features` would hide a break in that exact
@@ -208,6 +227,16 @@ gate_features() {
     # `ifc-georef` and exact unit resolution, so it exists only with both
     # `georef` and `properties`.
     cargo test -p openbim-ifc --features step,schema,georef,properties --test georeferencing
+    # A material's cut fill in metres and radians (#597) joins `ifc-style` and
+    # exact unit resolution, so it exists only with both `style` and
+    # `properties`.
+    cargo test -p openbim-ifc --features step,schema,style,properties --test material_fill
+
+    # The layer bounds of a layered wall or slab (#455) join `ifc-material` to
+    # `ifc-geometry`, so they exist only with both `material` and
+    # `geometry-select`.
+    cargo test -p openbim-ifc --features step,schema,material,geometry-select \
+        --test material_layer_bounds
     # Selectors (#464): property facets need `properties`, which a
     # selector-only build refuses with `FeatureDisabled`; property writes by
     # path check `Pset_` sets against the catalog only with
@@ -222,11 +251,13 @@ gate_features() {
     # Property edits (#123) check `Pset_`/`Qto_` sets against the PSD/QTO
     # catalog when `property-catalog` is on; `--all-features` hides the
     # refusal a build without it gives.
-    cargo test -p openbim-ifc --features step,schema,properties --test property_edit
+    cargo test -p openbim-ifc --features step,schema,properties --test property_edit --test property_edit_identity --test property_edit_units
+    # The release-to-catalog accessor (#566), embedded column.
+    cargo test -p openbim-ifc --features schema,property-catalog --test release_catalog
     # With the catalog supplied at runtime (#318), a `Pset_`/`Qto_` edit
     # waits for its edition to be installed; `--all-features` embeds it.
     cargo test -p openbim-ifc --features step,schema,properties,property-catalog-runtime \
-        --test property_edit --test property_catalog_runtime
+        --test property_edit --test property_catalog_runtime --test release_catalog_runtime
     # The catalog crate on its own: the runtime column without the embedded
     # container, and its wasm32 build (sha2 for the pins must build there).
     cargo clippy -p ifc-template-catalog --no-default-features --features runtime --lib -- -D warnings
@@ -259,6 +290,10 @@ gate_features() {
     # Entity creation (#330) is a feature too: the `ifc4` run above refuses
     # it with `feature-disabled`; this one authors with the IFC4 table alone.
     cargo test -p openbim-ifc-binding-core --no-default-features --features ifc4,author
+    # Each tool of `run_tool` (#801) alone: the others refuse by name.
+    for tool in recipes doctor costing cost-sheet plan-exchange cobie; do
+        cargo clippy -p openbim-ifc-binding-core --no-default-features --features "ifc4,$tool" --lib -- -D warnings
+    done
     # Geometry (#328): the `ifc4` run above refuses placements and meshes
     # with `feature-disabled`; this one places with the IFC4 table alone and
     # meshes through the reference backend, which no default build links.
@@ -266,9 +301,7 @@ gate_features() {
     cargo test -p openbim-ifc --features step,ifc4,mesh --test product_geometry
     # Geometry Level 2 (#367): the neutral graph in Axiolid's wire format,
     # opt-in like meshes, alone and with the facade's own test; the `ifc4`
-    # run above refuses it with `feature-disabled`. Only its own tests: the
-    # lowering reaches `ifc-alignment`, which links every release's table,
-    # so the IFC4-only release checks of the lib do not hold with it.
+    # run above refuses it with `feature-disabled`. Only its own tests.
     cargo test -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --test geometry_graph
     cargo test -p openbim-ifc --features step,ifc4,geometry-wire --test product_geometry
     cargo clippy -p openbim-ifc-binding-core --no-default-features --features ifc4,graph --lib --test geometry_graph -- -D warnings
@@ -279,9 +312,9 @@ gate_features() {
     # links the IFC4 table alone. `cargo tree -e normal` leaves out the
     # dev-dependencies, whose `ifc-schema/default` would bundle every release
     # into test builds and hide a leak.
-    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,georef,author,placements"
+    all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,alignments,styles,structural,resources,governance,georef,author,placements"
     for crate in ifc-validate ifc-spatial ifc-geometry ifc-properties ifc-classification \
-        ifc-material ifc-systems ifc-cost ifc-georef; do
+        ifc-material ifc-systems ifc-cost ifc-schedule ifc-alignment ifc-structural ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef; do
         cargo test -p "$crate" --no-default-features --features ifc4 --lib
         cargo clippy -p "$crate" --no-default-features --features ifc4 --all-targets -- -D warnings
     done
@@ -300,8 +333,9 @@ gate_features() {
     # wasm32-unknown-unknown with its default and widest pure-Rust feature
     # sets; a native-only dependency (getrandom via ahash was the first)
     # breaks every JS consumer silently.
-    # `js-random` links getrandom's JavaScript backend for `new_guid`
-    # (#463); without it the facade links no random source there.
+    # `js-random` links getrandom's JavaScript backend for `new_guid` and
+    # `fresh_seed` (#463, #573); without it the facade links no random
+    # source there.
     for features in "" "--features schema,ifcxml,zip,author,domains,spatial" "--no-default-features --features step,ifc4" "--features js-random"; do
         # shellcheck disable=SC2086
         cargo build -p openbim-ifc --target wasm32-unknown-unknown $features
@@ -324,6 +358,10 @@ gate_bindings() {
         # Both entries, the default and the mesh entry (#328, #369), whose
         # Node suite also runs the browser example's scene code.
         crates/openbim-ifc-wasm/scripts/build-npm-pkg.sh
+
+        # The facade's `fresh_seed` under Node (#573): two processes draw
+        # different seeds with `js-random`, and a build without it refuses.
+        crates/openbim-ifc/scripts/check-wasm-seed.sh
 
         # The docs site's TypeScript reference and browser playground (#331)
         # are built from this package. With the docs toolchain installed and

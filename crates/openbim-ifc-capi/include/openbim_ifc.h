@@ -184,6 +184,19 @@
 #define OPENBIM_IFC_KIND_UNKNOWN 3
 
 /**
+ * `openbim_ifc_v0_1_model_product_layer_meshes`: split the Body less the
+ * openings that void it.
+ */
+#define OPENBIM_IFC_LAYERS_NET 1
+
+/**
+ * `openbim_ifc_v0_1_model_product_layer_meshes`, with
+ * `OPENBIM_IFC_LAYERS_NET`: take the Body to carry an opening that states only
+ * a `Reference` shape already, instead of refusing the product.
+ */
+#define OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED 2
+
+/**
  * `openbim_ifc_v0_1_format_length` style: decimal, in `display_unit`
  * (default the value's unit) with `places` digits after the point.
  */
@@ -226,6 +239,12 @@
 #define OPENBIM_IFC_LENGTH_UNIT_KEEP_REPLACED_UNITS 2
 
 /**
+ * `openbim_ifc_v0_1_model_product_measures`: measure the Body less the
+ * openings that void it.
+ */
+#define OPENBIM_IFC_MEASURE_NET 1
+
+/**
  * Read a real written without its decimal point (`1E-05`) as that real,
  * with a diagnostic.
  */
@@ -247,6 +266,12 @@
  * instead of failing the read.
  */
 #define OPENBIM_IFC_PARSE_SKIP_MALFORMED 1
+
+/**
+ * `openbim_ifc_v0_1_model_patch_from`: recognise the base only by the records
+ * the patch replaces or removes, the header and the number of entities.
+ */
+#define OPENBIM_IFC_PATCH_TOUCHED_ONLY 1
 
 /**
  * `openbim_ifc_v0_1_model_purge` flag: report only.
@@ -489,6 +514,31 @@ enum OpenbimIfcStatus
    */
   OPENBIM_IFC_STATUS_INVERSE_ATTRIBUTE = 35,
   /**
+   * EXPRESS rule text declares another schema than the model's, or
+   * disagrees with the release's tables (`express-mismatch`).
+   */
+  OPENBIM_IFC_STATUS_EXPRESS_MISMATCH = 36,
+  /**
+   * EXPRESS rule text does not parse, or names something that binds to
+   * nothing (`invalid-express`).
+   */
+  OPENBIM_IFC_STATUS_INVALID_EXPRESS = 37,
+  /**
+   * An undo or redo with nothing to step through: history is off, or
+   * that stack is empty (`history-empty`).
+   */
+  OPENBIM_IFC_STATUS_HISTORY_EMPTY = 38,
+  /**
+   * An undo or redo after the model changed outside the history
+   * (`history-stale`); nothing was changed.
+   */
+  OPENBIM_IFC_STATUS_HISTORY_STALE = 39,
+  /**
+   * A patch was made from another version than the model it is applied to
+   * (`patch-mismatch`); nothing was changed.
+   */
+  OPENBIM_IFC_STATUS_PATCH_MISMATCH = 40,
+  /**
    * A Rust panic was contained at the boundary. Report it as a bug.
    */
   OPENBIM_IFC_STATUS_PANIC = 255,
@@ -547,9 +597,37 @@ typedef uint64_t OpenbimIfcModel;
 typedef uint64_t OpenbimIfcGraphs;
 
 /**
+ * Opaque handle to a compiled layer set. Zero is never a valid handle.
+ */
+typedef uint64_t OpenbimIfcLayers;
+
+/**
  * Opaque handle to a compiled mesh set. Zero is never a valid handle.
  */
 typedef uint64_t OpenbimIfcMeshes;
+
+/**
+ * How much history a model holds (`HistoryState`).
+ */
+typedef struct {
+  /**
+   * The bound on undo entries; 0 records nothing.
+   */
+  size_t limit;
+  /**
+   * Entries `openbim_ifc_v0_1_model_undo` can step back through.
+   */
+  size_t undo;
+  /**
+   * Entries `openbim_ifc_v0_1_model_redo` can step forward through.
+   */
+  size_t redo;
+} OpenbimIfcHistoryState;
+
+/**
+ * Opaque handle to what a tool did. Zero is never a valid handle.
+ */
+typedef uint64_t OpenbimIfcToolOutcome;
 
 /**
  * Counts from one validation run.
@@ -584,6 +662,48 @@ typedef struct {
    */
   uint32_t truncated;
 } OpenbimIfcValidationSummary;
+
+/**
+ * Counts from one validation run with EXPRESS rules (#538).
+ *
+ * A separate record from [`OpenbimIfcValidationSummary`], which the frozen
+ * `v0_1` symbol `openbim_ifc_v0_1_model_validate` keeps: this one adds the
+ * `indeterminate` count.
+ */
+typedef struct {
+  /**
+   * Number of findings on the tape.
+   */
+  size_t finding_count;
+  /**
+   * Schema violations.
+   */
+  size_t errors;
+  /**
+   * Implemented rules that could not be decided for an instance.
+   */
+  size_t evaluation_errors;
+  /**
+   * Legal but suspicious conditions.
+   */
+  size_t warnings;
+  /**
+   * EXPRESS rules that evaluated to UNKNOWN for an instance.
+   */
+  size_t indeterminate;
+  /**
+   * Rules this validator does not evaluate.
+   */
+  size_t unsupported;
+  /**
+   * 1 when there are no errors and no evaluation errors, else 0.
+   */
+  uint32_t conformant;
+  /**
+   * 1 when the run hit `max_findings`: the counts are lower bounds.
+   */
+  uint32_t truncated;
+} OpenbimIfcExpressValidationSummary;
 
 /**
  * ABI and crate versions, reported separately: the ABI version changes only
@@ -910,6 +1030,23 @@ OpenbimIfcStatus openbim_ifc_v0_1_entity_openings(OpenbimIfcModel model,
                                                   size_t *out_required);
 
 /**
+ * Every entity that entity `id` references, directly or through others,
+ * nearest first and each once, without `id` itself. `max_depth` 1 stops at the
+ * direct ones; `SIZE_MAX` follows every reference. Needs no schema.
+ *
+ * `MissingEntity`; `MissingReference` when one of them is not in the file.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_ids`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_entity_referenced_entities(OpenbimIfcModel model,
+                                                             uint64_t id,
+                                                             size_t max_depth,
+                                                             uint64_t *buffer,
+                                                             size_t capacity,
+                                                             size_t *out_required);
+
+/**
  * Remove entity `id`; references to it are left dangling.
  *
  * Deprecated (#478): a file with dangling references parses and is wrong.
@@ -1185,6 +1322,72 @@ OpenbimIfcStatus openbim_ifc_v0_1_last_error_span(OpenbimIfcModel model,
                                                   size_t *out_end);
 
 /**
+ * Destroy a layer set. A stale or repeated handle is `InvalidHandle`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_layers_destroy(OpenbimIfcLayers layers);
+
+/**
+ * Copy the triangle indices of product `index` -- three per triangle, into all
+ * of the product's vertices, every layer's in turn -- into `buffer` (`capacity`
+ * values), after writing the count needed to `out_required`. `OutOfRange` for
+ * an index past the set.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_meshes_positions`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_layers_indices(OpenbimIfcLayers layers,
+                                                 size_t index,
+                                                 uint32_t *buffer,
+                                                 size_t capacity,
+                                                 size_t *out_required);
+
+/**
+ * Copy the positions of product `index` -- `x, y, z` per vertex, metres,
+ * relative to its record's transform, every layer's in turn -- into `buffer`
+ * (`capacity` floats), after writing the count needed to `out_required`.
+ * `OutOfRange` for an index past the set.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_meshes_positions`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_layers_positions(OpenbimIfcLayers layers,
+                                                   size_t index,
+                                                   float *buffer,
+                                                   size_t capacity,
+                                                   size_t *out_required);
+
+/**
+ * The set's `ProductLayers` records as a tape, in the order compiled;
+ * `out_count` gets their number. `ProductLayers`: id (`REF`), global id, type
+ * name, transform (`LIST` of 16 `REAL`s, column-major, metres, or `NULL`),
+ * usage and layer set (`REF`s or `NULL`), normal (`LIST` of 3 `REAL`s or
+ * `NULL`) and boundaries (`LIST` of `REAL`s: the signed distances along the
+ * normal of the planes between the layers, metres, one more than there are
+ * layers), layers (`LIST` of `LayerMesh`), openings subtracted and openings
+ * taken as applied (`LIST`s of `REF`s), refusal (`GeometryRefusal` or `NULL`),
+ * refused layer (`INTEGER`: the index of the layer that could not be split
+ * off, or `NULL`). `LayerMesh`: index in
+ * `IfcMaterialLayerSet.MaterialLayers` (`INTEGER`), layer (`REF`), material
+ * (`REF`, or `NULL` for an air gap), thickness (`REAL`, metres), first vertex,
+ * vertex count, first index and index count (`INTEGER`s: its ranges of the
+ * positions and the indices), closure (`solid`, `surface`, or `unknown` for a
+ * layer of no thickness, whose ranges are empty). No layers and no refusal is
+ * a product without a layer set usage, or without a Body.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_layers_records(OpenbimIfcLayers layers,
+                                                 size_t *out_count,
+                                                 OpenbimIfcValueNode *nodes,
+                                                 size_t node_capacity,
+                                                 size_t *out_nodes_required,
+                                                 uint8_t *strings,
+                                                 size_t string_capacity,
+                                                 size_t *out_strings_required);
+
+/**
  * Number of live models, for leak checks.
  *
  * # Safety
@@ -1241,9 +1444,13 @@ OpenbimIfcStatus openbim_ifc_v0_1_meshes_positions(OpenbimIfcMeshes meshes,
  *
  * `SurfaceColour` (#449): red, green, blue (`REAL`s in [0, 1]),
  * transparency (`REAL`, 0 opaque, or `NULL` when the file states none),
- * source (`item`, `layer` or `material`, in that precedence), source
- * entity (`REF`: the `IfcStyledItem`, the layer assignment or the
- * `IfcMaterial`), surface style (`REF`). The colour is the one the Body's
+ * source (`item`, `layer`, `material` or `materialSet`, in that
+ * precedence), source entity (`REF`: the `IfcStyledItem`, the layer
+ * assignment, the `IfcMaterial` or, for `materialSet`, the material set,
+ * list or usage), surface style (`REF`), source materials (`LIST` of `REF`,
+ * last: for `materialSet` the materials of the set that colour the item,
+ * every one or the constituents its shape aspects name, ascending and
+ * distinct, else empty; #603). The colour is the one the Body's
  * items agree on, `NULL` when nothing colours the product; the colour
  * refusal's code is `ambiguous` (two styled items or colours at one
  * level, a layer or profile set of several materials, a constituent set
@@ -1262,6 +1469,37 @@ OpenbimIfcStatus openbim_ifc_v0_1_meshes_records(OpenbimIfcMeshes meshes,
                                                  uint8_t *strings,
                                                  size_t string_capacity,
                                                  size_t *out_strings_required);
+
+/**
+ * Every alignment, in file order, with its layouts and stationing. A `LIST` of
+ * `Alignment` records; `out_count` gets their number.
+ *
+ * `Alignment`: id, global id, name, parent, children (`LIST`), horizontal
+ * layout, horizontal (`LIST`), vertical (`LIST`), cant (`LIST`), rail head
+ * distance, stations (`LIST`), positioned (`LIST`). `AlignmentStation`: referent,
+ * distance, station, incoming station, is increasing. `CantSegment`: id,
+ * predefined type, start distance, length, start cant left, end cant left,
+ * start cant right, end cant right. `VerticalSegment`: id, predefined type,
+ * start distance, length, start height, start gradient, end gradient, radius
+ * of curvature. `HorizontalSegment`: id, predefined type, start point
+ * (`LIST`), start direction, start radius, end radius, length, gravity center
+ * line height.
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_alignments(OpenbimIfcModel model,
+                                                   size_t *out_count,
+                                                   OpenbimIfcValueNode *nodes,
+                                                   size_t node_capacity,
+                                                   size_t *out_nodes_required,
+                                                   uint8_t *strings,
+                                                   size_t string_capacity,
+                                                   size_t *out_strings_required);
 
 /**
  * Copy the `id_count` entities `ids` of model `source` into model
@@ -1301,6 +1539,46 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_append(OpenbimIfcModel target,
                                                uint8_t *strings,
                                                size_t string_capacity,
                                                size_t *out_strings_required);
+
+/**
+ * Turn `model`, a copy of the version a patch was made from, into the version
+ * it leads to: both then write the same file. `patch` is `len` bytes from
+ * `openbim_ifc_v0_1_model_patch_from`. One undo entry while history is on.
+ *
+ * `PatchMismatch` when the model is another version, in which case the whole
+ * file is needed; `Parse` for bytes that are no patch. The model is unchanged
+ * then.
+ *
+ * # Safety
+ * `patch` valid for `len` reads.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_apply_patch(OpenbimIfcModel model,
+                                                    const uint8_t *patch,
+                                                    size_t len);
+
+/**
+ * Every approval, in file order. A `LIST` of `Approval` records; `out_count`
+ * gets their number.
+ *
+ * `Approval`: id, identifier, name, description, time of approval, status,
+ * level, qualifier, requesting approval, giving approval, objects (`LIST`),
+ * resources (`LIST`), related approvals (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_approvals(OpenbimIfcModel model,
+                                                  size_t *out_count,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
 
 /**
  * Apply the operations on the tape as one checked transaction against the
@@ -1385,6 +1663,60 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_classifications(OpenbimIfcModel model,
                                                         uint8_t *strings,
                                                         size_t string_capacity,
                                                         size_t *out_strings_required);
+
+/**
+ * Drop every undo and redo entry, keeping the limit.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_clear_history(OpenbimIfcModel model);
+
+/**
+ * Every metric and objective, in id order. A `LIST` of `Constraint` records;
+ * `out_count` gets their number.
+ *
+ * `Constraint`: id, type name, name, description, grade, user defined grade,
+ * source, creating actor, creation time, benchmark, value source, data value,
+ * reference path, qualifier, user defined qualifier, logical aggregator,
+ * benchmark values (`LIST`), objects (`LIST`), resources (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_constraints(OpenbimIfcModel model,
+                                                    size_t *out_count,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
+
+/**
+ * Every permit, project order, action request and performance history, in id
+ * order. A `LIST` of `Control` records; `out_count` gets their number.
+ *
+ * `Control`: id, global id, type name, name, description, object type,
+ * identification, predefined type, status, long description, life cycle phase,
+ * objects (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_controls(OpenbimIfcModel model,
+                                                 size_t *out_count,
+                                                 OpenbimIfcValueNode *nodes,
+                                                 size_t node_capacity,
+                                                 size_t *out_nodes_required,
+                                                 uint8_t *strings,
+                                                 size_t string_capacity,
+                                                 size_t *out_strings_required);
 
 /**
  * Convert the model's length unit to the unit named `target`
@@ -1524,6 +1856,37 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_create_entity(OpenbimIfcModel model,
                                                       uint64_t *out_id);
 
 /**
+ * Early and late dates, float and the critical path of the tasks of
+ * `schedule`, or of every task for 0, when work can begin on `start`
+ * (`YYYY-MM-DD` in UTF-8): one `CriticalPath` record, finish and tasks (`LIST`
+ * of `PlannedTask`: task, calendar or `NULL`, duration in days, early start,
+ * early finish, late start, late finish, total float, free float, is
+ * critical), a predecessor before its successors.
+ *
+ * Everything is planned in whole days, from the tasks' durations, their
+ * calendars and the sequences; dates the file states are not constraints. A
+ * calendar assigned to a schedule counts only when that schedule is named:
+ * without it, a task that has none of its own works every day.
+ * `InvalidValue` for a start that is no date; `InvalidModel` for a task or
+ * sequence that cannot be planned: a loop, no duration, or one that is not
+ * whole days; `MissingEntity`, `WrongEntityType`, `FeatureDisabled`.
+ *
+ * # Safety
+ * `start` valid for `start_len` reads; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_critical_path(OpenbimIfcModel model,
+                                                      const uint8_t *start,
+                                                      size_t start_len,
+                                                      uint64_t schedule,
+                                                      OpenbimIfcValueNode *nodes,
+                                                      size_t node_capacity,
+                                                      size_t *out_nodes_required,
+                                                      uint8_t *strings,
+                                                      size_t string_capacity,
+                                                      size_t *out_strings_required);
+
+/**
  * Every dangling reference as `(from, to)` pairs, flattened: element
  * `2k` is a referencing id, `2k+1` the missing id it points to.
  *
@@ -1578,6 +1941,29 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_duplicate_global_ids(OpenbimIfcModel mod
                                                              uint8_t *strings,
                                                              size_t string_capacity,
                                                              size_t *out_strings_required);
+
+/**
+ * Entity type `type_name` (any case) in the declared release: its supertypes,
+ * subtypes and attributes. One `EntityInfo` record.
+ *
+ * `EntityInfo`: name, is abstract, supertypes (`LIST`), subtypes (`LIST`),
+ * attributes (`LIST`), inverse attributes (`LIST`).
+ *
+ * `InvalidValue` for a name the release does not define so;
+ * `UnsupportedSchema`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute_by_name`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_entity_info(OpenbimIfcModel model,
+                                                    const uint8_t *type_name,
+                                                    size_t type_len,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
 
 /**
  * The entities selector `query` (UTF-8) selects as a table in `format`
@@ -1663,6 +2049,15 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_header(OpenbimIfcModel model,
                                                size_t *out_strings_required);
 
 /**
+ * Write the history bound and how many entries each direction holds.
+ *
+ * # Safety
+ * `out_state` must be null or valid for one write.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_history(OpenbimIfcModel model,
+                                                OpenbimIfcHistoryState *out_state);
+
+/**
  * Every entity id, in file order.
  *
  * # Safety
@@ -1739,6 +2134,30 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_import_table(OpenbimIfcModel model,
                                                      size_t *out_strings_required);
 
 /**
+ * Every inventory, in file order. A `LIST` of `Inventory` records; `out_count`
+ * gets their number.
+ *
+ * `Inventory`: id, global id, name, description, predefined type,
+ * jurisdiction, responsible persons (`LIST`), last update date, current value,
+ * original value, items (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_inventories(OpenbimIfcModel model,
+                                                    size_t *out_count,
+                                                    OpenbimIfcValueNode *nodes,
+                                                    size_t node_capacity,
+                                                    size_t *out_nodes_required,
+                                                    uint8_t *strings,
+                                                    size_t string_capacity,
+                                                    size_t *out_strings_required);
+
+/**
  * Number of entities.
  *
  * # Safety
@@ -1767,6 +2186,26 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_material(OpenbimIfcModel model,
                                                  uint8_t *strings,
                                                  size_t string_capacity,
                                                  size_t *out_strings_required);
+
+/**
+ * The `days`-th working day after `date`, before it when negative, `date`
+ * itself for 0, as a NUL-terminated `YYYY-MM-DD`.
+ *
+ * Refused as `openbim_ifc_v0_1_model_working_days` is, and with `OutOfRange`
+ * when 100 years go by without another working day.
+ *
+ * # Safety
+ * `date` valid for `date_len` reads; otherwise as for
+ * `openbim_ifc_v0_1_model_write`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_offset_working_days(OpenbimIfcModel model,
+                                                            uint64_t calendar,
+                                                            const uint8_t *date,
+                                                            size_t date_len,
+                                                            int64_t days,
+                                                            uint8_t *buffer,
+                                                            size_t capacity,
+                                                            size_t *out_required);
 
 /**
  * Read the STEP file at `path` (UTF-8, `path_len` bytes, no NUL needed)
@@ -1894,13 +2333,34 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_parse_with_options(const uint8_t *data,
                                                            size_t capacity);
 
 /**
+ * The change from `base`, an earlier version of `model` or any other model, to
+ * `model`, into a caller buffer; `out_required` gets the size. Apply it to
+ * another copy of `base` with `openbim_ifc_v0_1_model_apply_patch`.
+ *
+ * `flags` 0: the patch recognises its base by all of it.
+ * `OPENBIM_IFC_PATCH_TOUCHED_ONLY`: cheaper, and a copy that differs elsewhere
+ * goes unnoticed. Both models are compared on every call, so a size query costs
+ * as much as the copy. An error is `model`'s last error. `InvalidHandle` for
+ * either model, `InvalidValue` for an unknown flag.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_write`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_patch_from(OpenbimIfcModel model,
+                                                   OpenbimIfcModel base,
+                                                   uint32_t flags,
+                                                   uint8_t *buffer,
+                                                   size_t capacity,
+                                                   size_t *out_required);
+
+/**
  * Compile the curves of each product's `representation` as polylines
  * (#458), for `ids` (`id_count` of them) or, with `ids` null and
  * `id_count` 0, every product with a shape, and write the new set's
  * handle to `out_curves`. `representation` is `representation_len` bytes
  * of UTF-8: `Plan` (the best drawing curves: `Plan`, `Annotation`,
  * `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), `Axis`,
- * `FootPrint`, `Annotation`, `Body` or `Surface`. Read the set with
+ * `FootPrint`, `Annotation`, `Body`, `Surface` or `Reference`. Read the set with
  * `openbim_ifc_v0_1_curves_records` and `_curves_positions`; destroy it
  * with `openbim_ifc_v0_1_curves_destroy`. The chord budget is one
  * millimetre.
@@ -1936,7 +2396,7 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_curves(OpenbimIfcModel model,
  * The payload is the envelope `{"format":"axiolid-geometry-graph",
  * "version":"1.0","graph":{"nodes":[...],"roots":[...]}}`, in world
  * coordinates, metres; its version is the lowest the content needs,
- * "1.0"; "1.1" when a station carries a seam-snapping window, "1.2" when a run's sections do, "1.3" when an offset run continues to a basis end the kernel measures, "1.4" when a polygonal bounded half-space clips. A product that cannot be lowered is a record with
+ * "1.0"; "1.1" when a station carries a seam-snapping window, "1.2" when a run's sections do, "1.3" when an offset run continues to a basis end the kernel measures, "1.4" when a polygonal bounded half-space clips, "1.5" when a graph holds a ruled surface (axiolid/kernel#402). A product that cannot be lowered is a record with
  * a refusal, not a failed call. `InvalidArgument` for another `encoding`;
  * `UnsupportedSchema`; `FeatureDisabled` in a library built without the
  * `graph` feature.
@@ -1950,6 +2410,65 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_geometry(OpenbimIfcModel model,
                                                          size_t id_count,
                                                          uint32_t encoding,
                                                          OpenbimIfcGraphs *out_graphs);
+
+/**
+ * Compile the Body of each layered wall, slab or plate as one mesh per
+ * material layer (#700), for `ids` (`id_count` of them) or, with `ids` null and
+ * `id_count` 0, every product with an `IfcMaterialLayerSetUsage` and a shape,
+ * and write the new set's handle to `out_layers`. `flags`:
+ * `OPENBIM_IFC_LAYERS_NET` and `OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED`; 0
+ * is the gross Body. Read the set with `openbim_ifc_v0_1_layers_records`,
+ * `_layers_positions` and `_layers_indices`; destroy it with
+ * `openbim_ifc_v0_1_layers_destroy`.
+ *
+ * A product that cannot be split is a record with a refusal, not a failed
+ * call. `InvalidValue` for an unknown flag, and for
+ * `OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED` alone; `UnsupportedSchema`;
+ * `FeatureDisabled` in a library built without the `mesh` feature (the default
+ * build).
+ *
+ * # Safety
+ * `ids` valid for `id_count` reads when non-null; `out_layers` valid for one
+ * write.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_layer_meshes(OpenbimIfcModel model,
+                                                             const uint64_t *ids,
+                                                             size_t id_count,
+                                                             uint32_t flags,
+                                                             OpenbimIfcLayers *out_layers);
+
+/**
+ * What the Body of each of `ids` (`id_count` of them) or, with `ids` null and
+ * `id_count` 0, of every product with a shape measures, in id order and in
+ * metres. `flags`: `OPENBIM_IFC_MEASURE_NET`; 0 is the gross Body. The tape is a
+ * `LIST` of `ProductMeasures` records; `out_count` gets their number.
+ * `ProductMeasures`: id (`REF`), global id, type name, volume (`Measured`, or
+ * `NULL` for a shape that is no declared solid), undeclared volume (what such
+ * a shape encloses when its triangles happen to close, or `NULL`), surface
+ * area, footprint area (seen from above, along world Z), the lower and the
+ * upper corner of the world bounds (`LIST` of 3 `REAL`s), openings subtracted
+ * (`LIST` of `REF`s), refusal (`GeometryRefusal` or `NULL`). A product
+ * without a Body has no measures and no refusal. `Measured`: value (`REAL`),
+ * source (`exact` or `tessellated`), deviation (`REAL`, or `NULL` when none
+ * is certified).
+ *
+ * `InvalidValue` for an unknown flag; `UnsupportedSchema`; `FeatureDisabled`
+ * in a library built without the `mesh` feature (the default build).
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_product_placements`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_measures(OpenbimIfcModel model,
+                                                         const uint64_t *ids,
+                                                         size_t id_count,
+                                                         uint32_t flags,
+                                                         size_t *out_count,
+                                                         OpenbimIfcValueNode *nodes,
+                                                         size_t node_capacity,
+                                                         size_t *out_nodes_required,
+                                                         uint8_t *strings,
+                                                         size_t string_capacity,
+                                                         size_t *out_strings_required);
 
 /**
  * Compile the Body mesh of each of `ids` (`id_count` of them) or, with
@@ -1975,7 +2494,7 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_meshes(OpenbimIfcModel model,
  * As [`openbim_ifc_v0_1_model_product_meshes`], meshing each product's
  * `representation` (#458): `representation_len` bytes of UTF-8 at
  * `representation`, one of `Body` (as the call above), `Plan`, `Axis`,
- * `FootPrint`, `Annotation` or `Surface`. Its surfaces and solids are one
+ * `FootPrint`, `Annotation`, `Surface` or `Reference`. Its surfaces and solids are one
  * mesh, whose record's closure says `solid` or `surface`; its curves are
  * left to `openbim_ifc_v0_1_model_product_curves`. A product without the
  * representation, or with curves only, has an empty mesh and no refusal.
@@ -1994,6 +2513,32 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_meshes_for(OpenbimIfcModel model
                                                            const uint8_t *representation,
                                                            size_t representation_len,
                                                            OpenbimIfcMeshes *out_meshes);
+
+/**
+ * `openbim_ifc_v0_1_model_product_meshes_for`, taking each product's
+ * representation from the representation contexts `contexts` names (#457),
+ * best first: `context_count` UTF-8 texts back to back in `contexts`, their
+ * lengths in `context_lens`. Each is `#id`,
+ * `ContextType/ContextIdentifier/TargetView` with parts left empty or off
+ * (`Model/Body`, `/Fine`), or `*` for any. With `context_count` 0 the first
+ * Body authored is taken, as there.
+ *
+ * A product without the representation in any of them has an empty mesh and no
+ * refusal. `InvalidValue` for another text; otherwise as there.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_model_product_meshes_for`; `context_lens` valid for
+ * `context_count` reads and `contexts` for as many bytes as they add up to.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_meshes_in(OpenbimIfcModel model,
+                                                          const uint64_t *ids,
+                                                          size_t id_count,
+                                                          const uint8_t *representation,
+                                                          size_t representation_len,
+                                                          const uint8_t *contexts,
+                                                          const size_t *context_lens,
+                                                          size_t context_count,
+                                                          OpenbimIfcMeshes *out_meshes);
 
 /**
  * Each product's world placement and selected Body representation, for
@@ -2123,6 +2668,21 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_purge(OpenbimIfcModel model,
                                               size_t *out_strings_required);
 
 /**
+ * Reverse the last undo. The answer and the buffer protocol are those of
+ * `openbim_ifc_v0_1_model_undo`; `HistoryEmpty` with nothing to redo.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_redo(OpenbimIfcModel model,
+                                             OpenbimIfcValueNode *nodes,
+                                             size_t node_capacity,
+                                             size_t *out_nodes_required,
+                                             uint8_t *strings,
+                                             size_t string_capacity,
+                                             size_t *out_strings_required);
+
+/**
  * Remove product (or type object) `product` with everything it solely
  * owns -- its placement, representation, own property and quantity sets,
  * material usage, openings and ports, and relationships left without an
@@ -2225,6 +2785,118 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_resolve_unit(OpenbimIfcModel model,
                                                      size_t *out_strings_required);
 
 /**
+ * Every construction resource, in file order. A `LIST` of
+ * `ConstructionResource` records; `out_count` gets their number.
+ *
+ * `ConstructionResource`: id, global id, type name, name, identification, long
+ * description, predefined type, parent, children (`LIST`), usage, base costs
+ * (`LIST`), base quantity, objects (`LIST`), resource group, resource
+ * consumption, skill set, suppliers (`LIST`), usage ratio, sub contractor, job
+ * description. `ResourceTime`: id, schedule work, schedule usage, schedule
+ * start, schedule finish, leveling delay, is over allocated, actual work,
+ * actual usage, remaining work, remaining usage, completion.
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `out_count` valid for one write; otherwise as for
+ * `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_resources(OpenbimIfcModel model,
+                                                  size_t *out_count,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
+
+/**
+ * Run the tool `name` (UTF-8) on the model and write the handle of its
+ * outcome to `out_outcome`. Read that with
+ * `openbim_ifc_v0_1_tool_outcome_report` and `_file`; destroy it with
+ * `openbim_ifc_v0_1_tool_outcome_destroy`.
+ *
+ * The tape holds the arguments: one `LIST` of `LIST(TEXT name, value)`
+ * pairs of plain values, as for
+ * `openbim_ifc_v0_1_entity_set_attribute_by_name_plain` (an empty `LIST`
+ * for none). `data` (`data_len` bytes, may be null) is the table or schedule
+ * an import reads. `other` is another model, the one `merge` joins or the
+ * reference of `doctor`, or 0.
+ *
+ * The tools and their arguments: `global-ids` (`all`), `move` (`by`,
+ * `turn`), `origin` (`at`), `context-origin` (`keep`),
+ * `absolute-coordinates` (`beyond`), `migrate` (`to`), `extract`
+ * (`include`, `exclude`), `merge` (`separate`), `split`, `doctor` (`fix`),
+ * `cost` (`item`, `quantity`, `on`), `work` (`resource`), `export-costs`
+ * (`schedule`, `format`, `quantity`, `on`), `import-costs` (`name`,
+ * `format`, `predefined_type`, `decimal_comma`), `export-plan`
+ * (`schedule`, `format`), `import-plan` (`created`), `export-cobie`
+ * (`format`, `phase`, `include`, `attribute_category`). Every one takes
+ * `dry_run`. A refused call leaves the model unchanged.
+ *
+ * `InvalidValue` for an unknown tool or argument or one of another kind;
+ * `InvalidArgument` when `other` is the model itself; `FeatureDisabled`;
+ * `MissingEntity`, `WrongEntityType`, `InvalidSelector`, `Parse`,
+ * `UnsupportedSchema`, `InvalidModel` and `Unsupported` as the tool refuses.
+ *
+ * # Safety
+ * `name` valid for `name_len` reads, `data` for `data_len` when non-null,
+ * `nodes` and `strings` as for `openbim_ifc_v0_1_model_author`,
+ * `out_outcome` for one write.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_run_tool(OpenbimIfcModel model,
+                                                 const uint8_t *name,
+                                                 size_t name_len,
+                                                 const OpenbimIfcValueNode *nodes,
+                                                 size_t node_count,
+                                                 const uint8_t *strings,
+                                                 size_t string_len,
+                                                 const uint8_t *data,
+                                                 size_t data_len,
+                                                 OpenbimIfcModel other,
+                                                 OpenbimIfcToolOutcome *out_outcome);
+
+/**
+ * Every work plan and schedule, task, sequence, calendar and event as one
+ * `Schedule` record: controls, tasks, sequences, calendars and events, each a
+ * `LIST`. Dates and durations are as authored: ISO 8601 `TEXT` in IFC4 and
+ * IFC4X3; in IFC2X3 a `REF` to a date record, and a `REAL` in the project's
+ * time unit; `NULL` when unset.
+ *
+ * `WorkControl`: id, global id, type name, name, description, identification,
+ * purpose, predefined type, creation date, start time, finish time, duration,
+ * total float, tasks (`LIST` of `REF`). `ScheduledTask`: id, global id, name,
+ * description, identification, long description, status, work method, is
+ * milestone, priority, predefined type, parent, children (`LIST` of `REF`),
+ * times (`LIST` of `TaskTime`). `TaskTime`: id, control (IFC2X3's schedule),
+ * duration type, schedule duration, start and finish, early start, late
+ * finish, free float, total float, is critical, actual duration, start and
+ * finish, completion. `TaskSequence`: id, predecessor, successor, sequence
+ * type, lag (typed), lag type. `WorkCalendar`: id, global id, name,
+ * identification, predefined type, working times, exception times (`LIST`s of
+ * `WorkTime`). `WorkTime`: id, name, start, finish, recurrence
+ * (`RecurrencePattern` or `NULL`). `RecurrencePattern`: id, recurrence type,
+ * days, weekdays, months (`LIST`s of `INTEGER`), position, interval,
+ * occurrences, time periods (`LIST` of `[start, end]`). `ScheduledEvent`: id,
+ * global id, name, identification, predefined type, trigger, actual, early,
+ * late, scheduled.
+ *
+ * `UnsupportedSchema`, `FeatureDisabled`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_schedule(OpenbimIfcModel model,
+                                                 OpenbimIfcValueNode *nodes,
+                                                 size_t node_capacity,
+                                                 size_t *out_nodes_required,
+                                                 uint8_t *strings,
+                                                 size_t string_capacity,
+                                                 size_t *out_strings_required);
+
+/**
  * The first `FILE_SCHEMA` token as a NUL-terminated string, or `NoValue`.
  *
  * # Safety
@@ -2288,6 +2960,13 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_set_header(OpenbimIfcModel model,
                                                    size_t node_count,
                                                    const uint8_t *strings,
                                                    size_t string_len);
+
+/**
+ * Bound the undo entries a model keeps. 0 turns history off and drops what
+ * is held; a lower limit drops the oldest entries. History is off (0) for a
+ * new model.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_set_history_limit(OpenbimIfcModel model, size_t limit);
 
 /**
  * Apply the edits on the tape as one checked transaction: all of them, in
@@ -2365,6 +3044,76 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_spatial_tree(OpenbimIfcModel model,
                                                      size_t *out_strings_required);
 
 /**
+ * Every structural analysis model with its groups, members, supports, actions,
+ * reactions and loads, as the file states them. One `StructuralAnalysis`
+ * record.
+ *
+ * `StructuralAnalysis`: models (`LIST`), load groups (`LIST`), result groups
+ * (`LIST`), members (`LIST`), connections (`LIST`), member connections
+ * (`LIST`), activities (`LIST`), loads (`LIST`). `StructuralLoad`: id, type
+ * name, name, components (`LIST`), values (`LIST`), locations (`LIST`).
+ * `LoadLocation`: coordinates (`LIST`). `LoadComponent`: name, value.
+ * `StructuralActivity`: id, global id, type name, name, is reaction, target,
+ * load, coordinate system, predefined type, destabilizing load, projected or
+ * true, caused by. `MemberConnection`: id, member, connection, applied
+ * condition, additional conditions, supported length, coordinate system.
+ * `StructuralConnection`: id, global id, type name, name, applied condition.
+ * `BoundaryCondition`: id, type name, name, translational x, translational y,
+ * translational z, rotational x, rotational y, rotational z, warping.
+ * `StructuralMember`: id, global id, type name, name, predefined type, axis,
+ * thickness. `ResultGroup`: id, global id, name, theory type, result for load
+ * group, is linear, items (`LIST`). `LoadGroup`: id, global id, type name,
+ * name, predefined type, action type, action source, coefficient, purpose,
+ * items (`LIST`). `AnalysisModel`: id, global id, name, object type,
+ * predefined type, orientation of 2d plane, loaded by (`LIST`), result groups
+ * (`LIST`), shared placement, items (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_structural_analysis(OpenbimIfcModel model,
+                                                            OpenbimIfcValueNode *nodes,
+                                                            size_t node_capacity,
+                                                            size_t *out_nodes_required,
+                                                            uint8_t *strings,
+                                                            size_t string_capacity,
+                                                            size_t *out_strings_required);
+
+/**
+ * Every presentation layer, styled item and surface, curve, fill and text
+ * style, as the file states them. One `Styles` record.
+ *
+ * `Styles`: layers (`LIST`), styled items (`LIST`), surface styles (`LIST`),
+ * curve styles (`LIST`), fill styles (`LIST`), text styles (`LIST`).
+ * `TextStyle`: id, name, font, font family (`LIST`), font style, font variant,
+ * font weight, font size. `FillStyle`: id, name, colour, fills (`LIST`), model
+ * or draughting. `CurveStyle`: id, name, colour, width, font, model or
+ * draughting. `SurfaceStyle`: id, name, side, colour, transparency, rendering,
+ * textures (`LIST`), elements (`LIST`). `SurfaceRendering`: id, reflectance
+ * method, diffuse, transmission, diffuse transmission, reflection, specular,
+ * specular highlight. `ColourOrFactor`: colour, factor. `StyleColour`: id,
+ * name, rgb (`LIST`). `StyledItem`: id, name, item, styles (`LIST`).
+ * `PresentationLayer`: id, name, description, identifier, items (`LIST`), is
+ * on, is frozen, is blocked, styles (`LIST`).
+ *
+ * `UnsupportedSchema`, `InvalidModel`, `MissingReference`,
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_styles(OpenbimIfcModel model,
+                                               OpenbimIfcValueNode *nodes,
+                                               size_t node_capacity,
+                                               size_t *out_nodes_required,
+                                               uint8_t *strings,
+                                               size_t string_capacity,
+                                               size_t *out_strings_required);
+
+/**
  * Every system as one `Systems` record: systems (`LIST` of `System`: id,
  * global id, type name, name, long name, predefined type, members,
  * serviced buildings, serviced facilities) and anomalies (`LIST` of
@@ -2382,6 +3131,50 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_systems(OpenbimIfcModel model,
                                                 uint8_t *strings,
                                                 size_t string_capacity,
                                                 size_t *out_strings_required);
+
+/**
+ * Type `type_name` (any case) in the declared release: the values of an
+ * enumeration, the members of a select, or what a defined type is. One
+ * `TypeInfo` record.
+ *
+ * `TypeInfo`: name, kind, items (`LIST`), definition.
+ *
+ * `InvalidValue` for a name the release does not define so;
+ * `UnsupportedSchema`.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute_by_name`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_type_info(OpenbimIfcModel model,
+                                                  const uint8_t *type_name,
+                                                  size_t type_len,
+                                                  OpenbimIfcValueNode *nodes,
+                                                  size_t node_capacity,
+                                                  size_t *out_nodes_required,
+                                                  uint8_t *strings,
+                                                  size_t string_capacity,
+                                                  size_t *out_strings_required);
+
+/**
+ * Restore the model to the state before the last recorded change: entities
+ * under their ids and at their file positions, the header included. The
+ * answer is a `HistoryChange` tape: created, removed and modified (`LIST`s
+ * of `REF`) and header (`BOOL`). A size query or a short buffer peeks the
+ * step and answers `BufferTooSmall` without applying it.
+ *
+ * `HistoryEmpty` with nothing to undo (history off, or the stack empty);
+ * `HistoryStale` when the model changed outside the history.
+ *
+ * # Safety
+ * As for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_undo(OpenbimIfcModel model,
+                                             OpenbimIfcValueNode *nodes,
+                                             size_t node_capacity,
+                                             size_t *out_nodes_required,
+                                             uint8_t *strings,
+                                             size_t string_capacity,
+                                             size_t *out_strings_required);
 
 /**
  * Products no viewer will draw, in id order, and how many.
@@ -2412,7 +3205,8 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_unreachable_products(OpenbimIfcModel mod
  * `out_summary` gets the counts, also when the tape does not fit. The tape
  * is a `LIST` of findings, sorted by severity, rule, entity and slot; each
  * finding is a `LIST` of seven values: severity (`TEXT`: `error`,
- * `evaluation-error`, `warning` or `unsupported`), rule id (`TEXT`),
+ * `evaluation-error`, `warning` or `unsupported`; also `indeterminate` from
+ * `openbim_ifc_v0_1_model_validate_express`), rule id (`TEXT`),
  * entity (`REF`, or `NULL` for the file), attribute index (`INTEGER` or
  * `NULL`), attribute name (`TEXT` or `NULL`), path (`TEXT`) and message
  * (`TEXT`). `max_findings` 0 is the validator's default budget (10,000).
@@ -2432,6 +3226,67 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_validate(OpenbimIfcModel model,
                                                  uint8_t *strings,
                                                  size_t string_capacity,
                                                  size_t *out_strings_required);
+
+/**
+ * Validate with the EXPRESS rules of the declared release, read from
+ * `express`, the UTF-8 text of that release's `.exp` file (#538).
+ *
+ * As `openbim_ifc_v0_1_model_validate` (the same findings tape and
+ * `max_findings` convention), with every WHERE, type and global rule
+ * evaluated and INVERSE cardinality checked; findings of severity
+ * `indeterminate` are rules that evaluated to UNKNOWN. The text is parsed on
+ * every call, so a size query parses and validates. `InvalidArgument` when
+ * `express` is not UTF-8; `ExpressMismatch` when it declares another schema
+ * than the model's or disagrees with the release's tables; `InvalidExpress`
+ * when it does not parse; `UnsupportedSchema` when the declared schema is
+ * not bundled; `FeatureDisabled` in a build without the `validate-express`
+ * feature. The schemas are CC BY-ND, so none is bundled.
+ *
+ * # Safety
+ * `express` valid for reads of `express_len` bytes; `out_summary` valid for
+ * one write; otherwise as for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_validate_express(OpenbimIfcModel model,
+                                                         const uint8_t *express,
+                                                         size_t express_len,
+                                                         size_t max_findings,
+                                                         OpenbimIfcExpressValidationSummary *out_summary,
+                                                         OpenbimIfcValueNode *nodes,
+                                                         size_t node_capacity,
+                                                         size_t *out_nodes_required,
+                                                         uint8_t *strings,
+                                                         size_t string_capacity,
+                                                         size_t *out_strings_required);
+
+/**
+ * The days from `from` to `to` (`YYYY-MM-DD` in UTF-8, both included) that the
+ * `IfcWorkCalendar` `calendar` works: a `LIST` of `WorkingDay` records, date,
+ * seconds worked, and periods (`LIST` of `REAL`s: start and end in seconds
+ * since midnight, one stretch after the other); `out_count` gets their number.
+ *
+ * `MissingEntity`; `WrongEntityType` for no calendar; `InvalidValue` for text
+ * that is no date; `OutOfRange` for more than 100 years; `Unsupported` for a
+ * recurrence by count, which the standard does not define; `InvalidModel` for
+ * a calendar that contradicts itself or states no working times;
+ * `FeatureDisabled`.
+ *
+ * # Safety
+ * `from` and `to` valid for their lengths; `out_count` valid for one write;
+ * otherwise as for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_working_days(OpenbimIfcModel model,
+                                                     uint64_t calendar,
+                                                     const uint8_t *from,
+                                                     size_t from_len,
+                                                     const uint8_t *to,
+                                                     size_t to_len,
+                                                     size_t *out_count,
+                                                     OpenbimIfcValueNode *nodes,
+                                                     size_t node_capacity,
+                                                     size_t *out_nodes_required,
+                                                     uint8_t *strings,
+                                                     size_t string_capacity,
+                                                     size_t *out_strings_required);
 
 /**
  * Serialize as STEP into a caller buffer; `out_required` gets the size.
@@ -2515,6 +3370,44 @@ OpenbimIfcStatus openbim_ifc_v0_1_name_based_guid(const uint8_t *const *parts,
  * `out_required` valid for one write.
  */
 OpenbimIfcStatus openbim_ifc_v0_1_new_guid(uint8_t *buffer, size_t capacity, size_t *out_required);
+
+/**
+ * Destroy an outcome. A stale or repeated handle is `InvalidHandle`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_destroy(OpenbimIfcToolOutcome outcome);
+
+/**
+ * Copy the bytes of file `index` of the outcome, in the order of the
+ * report's file names, into `buffer` after writing the size needed to
+ * `out_required`. `OutOfRange` for an index past them.
+ *
+ * # Safety
+ * `buffer` valid for `capacity` writes when non-null, `out_required` for one.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_file(OpenbimIfcToolOutcome outcome,
+                                                    size_t index,
+                                                    uint8_t *buffer,
+                                                    size_t capacity,
+                                                    size_t *out_required);
+
+/**
+ * The outcome's `ToolReport` record as a tape: tool (`TEXT`), applied
+ * (`BOOL`), entity (`REF` or `NULL`), changes (`LIST` of `ToolChange`: what
+ * `TEXT`, entities `LIST` of `REF`), notes (`LIST` of `ToolNote`: code
+ * `TEXT`, entities `LIST` of `REF`, message `TEXT`, fixes `LIST` of `TEXT`),
+ * values (`LIST` of `ToolValue`: name `TEXT`, entity `REF` or `NULL`, amount
+ * `REAL` or `NULL`), files (`LIST` of `TEXT`, their names).
+ *
+ * # Safety
+ * The buffers as for `openbim_ifc_v0_1_entity_attribute`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_tool_outcome_report(OpenbimIfcToolOutcome outcome,
+                                                      OpenbimIfcValueNode *nodes,
+                                                      size_t node_capacity,
+                                                      size_t *out_nodes_required,
+                                                      uint8_t *strings,
+                                                      size_t string_capacity,
+                                                      size_t *out_strings_required);
 
 /**
  * Write the ABI and crate versions.

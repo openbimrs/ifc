@@ -20,12 +20,15 @@
 //! The rule to preserve: **no `if type_name == "IFCWALL"` in this crate.**
 
 use std::ops::Range;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::diagnostic::Diagnostic;
 use crate::entity::Entity;
 use crate::header::Header;
+use crate::index::{Derived, Footprint};
 use crate::lazy::{EntitySource, Slot};
+use crate::mutation::{Recording, Step};
 use crate::value::EntityId;
 use ahash::AHashMap;
 
@@ -44,6 +47,11 @@ pub struct Model {
     /// IfcWall" is the most common query in any consumer.
     by_type: AHashMap<String, Vec<EntityId>>,
     max_id: u64,
+    /// Replaced by a fresh, process-unique value on every structural change,
+    /// so a revision names one state of one model lineage: an inverse or a
+    /// transaction recorded against another model is refused, not applied.
+    /// A clone shares its source's revision until either side changes.
+    ///
     /// Bumped by every structural change. A transaction opened against one
     /// revision refuses to commit against another, so an editor working from
     /// a stale view is told rather than silently overwriting.
@@ -51,6 +59,10 @@ pub struct Model {
     /// Not a content hash: two different edit sequences can reach the same
     /// bytes and still get different revisions. It answers "did anything
     /// change", which is the question optimistic concurrency asks.
+    ///
+    /// [`Model::preview`] is the one call that sets the revision back: it
+    /// restores the exact state that revision named, and the revisions drawn
+    /// inside it are never handed out again.
     revision: u64,
     /// Non-fatal findings from the read that produced this model. Empty
     /// unless a codec recovered from damaged input.
@@ -58,6 +70,20 @@ pub struct Model {
     /// Decodes lazily registered entities; `None` for a model built only
     /// from decoded entities. Shared by clones.
     source: Option<Arc<dyn EntitySource>>,
+    /// Open recordings, innermost last; empty unless a caller is capturing
+    /// an [`Inverse`](crate::Inverse). See `mutation::record`.
+    recording: Recording,
+    /// The reverse and GlobalId indexes, once something asked for them; every
+    /// write keeps them current. See `index::maintained`.
+    derived: Derived,
+}
+
+/// The last revision handed out, process-wide.
+static LAST_REVISION: AtomicU64 = AtomicU64::new(0);
+
+/// A revision no model has had before.
+fn next_revision() -> u64 {
+    LAST_REVISION.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 impl Model {
@@ -81,7 +107,15 @@ impl Model {
     }
 
     /// Mutable access to the header, for writers and editors.
+    ///
+    /// Counts as a structural change: it bumps [`Model::revision`], and an
+    /// active recording keeps the header it replaces.
     pub fn header_mut(&mut self) -> &mut Header {
+        if self.is_recording() {
+            let prior = Box::new(self.header.clone());
+            self.record(Step::Header(prior));
+        }
+        self.revision = next_revision();
         &mut self.header
     }
 
@@ -112,7 +146,8 @@ impl Model {
         #[cfg(feature = "authored-dump")]
         crate::authored_dump::record(&entity.type_name, "insert");
         let type_name = std::sync::Arc::clone(&entity.type_name);
-        self.place(id, &type_name, Slot::decoded(entity));
+        let after = self.derived.is_built().then(|| Footprint::of(&entity));
+        self.place(id, &type_name, Slot::decoded(entity), after);
     }
 
     /// Register the entity stored at `span` of this model's source under
@@ -133,7 +168,9 @@ impl Model {
         );
         #[cfg(feature = "authored-dump")]
         crate::authored_dump::record(type_name, "insert");
-        self.place(id, type_name, Slot::lazy(span));
+        // The span is not decoded here, so its footprint is unknown.
+        self.derived.clear();
+        self.place(id, type_name, Slot::lazy(span), None);
     }
 
     /// Reserve room for `additional` more entities; a codec that knows the
@@ -144,7 +181,7 @@ impl Model {
     }
 
     /// The shared tail of [`Model::insert`] and [`Model::insert_lazy`].
-    fn place(&mut self, id: EntityId, type_name: &str, slot: Slot) {
+    fn place(&mut self, id: EntityId, type_name: &str, slot: Slot, after: Option<Footprint>) {
         // Type names are ASCII upper case in practice, so the key is
         // usually `type_name` itself and nothing is allocated per entity.
         let upper;
@@ -154,8 +191,15 @@ impl Model {
         } else {
             type_name
         };
+        let recording = self.is_recording();
         match self.entities.insert(id, slot) {
-            None => self.order.push(id),
+            None => {
+                self.order.push(id);
+                if recording {
+                    self.record(Step::Remove { id });
+                }
+                self.note_write(id, None, after);
+            }
             // Replacing an occupant: drop its old type-index entry, otherwise
             // `ids_of_type` reports the id twice for the same type, or keeps
             // reporting it under a type the entity no longer has. Both make an
@@ -163,13 +207,23 @@ impl Model {
             Some(previous) => {
                 let previous = previous.into_entity(self.source.as_deref());
                 let previous_key = previous.type_name.to_ascii_uppercase();
+                let before = self.derived.is_built().then(|| Footprint::of(&previous));
+                self.note_write(id, before, after);
+                if recording {
+                    let bucket = self.bucket_position(&previous_key, id);
+                    self.record(Step::Replace {
+                        id,
+                        entity: previous,
+                        bucket,
+                    });
+                }
                 if previous_key != key {
                     self.unindex(&previous_key, id);
                 } else {
                     // Same type: the entry is still correct, so re-adding it
                     // below would duplicate it.
                     self.max_id = self.max_id.max(id.0);
-                    self.revision += 1;
+                    self.revision = next_revision();
                     return;
                 }
             }
@@ -181,35 +235,84 @@ impl Model {
             }
         }
         self.max_id = self.max_id.max(id.0);
-        self.revision += 1;
+        self.revision = next_revision();
     }
 
     /// Append an entity, allocating the next free id.
+    ///
+    /// # Panics
+    ///
+    /// When every id up to `u64::MAX` is taken or reserved: there is no next
+    /// id, and wrapping to `#0` would hand out an id nothing may have.
     pub fn push(&mut self, entity: Entity) -> EntityId {
-        let id = EntityId(self.max_id + 1);
+        let id = self.next_id();
         self.insert(id, entity);
         id
     }
 
     /// How many structural changes this model has seen.
     ///
-    /// Starts at zero and increases; the absolute value carries no meaning
-    /// beyond comparison. See [`Transaction`](crate::Transaction).
+    /// Starts at zero for a model nothing was written to. Every change draws
+    /// a new value that is greater than any handed out before, in any model of
+    /// the process, and not necessarily one more than the last; the absolute
+    /// value carries no meaning beyond comparison. See [`Transaction`](crate::Transaction).
+    ///
+    /// Across a [`Model::preview`] only equality is meaningful: a revision
+    /// seen inside the closure can be greater than the model's afterwards.
+    ///
+    /// [`Model::preview`] is the one call that sets the revision back: it
+    /// restores the exact state that revision named, and the revisions drawn
+    /// inside it are never handed out again.
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
     /// Record a structural change made through a sibling mutation module.
     pub(crate) fn bump_revision(&mut self) {
-        self.revision += 1;
+        self.revision = next_revision();
     }
 
     /// The id [`Model::push`] would allocate next.
     ///
     /// A transaction reserves ids from here so several creates in one batch
     /// cannot collide with each other or with existing entities.
+    ///
+    /// # Panics
+    ///
+    /// When `u64::MAX` is taken or reserved: there is no next id.
     pub fn next_id(&self) -> EntityId {
-        EntityId(self.max_id + 1)
+        let next = self
+            .max_id
+            .checked_add(1)
+            .expect("no free entity id above u64::MAX");
+        EntityId(next)
+    }
+
+    /// Raises the next free id so that `id` and every lower id stay taken.
+    ///
+    /// `push`, `next_id` and transactions never hand out `id` or a lower id.
+    /// A codec calls this after a read with the highest id the source
+    /// declared or referenced, so a new entity cannot take the id of a record
+    /// that was dropped or of a reference that points nowhere. A no-op when
+    /// `id` is not above every id the model has seen. Otherwise it is a
+    /// structural change: it bumps [`Model::revision`] and, while a recording
+    /// is open, keeps the previous floor like every other write.
+    ///
+    /// # Panics
+    ///
+    /// For `u64::MAX`, after which no id would be left to hand out.
+    pub fn reserve_ids_through(&mut self, id: EntityId) {
+        assert!(id.0 < u64::MAX, "cannot reserve every entity id");
+        if id.0 <= self.max_id {
+            return;
+        }
+        if self.is_recording() {
+            self.record(Step::IdFloor {
+                max_id: self.max_id,
+            });
+        }
+        self.max_id = id.0;
+        self.revision = next_revision();
     }
 
     /// Look up one entity, decoding it first if it was loaded lazily.
@@ -376,7 +479,11 @@ impl Model {
     /// (#106).
     pub(crate) fn unindex(&mut self, key: &str, id: EntityId) {
         if let Some(ids) = self.by_type.get_mut(key) {
-            ids.retain(|existing| *existing != id);
+            // From the end: ids are unique in a bucket, and the common one is
+            // recent.
+            if let Some(position) = ids.iter().rposition(|existing| *existing == id) {
+                ids.remove(position);
+            }
             if ids.is_empty() {
                 self.by_type.remove(key);
             }
@@ -385,5 +492,80 @@ impl Model {
 
     pub(crate) fn order_mut(&mut self) -> &mut Vec<EntityId> {
         &mut self.order
+    }
+
+    pub(crate) fn derived(&self) -> &Derived {
+        &self.derived
+    }
+
+    pub(crate) fn derived_mut(&mut self) -> &mut Derived {
+        &mut self.derived
+    }
+
+    // --- crate-internal seams for `mutation::{record, step, inverse}` ----
+
+    pub(crate) fn recording_len(&self) -> usize {
+        self.recording.0.len()
+    }
+
+    pub(crate) fn recording_is_empty(&self) -> bool {
+        self.recording.0.is_empty()
+    }
+
+    /// Keeps `step` in the innermost open recording.
+    pub(crate) fn record(&mut self, step: Step) {
+        if let Some(segment) = self.recording.0.last_mut() {
+            segment.steps.push(step);
+        }
+    }
+
+    pub(crate) fn recording_mut(&mut self) -> &mut Vec<crate::mutation::Segment> {
+        &mut self.recording.0
+    }
+
+    pub(crate) fn max_id(&self) -> u64 {
+        self.max_id
+    }
+
+    pub(crate) fn set_max_id(&mut self, max_id: u64) {
+        self.max_id = max_id;
+    }
+
+    /// Only `Model::preview` calls this, after putting back the exact state
+    /// `revision` named.
+    pub(crate) fn restore_revision(&mut self, revision: u64) {
+        self.revision = revision;
+    }
+
+    pub(crate) fn truncate_diagnostics(&mut self, len: usize) {
+        self.diagnostics.truncate(len);
+    }
+
+    pub(crate) fn entities_mut(&mut self) -> &mut AHashMap<EntityId, Slot> {
+        &mut self.entities
+    }
+
+    /// The header without the revision bump or the recording of
+    /// [`Model::header_mut`]; steps apply through it.
+    pub(crate) fn header_raw(&mut self) -> &mut Header {
+        &mut self.header
+    }
+
+    /// Where `id` sits in file order.
+    pub(crate) fn order_position(&self, id: EntityId) -> usize {
+        // From the end: undoing a batch removes what it appended, newest
+        // first, so the entry sits near the end.
+        self.order
+            .iter()
+            .rposition(|existing| *existing == id)
+            .expect("an entity in storage is in file order")
+    }
+
+    /// Where `id` sits in the type-index bucket `key` (already upper-cased).
+    pub(crate) fn bucket_position(&self, key: &str, id: EntityId) -> usize {
+        self.by_type
+            .get(key)
+            .and_then(|ids| ids.iter().rposition(|existing| *existing == id))
+            .expect("an entity in storage is in its type bucket")
     }
 }

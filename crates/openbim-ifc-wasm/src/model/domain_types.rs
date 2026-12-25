@@ -120,6 +120,12 @@ export type PropertyEdit =
     }
   | { object: bigint; set: string; name: string; remove: true };
 
+/** Options of `IfcModel.setProperties` and `setProperty`. */
+export interface PropertyEditOptions {
+  /** Read every number as an SI value (metre, square metre, kilogram, kelvin, radian) and convert it into the unit that applies: the property's own, else the project's. Default `false`: numbers are written as given. */
+  si?: boolean;
+}
+
 /** What a committed `setProperties` batch did. */
 export interface PropertyEditResult {
   /** Per edit: the entity holding the property afterwards, if any. */
@@ -192,10 +198,53 @@ export type AuthorOp =
       predefinedType?: "ignore" | "validate" | "sync";
       replace?: boolean;
     }
+  /** Remove products and type objects with what only they use, as `removeProduct` does each, in one step. Refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes materials only they use too. */
+  | {
+      op: "removeProducts";
+      products: bigint[];
+      rebasePlacements?: boolean;
+      untypeOccurrences?: boolean;
+      materialDefinitions?: boolean;
+    }
+  /** Remove one `IfcRelationship` and leave what it relates; another relationship's optional reference to it is unset. */
+  | { op: "removeRelationship"; relationship: bigint }
+  /** Turn an `IfcObject` or a type object into class `type`, keeping its id, `GlobalId`, relationships and the attributes both classes declare, with `attributes` set over those. Refused when an attribute (unless `dropUnmapped`) or a relationship (unless `removeRelationships`) would be lost, or its type object no longer fits (unless `movePairs`, which reassigns that too). */
+  | {
+      op: "reassignClass";
+      entity: bigint;
+      type: string;
+      attributes?: NamedAttributes;
+      dropUnmapped?: boolean;
+      removeRelationships?: boolean;
+      movePairs?: boolean;
+    }
   /** `IfcRelContainedInSpatialStructure`; `replace` moves an element out of its previous container. */
   | { op: "contain"; structure: bigint; elements: bigint[]; ownerHistory?: bigint; replace?: boolean }
   /** `IfcRelAggregates`; `replace` moves a part out of its previous whole. */
   | { op: "aggregate"; parent: bigint; parts: bigint[]; ownerHistory?: bigint; replace?: boolean }
+  /** `IfcRelNests`, its parts in this order; appended to the relationship `into` when given. `replace` moves a part out of its previous nesting. */
+  | { op: "nest"; parent: bigint; parts: bigint[]; into?: bigint; ownerHistory?: bigint; replace?: boolean }
+  /** Give an `IfcRelNests` exactly the parts it has in another order. */
+  | { op: "reorderNesting"; relationship: bigint; parts: bigint[] }
+  /** Add units, layered items or objects to an existing `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns`; one it holds already is skipped. */
+  | { op: "addMembers"; to: bigint; members: bigint[] }
+  /** A survey point: an `IfcAnnotation` at `location`, in the model's length unit, shown as one point; `SURVEY` in IFC4X3. */
+  | {
+      op: "surveyPoint";
+      context: bigint;
+      location: Triple;
+      relativeTo?: bigint;
+      attributes?: NamedAttributes;
+      ownerHistory?: bigint;
+    }
+  /** Put a product where a rigid, column-major 4x4 matrix says. Laid out as `ProductPlacement.transform`, but its origin is in the model's length unit, not in metres. `frame`: `"world"` (the default) or `"parent"`, the placement it is relative to. `children`, the placements relative to it, `"follow"` (the default) or `"stay"`. */
+  | {
+      op: "placeProduct";
+      product: bigint;
+      matrix: number[] | Float64Array;
+      frame?: "world" | "parent";
+      children?: "follow" | "stay";
+    }
   /** An `IfcLocalPlacement`; `axis` and `refDirection` both or neither. */
   | { op: "placement"; relativeTo?: bigint; location?: Triple; axis?: Triple; refDirection?: Triple }
   /** An `IfcOwnerHistory` with its person, organization and application. */
@@ -352,7 +401,7 @@ export interface CopyReport {
 
 /** Options of `IfcModel.exportTable`. */
 export interface TableOptions {
-  /** `"csv"` (default), `"tsv"` or `"xlsx"` (`feature-disabled` in the npm package). */
+  /** `"csv"` (default), `"tsv"` or `"xlsx"` (`feature-disabled` in the default entry). */
   format?: "csv" | "tsv" | "xlsx";
   /** The key column: `"GlobalId"` (default) or `"id"`. */
   key?: "GlobalId" | "id";

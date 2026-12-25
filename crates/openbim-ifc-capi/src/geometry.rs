@@ -95,6 +95,68 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_placements(
     }
 }
 
+/// `openbim_ifc_v0_1_model_product_measures`: measure the Body less the
+/// openings that void it.
+pub const OPENBIM_IFC_MEASURE_NET: u32 = 1;
+
+/// What the Body of each of `ids` (`id_count` of them) or, with `ids` null and
+/// `id_count` 0, of every product with a shape measures, in id order and in
+/// metres. `flags`: `OPENBIM_IFC_MEASURE_NET`; 0 is the gross Body. The tape is a
+/// `LIST` of `ProductMeasures` records; `out_count` gets their number.
+/// `ProductMeasures`: id (`REF`), global id, type name, volume (`Measured`, or
+/// `NULL` for a shape that is no declared solid), undeclared volume (what such
+/// a shape encloses when its triangles happen to close, or `NULL`), surface
+/// area, footprint area (seen from above, along world Z), the lower and the
+/// upper corner of the world bounds (`LIST` of 3 `REAL`s), openings subtracted
+/// (`LIST` of `REF`s), refusal (`GeometryRefusal` or `NULL`). A product
+/// without a Body has no measures and no refusal. `Measured`: value (`REAL`),
+/// source (`exact` or `tessellated`), deviation (`REAL`, or `NULL` when none
+/// is certified).
+///
+/// `InvalidValue` for an unknown flag; `UnsupportedSchema`; `FeatureDisabled`
+/// in a library built without the `mesh` feature (the default build).
+///
+/// # Safety
+/// As for `openbim_ifc_v0_1_model_product_placements`.
+#[no_mangle]
+pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_measures(
+    model: OpenbimIfcModel,
+    ids: *const u64,
+    id_count: usize,
+    flags: u32,
+    out_count: *mut usize,
+    nodes: *mut OpenbimIfcValueNode,
+    node_capacity: usize,
+    out_nodes_required: *mut usize,
+    strings: *mut u8,
+    string_capacity: usize,
+    out_strings_required: *mut usize,
+) -> OpenbimIfcStatus {
+    if flags & !OPENBIM_IFC_MEASURE_NET != 0 {
+        return OpenbimIfcStatus::InvalidValue;
+    }
+    // SAFETY: caller contract above.
+    let ids = match unsafe { selection(ids, id_count) } {
+        Ok(ids) => ids,
+        Err(status) => return status,
+    };
+    let out = Out {
+        nodes,
+        node_capacity,
+        out_nodes_required,
+        strings,
+        string_capacity,
+        out_strings_required,
+    };
+    // SAFETY: caller contract above.
+    unsafe {
+        list_export(model, out_count, out, |m| {
+            let net = flags & OPENBIM_IFC_MEASURE_NET != 0;
+            Ok(to_records(&m.product_measures(ids, net)?))
+        })
+    }
+}
+
 /// Compile the Body mesh of each of `ids` (`id_count` of them) or, with
 /// `ids` null and `id_count` 0, of every product with a shape, and write
 /// the new set's handle to `out_meshes`. Read it with
@@ -137,7 +199,7 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_meshes(
 /// As [`openbim_ifc_v0_1_model_product_meshes`], meshing each product's
 /// `representation` (#458): `representation_len` bytes of UTF-8 at
 /// `representation`, one of `Body` (as the call above), `Plan`, `Axis`,
-/// `FootPrint`, `Annotation` or `Surface`. Its surfaces and solids are one
+/// `FootPrint`, `Annotation`, `Surface` or `Reference`. Its surfaces and solids are one
 /// mesh, whose record's closure says `solid` or `surface`; its curves are
 /// left to `openbim_ifc_v0_1_model_product_curves`. A product without the
 /// representation, or with curves only, has an empty mesh and no refusal.
@@ -206,9 +268,13 @@ fn with_meshes(
 ///
 /// `SurfaceColour` (#449): red, green, blue (`REAL`s in [0, 1]),
 /// transparency (`REAL`, 0 opaque, or `NULL` when the file states none),
-/// source (`item`, `layer` or `material`, in that precedence), source
-/// entity (`REF`: the `IfcStyledItem`, the layer assignment or the
-/// `IfcMaterial`), surface style (`REF`). The colour is the one the Body's
+/// source (`item`, `layer`, `material` or `materialSet`, in that
+/// precedence), source entity (`REF`: the `IfcStyledItem`, the layer
+/// assignment, the `IfcMaterial` or, for `materialSet`, the material set,
+/// list or usage), surface style (`REF`), source materials (`LIST` of `REF`,
+/// last: for `materialSet` the materials of the set that colour the item,
+/// every one or the constituents its shape aspects name, ascending and
+/// distinct, else empty; #603). The colour is the one the Body's
 /// items agree on, `NULL` when nothing colours the product; the colour
 /// refusal's code is `ambiguous` (two styled items or colours at one
 /// level, a layer or profile set of several materials, a constituent set
@@ -306,5 +372,79 @@ pub extern "C" fn openbim_ifc_v0_1_meshes_destroy(meshes: OpenbimIfcMeshes) -> O
         } else {
             OpenbimIfcStatus::InvalidHandle
         }
+    })
+}
+
+/// `openbim_ifc_v0_1_model_product_meshes_for`, taking each product's
+/// representation from the representation contexts `contexts` names (#457),
+/// best first: `context_count` UTF-8 texts back to back in `contexts`, their
+/// lengths in `context_lens`. Each is `#id`,
+/// `ContextType/ContextIdentifier/TargetView` with parts left empty or off
+/// (`Model/Body`, `/Fine`), or `*` for any. With `context_count` 0 the first
+/// Body authored is taken, as there.
+///
+/// A product without the representation in any of them has an empty mesh and no
+/// refusal. `InvalidValue` for another text; otherwise as there.
+///
+/// # Safety
+/// As for `openbim_ifc_v0_1_model_product_meshes_for`; `context_lens` valid for
+/// `context_count` reads and `contexts` for as many bytes as they add up to.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn openbim_ifc_v0_1_model_product_meshes_in(
+    model: OpenbimIfcModel,
+    ids: *const u64,
+    id_count: usize,
+    representation: *const u8,
+    representation_len: usize,
+    contexts: *const u8,
+    context_lens: *const usize,
+    context_count: usize,
+    out_meshes: *mut OpenbimIfcMeshes,
+) -> OpenbimIfcStatus {
+    boundary(|| {
+        if out_meshes.is_null() {
+            return OpenbimIfcStatus::NullPointer;
+        }
+        // SAFETY: caller contract above.
+        let lens = match unsafe { slice(context_lens, context_count) } {
+            Ok(lens) => lens,
+            Err(status) => return status,
+        };
+        let Some(total) = lens
+            .iter()
+            .try_fold(0usize, |sum, len| sum.checked_add(*len))
+        else {
+            return OpenbimIfcStatus::InvalidArgument;
+        };
+        // SAFETY: caller contract above.
+        let inputs = unsafe {
+            (
+                selection(ids, id_count),
+                text(representation, representation_len),
+                text(contexts, total),
+            )
+        };
+        let (ids, representation, mut rest) = match inputs {
+            (Ok(ids), Ok(representation), Ok(contexts)) => (ids, representation, contexts),
+            (Err(status), _, _) | (_, Err(status), _) | (_, _, Err(status)) => return status,
+        };
+        let mut names = Vec::with_capacity(lens.len());
+        for len in lens {
+            // A length inside a character is no text of its own.
+            let Some((name, after)) = rest.split_at_checked(*len) else {
+                return OpenbimIfcStatus::InvalidArgument;
+            };
+            names.push(name);
+            rest = after;
+        }
+        with_model(model, |m| {
+            let found = m.product_meshes_in(ids, representation, &names)?;
+            let handle = registry::insert_meshes(found);
+            // SAFETY: checked non-null; caller contract above.
+            Ok(unsafe { put(out_meshes, handle) }
+                .err()
+                .unwrap_or(OpenbimIfcStatus::Ok))
+        })
     })
 }

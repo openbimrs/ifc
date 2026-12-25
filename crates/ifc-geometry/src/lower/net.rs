@@ -51,6 +51,12 @@
 //! `frame` module says how the relative placement is composed and when it is
 //! not.
 //!
+//! A host no opening voids is lowered the same way when an item of its Body
+//! is a boolean, a clip or an `IfcCsgSolid` (#655), so `gross` and `root`
+//! are both `Instance(host world, body in its frame)`. Any other opening-less
+//! Body stays in world coordinates. A boolean under an `IfcMappedItem`
+//! already runs in the map's frame under the mapped item's `Instance`.
+//!
 //! # Refusal, not a quiet gross body
 //!
 //! Every per-opening failure becomes [`GeometryError::OpeningNotSubtracted`]
@@ -100,13 +106,16 @@ use axiolid_model::{GeometryNode, Instance, NodeId, SolidOperation};
 use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
-use crate::input::openings::voidings_of;
+use crate::input::openings::{voidings_of, wholes_of, Voiding};
 use crate::input::product::Product;
 use crate::input::representation::{ProductShape, Representation};
 use crate::lower::session::NodeShape;
 use crate::lower::{lower_product_representation, LoweringSession, RepresentationPurpose};
 
+mod boolean_body;
 mod frame;
+#[cfg(feature = "compile")]
+pub(crate) mod items;
 
 use frame::NetFrame;
 
@@ -171,6 +180,15 @@ pub enum ReferenceOnlyOpenings {
 pub struct NetOptions {
     /// What to do with a `Reference`-only opening.
     pub reference_only_openings: ReferenceOnlyOpenings,
+    /// Also subtract the openings of the elements the product is a part of,
+    /// through `IfcRelAggregates`, at every level: a window of an `IfcWall`
+    /// from each of its `IfcBuildingElementPart`s (#456). Off by default.
+    ///
+    /// This is a convention of implementers (IfcOpenShell cuts parts so), not
+    /// a rule of IFC: `IfcRelVoidsElement` voids the element it names, and an
+    /// exporter may have cut the parts already. An opening that does not reach
+    /// a part leaves it as it is.
+    pub parent_openings: bool,
 }
 
 impl NetOptions {
@@ -183,6 +201,28 @@ impl NetOptions {
         self.reference_only_openings = policy;
         self
     }
+
+    /// Set whether the openings of the wholes the product is a part of are
+    /// subtracted too ([`Self::parent_openings`]).
+    #[must_use]
+    pub fn with_parent_openings(mut self, subtract: bool) -> Self {
+        self.parent_openings = subtract;
+        self
+    }
+
+    /// Every voiding a net request for `product` subtracts, in ascending
+    /// opening id.
+    fn voidings(self, model: &Model, product: EntityId) -> GeometryResult<Vec<Voiding>> {
+        let mut found = voidings_of(model, product);
+        if self.parent_openings {
+            for whole in wholes_of(model, product)? {
+                found.extend(voidings_of(model, whole));
+            }
+            found.sort_by_key(|voiding| (voiding.opening, voiding.relation));
+            found.dedup_by_key(|voiding| voiding.opening);
+        }
+        Ok(found)
+    }
 }
 
 /// A host lowered as net geometry.
@@ -190,8 +230,9 @@ impl NetOptions {
 #[non_exhaustive]
 pub struct NetLowering {
     /// The host's gross Body, before any subtraction, in world space. With
-    /// openings to cut, since #388 usually an `Instance` of the host's world
-    /// transform above the Body lowered in the host's frame.
+    /// openings to cut, or with a boolean, a clip or an `IfcCsgSolid`
+    /// among its Body's items (#655), usually an `Instance` of the host's world transform above the
+    /// Body lowered in the host's frame.
     pub gross: NodeId,
     /// One entry per opening, in the order they are subtracted.
     pub subtractions: Vec<Subtraction>,
@@ -203,9 +244,10 @@ pub struct NetLowering {
     pub taken_as_applied: Vec<TakenAsApplied>,
     /// The net result: the last subtraction, or `gross` when there are none.
     ///
-    /// Since #388 a subtraction's result is usually an `Instance` of the
-    /// host's world transform above the `Difference` nodes, which run in the
-    /// host's frame; see the module documentation.
+    /// With openings to cut, or with a boolean, a clip or an `IfcCsgSolid`
+    /// among its Body's items (#655), usually an `Instance` of the host's world transform above the
+    /// `Difference` nodes, which run in the host's frame; see the module
+    /// documentation.
     pub root: NodeId,
 }
 
@@ -260,29 +302,128 @@ pub fn lower_product_net_with(
     product: EntityId,
     options: NetOptions,
 ) -> GeometryResult<Option<NetLowering>> {
-    let voidings = voidings_of(session.model(), product);
-    if voidings.is_empty() {
+    Ok(lower_net_in_frame(session, product, options, false)?.map(|inner| inner.net))
+}
+
+/// A body lowered in its host's frame, with the placement that takes it to
+/// world coordinates (#455).
+///
+/// `local` is the host's gross Body, or its net Body when openings were
+/// subtracted, as the nodes of the host's own frame: the planes of a layer
+/// stack are stated there, so a cut made on it keeps what the file states.
+#[derive(Debug, Clone)]
+pub(crate) struct LocalBody {
+    /// The body in the host's frame.
+    pub(crate) local: NodeId,
+    /// The host's world transform, `None` when it is the identity.
+    pub(crate) to_world: Option<Transform3>,
+    /// The gross Body in world coordinates.
+    pub(crate) gross: NodeId,
+    /// The net lowering, `None` for a gross request.
+    pub(crate) net: Option<NetLowering>,
+}
+
+/// The Body of `product` in its own frame: gross, or net when `net` is set.
+///
+/// `Ok(None)` when the product has no Body. A net body that falls back to
+/// world coordinates (an opening shares no placement chain with its host) is
+/// [`GeometryError::Unsupported`]: a plane stated in the host's frame is not
+/// moved to another one.
+pub(crate) fn lower_body_in_host_frame(
+    session: &mut LoweringSession<'_>,
+    product: EntityId,
+    net: Option<NetOptions>,
+) -> GeometryResult<Option<LocalBody>> {
+    let Some(options) = net else {
+        let Some(frame) = NetFrame::for_host(session, product, &[])? else {
+            return Ok(None);
+        };
+        let to_world = frame.to_world();
+        let Some(local) = frame.lower_host(session, product)? else {
+            return Ok(None);
+        };
+        let gross = place(session, local, to_world, product)?;
+        return Ok(Some(LocalBody {
+            local,
+            to_world,
+            gross,
+            net: None,
+        }));
+    };
+    let Some(inner) = lower_net_in_frame(session, product, options, true)? else {
+        return Ok(None);
+    };
+    if !inner.host_frame {
+        return Err(GeometryError::Unsupported {
+            entity: product,
+            type_name: type_name_of(session, product),
+            detail: "an opening shares no placement chain with its host, so the net body is \
+                     in world coordinates and a layer stack in the host's frame cannot cut it",
+        });
+    }
+    Ok(Some(LocalBody {
+        local: inner.local_root,
+        to_world: inner.to_world,
+        gross: inner.net.gross,
+        net: Some(inner.net),
+    }))
+}
+
+/// A net lowering and what it was lowered in.
+struct NetInner {
+    net: NetLowering,
+    /// The net result in the host's frame (the world root when
+    /// `host_frame` is false).
+    local_root: NodeId,
+    to_world: Option<Transform3>,
+    host_frame: bool,
+}
+
+/// The net lowering of [`lower_product_net_with`], keeping the host-frame
+/// root. `always_host` lowers an opening-less, boolean-less Body in the
+/// host's frame too, instead of in world coordinates.
+fn lower_net_in_frame(
+    session: &mut LoweringSession<'_>,
+    product: EntityId,
+    options: NetOptions,
+    always_host: bool,
+) -> GeometryResult<Option<NetInner>> {
+    let voidings = options.voidings(session.model(), product)?;
+    for voiding in &voidings {
+        session.subtracts(voiding.opening);
+    }
+    // A Body with a boolean or a clip is lowered in the product's frame even
+    // without openings (#655); any other opening-less Body stays in world
+    // coordinates, unchanged.
+    if !always_host && voidings.is_empty() && !boolean_body::body_holds_boolean(session, product) {
         let Some(gross) =
             lower_product_representation(session, product, RepresentationPurpose::Body)?
         else {
             return Ok(None);
         };
-        return Ok(Some(NetLowering {
-            gross,
-            subtractions: Vec::new(),
-            taken_as_applied: Vec::new(),
-            root: gross,
+        return Ok(Some(NetInner {
+            net: NetLowering {
+                gross,
+                subtractions: Vec::new(),
+                taken_as_applied: Vec::new(),
+                root: gross,
+            },
+            local_root: gross,
+            to_world: None,
+            host_frame: false,
         }));
     }
-    // The host's frame when every opening shares a placement chain with the
-    // host, else world coordinates as before (#388).
+    // The host's frame when it has no openings (#655) or every opening shares
+    // a placement chain with it, else world coordinates (#388).
     let Some(frame) = NetFrame::for_host(session, product, &voidings)? else {
         return Ok(None);
     };
     let to_world = frame.to_world();
+    let host_frame = matches!(frame, NetFrame::Host { .. });
     let Some(local_gross) = frame.lower_host(session, product)? else {
         return Ok(None);
     };
+    let mut local_root = local_gross;
     let gross = place(session, local_gross, to_world, product)?;
 
     // Split lazily: a host whose openings are all taken as applied has
@@ -296,37 +437,15 @@ pub fn lower_product_net_with(
             opening: voiding.opening,
             cause: Box::new(cause),
         };
-        if voiding.opening == product {
-            // A host voiding itself would subtract to nothing. That is a broken
-            // relation, not a request for an empty solid.
-            return Err(refuse(degenerate(
-                session,
-                voiding.relation,
-                "IfcRelVoidsElement names the same element as host and opening",
-            )));
-        }
-        let body = match frame.lower_opening(session, voiding.opening) {
-            Ok(Some(body)) => body,
-            Ok(None) => {
-                if options.reference_only_openings == ReferenceOnlyOpenings::TakeAsApplied
-                    && reference_only_opening(session.model(), voiding.opening).map_err(refuse)?
-                {
-                    taken_as_applied.push(TakenAsApplied {
-                        opening: voiding.opening,
-                        relation: voiding.relation,
-                        reason: AppliedReason::ReferenceRepresentationOnly,
-                    });
-                    continue;
-                }
-                return Err(refuse(degenerate(
-                    session,
-                    voiding.opening,
-                    "the opening has no Body representation, so there is nothing to subtract",
-                )));
-            }
-            Err(error) => return Err(refuse(error)),
+        let Some((body, tools)) = opening_tools(session, &frame, product, &voiding, options)?
+        else {
+            taken_as_applied.push(TakenAsApplied {
+                opening: voiding.opening,
+                relation: voiding.relation,
+                reason: AppliedReason::ReferenceRepresentationOnly,
+            });
+            continue;
         };
-        let tools = solid_parts(session, body, voiding.opening).map_err(refuse)?;
         let heads = match &mut heads {
             Some(heads) => heads,
             None => heads.insert(solid_parts(session, local_gross, product)?),
@@ -352,6 +471,7 @@ pub fn lower_product_net_with(
                 .node_for(voiding.relation, GeometryNode::Collection(heads.clone()))
                 .map_err(refuse)?,
         };
+        local_root = result;
         subtractions.push(Subtraction {
             opening: voiding.opening,
             relation: voiding.relation,
@@ -361,12 +481,62 @@ pub fn lower_product_net_with(
     }
 
     let root = subtractions.last().map_or(gross, |step| step.result);
-    Ok(Some(NetLowering {
-        gross,
-        subtractions,
-        taken_as_applied,
-        root,
+    Ok(Some(NetInner {
+        net: NetLowering {
+            gross,
+            subtractions,
+            taken_as_applied,
+            root,
+        },
+        local_root,
+        to_world,
+        host_frame,
     }))
+}
+
+/// The body of the opening `voiding` names, lowered in `frame`, and its solid
+/// parts; `None` when `options` take the opening as already applied.
+///
+/// Every refusal is [`GeometryError::OpeningNotSubtracted`] naming it.
+fn opening_tools(
+    session: &mut LoweringSession<'_>,
+    frame: &NetFrame,
+    product: EntityId,
+    voiding: &Voiding,
+    options: NetOptions,
+) -> GeometryResult<Option<(NodeId, Vec<NodeId>)>> {
+    let refuse = |cause: GeometryError| GeometryError::OpeningNotSubtracted {
+        host: product,
+        opening: voiding.opening,
+        cause: Box::new(cause),
+    };
+    if voiding.opening == product {
+        // A host voiding itself would subtract to nothing. That is a broken
+        // relation, not a request for an empty solid.
+        return Err(refuse(degenerate(
+            session,
+            voiding.relation,
+            "IfcRelVoidsElement names the same element as host and opening",
+        )));
+    }
+    let body = match frame.lower_opening(session, voiding.opening) {
+        Ok(Some(body)) => body,
+        Ok(None) => {
+            if options.reference_only_openings == ReferenceOnlyOpenings::TakeAsApplied
+                && reference_only_opening(session.model(), voiding.opening).map_err(refuse)?
+            {
+                return Ok(None);
+            }
+            return Err(refuse(degenerate(
+                session,
+                voiding.opening,
+                "the opening has no Body representation, so there is nothing to subtract",
+            )));
+        }
+        Err(error) => return Err(refuse(error)),
+    };
+    let tools = solid_parts(session, body, voiding.opening).map_err(refuse)?;
+    Ok(Some((body, tools)))
 }
 
 /// Is `opening` an `IfcOpeningElement` whose every representation is
@@ -428,7 +598,7 @@ const REFERENCE: &str = "Reference";
 /// Anything else (a curve, a surface, an open shell lowered as a surface
 /// model) bounds no volume, so it is refused naming `owner` rather than
 /// dropped: dropping part of a body would under-cut or over-report.
-fn solid_parts(
+pub(crate) fn solid_parts(
     session: &mut LoweringSession<'_>,
     root: NodeId,
     owner: EntityId,
@@ -502,7 +672,7 @@ fn ends_in_solid(session: &LoweringSession<'_>, mut node: NodeId) -> bool {
 }
 
 /// `node` under `outer`, or `node` itself when there is no outer transform.
-fn place(
+pub(crate) fn place(
     session: &mut LoweringSession<'_>,
     node: NodeId,
     outer: Option<Transform3>,
@@ -520,14 +690,21 @@ fn place(
     }
 }
 
-fn degenerate(session: &LoweringSession<'_>, entity: EntityId, detail: &str) -> GeometryError {
-    let type_name = session
+fn type_name_of(session: &LoweringSession<'_>, entity: EntityId) -> String {
+    session
         .model()
         .get(entity)
-        .map_or_else(String::new, |e| e.type_name.to_string());
+        .map_or_else(String::new, |e| e.type_name.to_string())
+}
+
+pub(crate) fn degenerate(
+    session: &LoweringSession<'_>,
+    entity: EntityId,
+    detail: &str,
+) -> GeometryError {
     GeometryError::Degenerate {
         entity,
-        type_name,
+        type_name: type_name_of(session, entity),
         detail: detail.to_string(),
     }
 }

@@ -141,6 +141,31 @@ static int capabilities(void) {
   CHECK(nodes[1].kind == OPENBIM_IFC_KIND_LIST && nodes[1].child_count == 7,
         "a finding has seven fields");
 
+  /* Validation with EXPRESS rules: the text must fit the declared release.
+   * The schemas are not bundled, so only the refusals run here. */
+  static const char WRONG_RELEASE[] = "SCHEMA IFC2X3; END_SCHEMA;";
+  static const char NOT_EXPRESS[] = "SCHEMA IFC4; ENTITY ; END_SCHEMA;";
+  OpenbimIfcExpressValidationSummary express_summary;
+  memset(&express_summary, 0, sizeof express_summary);
+  size_t express_need = 0;
+  char express_code[32];
+  CHECK(openbim_ifc_v0_1_model_validate_express(
+            model, (const uint8_t *)WRONG_RELEASE, strlen(WRONG_RELEASE), 0,
+            &express_summary, NULL, 0, &node_count, NULL, 0, &string_len) ==
+            OPENBIM_IFC_STATUS_EXPRESS_MISMATCH,
+        "EXPRESS text of another release is refused");
+  OK(openbim_ifc_v0_1_last_error_code(model, (uint8_t *)express_code,
+                                      sizeof express_code, &express_need));
+  CHECK(strcmp(express_code, "express-mismatch") == 0, "express-mismatch code");
+  CHECK(openbim_ifc_v0_1_model_validate_express(
+            model, (const uint8_t *)NOT_EXPRESS, strlen(NOT_EXPRESS), 0,
+            &express_summary, NULL, 0, &node_count, NULL, 0, &string_len) ==
+            OPENBIM_IFC_STATUS_INVALID_EXPRESS,
+        "EXPRESS text that does not parse is refused");
+  OK(openbim_ifc_v0_1_last_error_code(model, (uint8_t *)express_code,
+                                      sizeof express_code, &express_need));
+  CHECK(strcmp(express_code, "invalid-express") == 0, "invalid-express code");
+
   /* ifcXML: native layout out and back; an unknown profile is refused. */
   size_t need = 0;
   CHECK(openbim_ifc_v0_1_model_write_ifcxml(model, NULL, 0, NULL, 0, &need) ==
@@ -1044,19 +1069,22 @@ static int geometry(void) {
     CHECK(count == 1 && nodes[1].child_count == 10, "one ProductMesh record");
     /* id, global id, type, transform (17 nodes), vertex and triangle
      * counts, refusal, then colour: red, green, blue, transparency,
-     * source, source entity, surface style; colour refusal (#449); and
-     * closure (#458). */
+     * source, source entity, surface style, source materials (#603);
+     * colour refusal (#449); and closure (#458). */
     CHECK(nodes[24].kind == OPENBIM_IFC_KIND_NULL, "no refusal");
-    CHECK(nodes[25].kind == OPENBIM_IFC_KIND_LIST && nodes[25].child_count == 7,
+    CHECK(nodes[25].kind == OPENBIM_IFC_KIND_LIST && nodes[25].child_count == 8,
           "a SurfaceColour record");
     CHECK(nodes[26].real_value == 0.8 && nodes[29].real_value == 0.25,
           "red, a quarter transparent");
     CHECK(nodes[30].str_len == 8 && memcmp(strings + nodes[30].str_offset, "material", 8) == 0,
           "from the material");
     CHECK(nodes[31].kind == OPENBIM_IFC_KIND_REF && nodes[31].int_value == 18, "the material");
-    CHECK(nodes[33].kind == OPENBIM_IFC_KIND_NULL, "no colour refusal");
-    CHECK(nodes[34].kind == OPENBIM_IFC_KIND_TEXT && nodes[34].str_len == 5 &&
-              memcmp(strings + nodes[34].str_offset, "solid", 5) == 0,
+    CHECK(nodes[32].kind == OPENBIM_IFC_KIND_REF, "the surface style");
+    CHECK(nodes[33].kind == OPENBIM_IFC_KIND_LIST && nodes[33].child_count == 0,
+          "no source materials");
+    CHECK(nodes[34].kind == OPENBIM_IFC_KIND_NULL, "no colour refusal");
+    CHECK(nodes[35].kind == OPENBIM_IFC_KIND_TEXT && nodes[35].str_len == 5 &&
+              memcmp(strings + nodes[35].str_offset, "solid", 5) == 0,
           "a solid");
     size_t need = 0;
     CHECK(openbim_ifc_v0_1_meshes_indices(meshes, 0, NULL, 0, &need) ==
@@ -1131,6 +1159,69 @@ static int geometry(void) {
   if (graphs_enabled) failed |= documented_graph(model);
   OK(openbim_ifc_v0_1_model_destroy(model));
   return failed;
+}
+
+/* Undo and redo (#465): off by default, one entry per mutating call, and a
+ * size query or a short buffer applies nothing. Returns 0 on success. */
+static int history(void) {
+  OpenbimIfcModel model = 0;
+  OK(openbim_ifc_v0_1_model_parse((const uint8_t *)FILE_TEXT,
+                                  strlen(FILE_TEXT), &model, NULL, 0));
+  size_t nodes = 0, strings = 0, count = 0;
+  char code[32];
+  size_t code_len = 0;
+  CHECK(openbim_ifc_v0_1_model_undo(model, NULL, 0, &nodes, NULL, 0,
+                                    &strings) ==
+            OPENBIM_IFC_STATUS_HISTORY_EMPTY,
+        "nothing to undo while history is off");
+  OK(openbim_ifc_v0_1_last_error_code(model, (uint8_t *)code, sizeof code,
+                                      &code_len));
+  CHECK(strcmp(code, "history-empty") == 0, "history-empty code");
+
+  OK(openbim_ifc_v0_1_model_set_history_limit(model, 4));
+  OpenbimIfcHistoryState state;
+  OK(openbim_ifc_v0_1_model_history(model, &state));
+  CHECK(state.limit == 4 && state.undo == 0 && state.redo == 0, "empty history");
+  OK(openbim_ifc_v0_1_entity_remove(model, 2));
+  OK(openbim_ifc_v0_1_model_len(model, &count));
+  CHECK(count == 1, "the entity is removed");
+  OK(openbim_ifc_v0_1_model_history(model, &state));
+  CHECK(state.undo == 1 && state.redo == 0, "one undo entry");
+
+  CHECK(openbim_ifc_v0_1_model_undo(model, NULL, 0, &nodes, NULL, 0,
+                                    &strings) ==
+            OPENBIM_IFC_STATUS_BUFFER_TOO_SMALL,
+        "a size query reports the change");
+  OK(openbim_ifc_v0_1_model_len(model, &count));
+  CHECK(count == 1, "a size query applies nothing");
+
+  OpenbimIfcValueNode *node_buffer =
+      (OpenbimIfcValueNode *)malloc(nodes * sizeof *node_buffer);
+  uint8_t *string_buffer = (uint8_t *)malloc(strings + 1);
+  CHECK(node_buffer != NULL && string_buffer != NULL, "allocation");
+  OK(openbim_ifc_v0_1_model_undo(model, node_buffer, nodes, &nodes,
+                                 string_buffer, strings, &strings));
+  free(node_buffer);
+  free(string_buffer);
+  OK(openbim_ifc_v0_1_model_len(model, &count));
+  CHECK(count == 2, "undo restores the entity");
+  OK(openbim_ifc_v0_1_model_history(model, &state));
+  CHECK(state.undo == 0 && state.redo == 1, "one redo entry");
+
+  node_buffer = (OpenbimIfcValueNode *)malloc(nodes * sizeof *node_buffer);
+  string_buffer = (uint8_t *)malloc(strings + 1);
+  CHECK(node_buffer != NULL && string_buffer != NULL, "allocation");
+  OK(openbim_ifc_v0_1_model_redo(model, node_buffer, nodes, &nodes,
+                                 string_buffer, strings, &strings));
+  free(node_buffer);
+  free(string_buffer);
+  OK(openbim_ifc_v0_1_model_len(model, &count));
+  CHECK(count == 1, "redo removes it again");
+  OK(openbim_ifc_v0_1_model_clear_history(model));
+  OK(openbim_ifc_v0_1_model_history(model, &state));
+  CHECK(state.limit == 4 && state.undo == 0 && state.redo == 0, "cleared");
+  OK(openbim_ifc_v0_1_model_destroy(model));
+  return 0;
 }
 
 int main(void) {
@@ -1283,6 +1374,7 @@ int main(void) {
   CHECK(property_edits() == 0, "property sets are written from C");
   CHECK(named_attributes() == 0, "attributes are read and written by name from C");
   CHECK(authoring() == 0, "a model is built from nothing from C");
+  CHECK(history() == 0, "changes are undone and redone from C");
 
   size_t live = 1;
   OK(openbim_ifc_v0_1_live_models(&live));

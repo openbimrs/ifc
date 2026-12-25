@@ -252,7 +252,9 @@ fn assert_near(actual: [f64; 3], expected: [f64; 3], what: &str) {
 /// Twice the area of each triangle, summed and halved.
 fn area(mesh: &ifc_geometry::compile::TriMesh) -> f64 {
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
             let (u, v) = (b - a, c - a);
@@ -698,7 +700,15 @@ fn an_offset_of_an_offset_is_refused_by_name() {
 
 #[test]
 fn representation_purposes_round_trip_their_names() {
-    for name in ["Body", "Plan", "Axis", "FootPrint", "Annotation", "Surface"] {
+    for name in [
+        "Body",
+        "Plan",
+        "Axis",
+        "FootPrint",
+        "Annotation",
+        "Surface",
+        "Reference",
+    ] {
         let purpose = RepresentationPurpose::from_name(name).expect(name);
         assert_eq!(purpose.name(), name);
     }

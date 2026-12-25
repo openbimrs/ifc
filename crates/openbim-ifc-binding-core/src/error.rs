@@ -102,6 +102,22 @@ pub enum BindingError {
     /// A by-name attribute write (#462) named an `INVERSE` attribute of the
     /// entity's type: it holds no slot; write the referencing attribute.
     InverseAttribute(String),
+    /// EXPRESS rule text (#538) that does not fit the model's declared
+    /// release: it declares another schema, or disagrees with the release's
+    /// tables about an entity's attributes.
+    ExpressMismatch(String),
+    /// EXPRESS rule text (#538) that does not parse, or whose rules use a
+    /// name that binds to nothing.
+    InvalidExpress(String),
+    /// An undo or redo (#465) with nothing to step through: history is off
+    /// (limit `0`), or that stack is empty.
+    HistoryEmpty(String),
+    /// An undo or redo (#465) after the model changed outside the history;
+    /// the held entries no longer describe it, so nothing was changed.
+    HistoryStale(String),
+    /// A patch (#708) was made from another version than the model it is
+    /// applied to; the receiver needs the whole file, or the patches between.
+    PatchMismatch(String),
 }
 
 impl BindingError {
@@ -133,6 +149,11 @@ impl BindingError {
             Self::AmbiguousValue(_) => "ambiguous-value",
             Self::InverseAttribute(_) => "inverse-attribute",
             Self::InvalidSelector { .. } => "invalid-selector",
+            Self::ExpressMismatch(_) => "express-mismatch",
+            Self::InvalidExpress(_) => "invalid-express",
+            Self::HistoryEmpty(_) => "history-empty",
+            Self::HistoryStale(_) => "history-stale",
+            Self::PatchMismatch(_) => "patch-mismatch",
         }
     }
 
@@ -192,6 +213,11 @@ impl fmt::Display for BindingError {
                 span.0, span.1
             ),
             Self::InverseAttribute(detail) => write!(f, "inverse attribute: {detail}"),
+            Self::ExpressMismatch(detail) => write!(f, "EXPRESS mismatch: {detail}"),
+            Self::InvalidExpress(detail) => write!(f, "invalid EXPRESS: {detail}"),
+            Self::HistoryEmpty(detail) => write!(f, "history empty: {detail}"),
+            Self::HistoryStale(detail) => write!(f, "history stale: {detail}"),
+            Self::PatchMismatch(detail) => write!(f, "patch mismatch: {detail}"),
         }
     }
 }
@@ -232,6 +258,11 @@ mod tests {
         "ambiguous-value",
         "invalid-selector",
         "inverse-attribute",
+        "express-mismatch",
+        "invalid-express",
+        "history-empty",
+        "history-stale",
+        "patch-mismatch",
     ];
 
     /// One value of every variant, in declaration order.
@@ -265,6 +296,11 @@ mod tests {
                 span: (0, 0),
             },
             BindingError::InverseAttribute(String::new()),
+            BindingError::ExpressMismatch(String::new()),
+            BindingError::InvalidExpress(String::new()),
+            BindingError::HistoryEmpty(String::new()),
+            BindingError::HistoryStale(String::new()),
+            BindingError::PatchMismatch(String::new()),
         ];
         // Exhaustive on purpose: a new variant does not compile until it is
         // listed above, so its code cannot escape the snapshot.
@@ -294,7 +330,12 @@ mod tests {
                 | BindingError::TypeMismatch(_)
                 | BindingError::AmbiguousValue(_)
                 | BindingError::InvalidSelector { .. }
-                | BindingError::InverseAttribute(_) => {}
+                | BindingError::InverseAttribute(_)
+                | BindingError::ExpressMismatch(_)
+                | BindingError::InvalidExpress(_)
+                | BindingError::HistoryEmpty(_)
+                | BindingError::HistoryStale(_)
+                | BindingError::PatchMismatch(_) => {}
             }
         }
         all

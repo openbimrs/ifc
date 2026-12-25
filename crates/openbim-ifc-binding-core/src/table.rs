@@ -149,7 +149,7 @@ fn options(key: Option<&str>, null: &str) -> Result<SheetOptions, BindingError> 
     Ok(options)
 }
 
-fn format_error(error: SheetFormatError) -> BindingError {
+pub(crate) fn format_error(error: SheetFormatError) -> BindingError {
     match error {
         SheetFormatError::FeatureDisabled(feature) => BindingError::FeatureDisabled(feature),
         SheetFormatError::TooLarge(detail) => BindingError::Unsupported(detail),
@@ -202,7 +202,9 @@ impl IfcModel {
     ///
     /// Refused with `invalid-value` for an unknown format or key name,
     /// `parse` for bytes that are no table of the format,
-    /// `feature-disabled` for XLSX in a build without `sheet-xlsx`, and
+    /// `feature-disabled` for XLSX in a build without `sheet-xlsx`,
+    /// `unsupported` when the build or host has no random source for the
+    /// seed (as [`crate::relations::new_guid`]; checked first), and
     /// `unsupported-schema`; every refusal of the table's header, rows and
     /// cells is in [`TableImport::refusals`].
     pub fn import_table(
@@ -212,6 +214,25 @@ impl IfcModel {
         key: Option<&str>,
         null: &str,
         dry_run: bool,
+    ) -> Result<TableImport, BindingError> {
+        let seed = crate::relations::fresh_seed()?;
+        self.tracked(|this| this.import_table_seeded(data, format_name, key, null, dry_run, seed))
+    }
+
+    /// [`Self::import_table`]
+    /// with the seed the `GlobalId`s of new sets and relationships derive
+    /// from: a host with entropy of its own (the browser) passes it. The
+    /// seed names the batch: a fixed seed reproduces its `GlobalId`s, also
+    /// after a write/read cycle; reusing it where the model holds one it
+    /// derives is refused (`invalid-value`).
+    pub fn import_table_seeded(
+        &mut self,
+        data: &[u8],
+        format_name: &str,
+        key: Option<&str>,
+        null: &str,
+        dry_run: bool,
+        seed: u128,
     ) -> Result<TableImport, BindingError> {
         let format = format(format_name)?;
         let options = options(key, null)?;
@@ -237,8 +258,12 @@ impl IfcModel {
             Err(other) => return Err(format_error(other)),
         };
         let schema = self.declared_schema()?;
-        let planned =
-            sheet::plan_import(&SelectorIndex::new(&self.inner, schema), &table, &options);
+        let planned = sheet::plan_import(
+            &SelectorIndex::new(&self.inner, schema),
+            &table,
+            &options,
+            seed,
+        );
         let plan = match planned {
             Ok(plan) => plan,
             Err(refused) => {
@@ -274,7 +299,7 @@ impl IfcModel {
                 refusals: Vec::new(),
             });
         }
-        match plan.commit(&mut self.inner) {
+        match self.tracked(|this| plan.commit(&mut this.inner)) {
             Ok(_) => Ok(TableImport {
                 applied: true,
                 changes,

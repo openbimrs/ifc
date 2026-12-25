@@ -50,7 +50,13 @@ let edited = Sheet::read(
     csv.replace("17,Wall A,", "17,Wall A1,").as_bytes(),
     SheetFormat::Csv,
 );
-let plan = plan_import(&index, &edited.unwrap(), &options).expect("no refusal");
+let plan = plan_import(
+    &index,
+    &edited.unwrap(),
+    &options,
+    ifc::fresh_seed().unwrap(),
+)
+.expect("no refusal");
 for cell in &plan.changes {
     let (before, after) = (&cell.change.before, &cell.change.after);
     println!("row {} {}: {before:?} -> {after:?}", cell.row, cell.path);
@@ -114,6 +120,11 @@ text to tell the two apart.
   without touching the model, and committing it later is refused if the
   model changed in between.
 
+Numbers are read in the model's units, as an export writes them. For a table
+that states SI values, use `SheetOptions::with_si` or `import-table --si`: each
+number is converted into the unit that applies to its cell. Do not import an
+unchanged export that way, since its numbers are not SI.
+
 ## Formats
 
 CSV follows RFC 4180: UTF-8 (a leading byte-order mark is accepted),
@@ -131,8 +142,9 @@ spreadsheet application; the header row is bold, frozen and filterable.
 Reading takes the first worksheet from cell A1: a number typed into a cell
 reads as the shortest decimal of its value, a boolean as `TRUE` or `FALSE`,
 and a date, a duration or an error cell is refused by row and column. The
-command line, Python, C and .NET carry XLSX; the npm package leaves it out
-for size and refuses it with `feature-disabled`. ODS is not supported.
+command line, Python, C and .NET carry XLSX, and so does the npm entry
+`@openbim/ifc/mesh`; the default npm entry leaves it out for size and refuses
+it with `feature-disabled`. ODS is not supported.
 
 ## Compared with IfcOpenShell's ifccsv
 

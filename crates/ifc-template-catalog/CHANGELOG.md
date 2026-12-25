@@ -12,6 +12,60 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-25
+
+### Added (#628)
+
+- `PatchOperation::NameEnumeration`: names an enumeration published without a name; refused when the property is not enumerated or already names one.
+- The corrected IFC4 ADD2 TC1 profile names the enumerations of the 35 properties whose PSD XML has an empty `<EnumList />` (`Pset_BeamCommon.Status`: `PEnum_ElementStatus`), from the specification's own page of each set. The official snapshot is unchanged.
+
+Semver: minor (additive).
+
+## [0.4.5] - 2026-11-09
+
+Semver: minor (new `PatchOperation` and `PatchError` variants).
+
+### Added
+
+- `PatchOperation::ReplaceQuantityKind` and `PatchOperation::ReplacePropertyKind` replace the kind of one named member and fail as stale unless the member currently has the `expected` kind. `PatchError` gains `NotAQuantitySet` and `UnknownMember`.
+
+### Fixed (#553)
+
+- The corrected profiles declare `Qto_BuildingElementProxyQuantities.NetSurfaceArea` an area and `.NetVolume` a volume (IFC4 ADD2 TC1 and IFC4X3 ADD2; patches NEH-IFC4-QTO-0002..0003, NEH-IFC4X3-QTO-0012..0013). The source PSD XML declares both `Q_COUNT`, so ArchiCAD's `IfcQuantityVolume` and `IfcQuantityArea` drew a member-type warning.
+- The IFC4X3 corrected profile declares `ProcessItem` of `Pset_CargoCommon` and `Pset_ProcessCapacity` an enumerated value of `PEnum_ProcessItem` (TEU, CGT, BARREL, TONNE, PASSENGER, VEHICLE) instead of a single value (patches NEH-IFC4X3-PSD-0006..0007). The official snapshots are unchanged.
+
+## [0.4.4] - 2026-11-03
+
+### Fixed
+
+- The corrected profiles give `Pset_ElementAssemblyCommon`, `Pset_CivilElementCommon`, `Pset_SpatialZoneCommon` (IFC4, IFC4X3), `Pset_MarineFacilityTransportation` and 11 IFC4X3 `Qto_*` sets the applicable entity their published XML omits (patches NEH-IFC4-PSD-0001..0003, NEH-IFC4X3-PSD-0002..0005, NEH-IFC4X3-QTO-0001..0011, #622). `Pset_ElectricFlowStorageDevicePHistory` stays empty because no buildingSMART source names its entity. The official snapshots, container and TSV exports are unchanged; the TSVs still show the published empty `applicable_entity`.
+
+## [0.4.3] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.4.2] - 2026-10-28
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later AND CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.4.1] - 2026-10-27
+
+### Fixed (#537)
+
+- The XML importer trims `DataType@type` and `reftype`: about 100 IFC2X3
+  entries (`IfcBoolean `) and one IFC4X3 entry (`IfcDuration `) carried
+  trailing spaces and so named no type. The embedded container, the IFC2X3
+  and IFC4X3 snapshot pins and TSV exports are regenerated from the
+  pinned sources (source digests unchanged).
+
+Semver: patch.
+
 ## [0.4.0] - 2026-10-04
 
 ### Changed (#317)
@@ -97,7 +151,13 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-template-catalog-v0.4.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-template-catalog-v0.4.6...HEAD
+[0.4.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.6
+[0.4.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.5
+[0.4.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.4
+[0.4.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.3
+[0.4.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.2
+[0.4.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.1
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.4.0
 [0.3.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.3.1
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-template-catalog-v0.3.0

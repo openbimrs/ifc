@@ -153,6 +153,36 @@ public sealed unsafe class IfcModel : IDisposable
         });
     }
 
+    /// <summary>The change from <paramref name="earlier"/>, an earlier version of this model or any other, to this model (#708), for <see cref="ApplyPatch"/> on another copy of it.</summary>
+    /// <param name="earlier">The version the patch will apply to.</param>
+    /// <param name="touchedOnly">Recognise that version only by the records the patch replaces or removes, the header and the number of entities: cheaper, and a copy that differs elsewhere goes unnoticed.</param>
+    public byte[] PatchFrom(IfcModel earlier, bool touchedOnly = false)
+    {
+        if (earlier is null)
+        {
+            throw new ArgumentNullException(nameof(earlier));
+        }
+        using var lease = handle.Acquire();
+        using var other = earlier.handle.Acquire();
+        var (m, b) = (lease.Model, other.Model);
+        return Bytes(m, (buffer, capacity, required) => NativeMethods.openbim_ifc_v0_1_model_patch_from(m, b, touchedOnly ? 1u : 0u, buffer, capacity, required));
+    }
+
+    /// <summary>Turn this copy of the version a patch was made from into the version it leads to: both then write the same file (#708). One undo entry while history is on.</summary>
+    /// <remarks>Throws <c>patch-mismatch</c> when this model is another version, in which case the whole file is needed, and <c>parse</c> for bytes that are no patch; the model is unchanged then.</remarks>
+    public void ApplyPatch(byte[] patch)
+    {
+        if (patch is null)
+        {
+            throw new ArgumentNullException(nameof(patch));
+        }
+        using var lease = handle.Acquire();
+        fixed (byte* bytes = patch)
+        {
+            Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_apply_patch(lease.Model, bytes, (nuint)patch.Length));
+        }
+    }
+
     /// <summary>The STEP file header; assign a changed copy (<c>with</c>) to replace it.</summary>
     public Header Header
     {
@@ -229,6 +259,41 @@ public sealed unsafe class IfcModel : IDisposable
             RecordDecoder.DecodeList<ValidationFinding>(findings));
     }
 
+    /// <summary>Validate with the EXPRESS rules of the declared release, read from <paramref name="express"/>, the text of that release's <c>.exp</c> file, which the caller supplies (the schemas are CC BY-ND and not bundled). Every WHERE, type and global rule is evaluated; <see cref="ValidationReport.Indeterminate"/> counts the rules that evaluated to UNKNOWN. The text is parsed on every call. Refuses with <c>express-mismatch</c> text that declares another schema than the model's or disagrees with the release's tables, and with <c>invalid-express</c> text that does not parse. <paramref name="maxFindings"/> caps the report (default 10,000).</summary>
+    public ValidationReport ValidateExpress(string express, int? maxFindings = null)
+    {
+        var text = Calls.Encode(express);
+        if (maxFindings is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxFindings), "a finding budget is positive");
+        }
+        var max = (nuint)(maxFindings ?? 0);
+        var summary = new NativeExpressValidationSummary[1];
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        var findings = Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            // An empty array pins to a null pointer; the C ABI accepts that for length 0.
+            fixed (byte* source = text)
+            fixed (NativeExpressValidationSummary* counts = summary)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_validate_express(m, source, (nuint)text.Length, max, counts, n, nc, nr, s, sc, sr);
+            }
+        }).One();
+        var c = summary[0];
+        return new ValidationReport(
+            c.Conformant != 0,
+            c.Truncated != 0,
+            (long)c.Errors,
+            (long)c.EvaluationErrors,
+            (long)c.Warnings,
+            (long)c.Unsupported,
+            RecordDecoder.DecodeList<ValidationFinding>(findings))
+        {
+            Indeterminate = (long)c.Indeterminate,
+        };
+    }
+
     /// <summary>Products no viewer will draw, with a stable reason, in id order.</summary>
     public IReadOnlyList<UnreachableProduct> UnreachableProducts()
     {
@@ -262,7 +327,28 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
-    /// <summary>Each product's Body as Axiolid's neutral geometry graph (#367), for <paramref name="ids"/> or, when null, every product with a shape, in id order, encoded as <paramref name="encoding"/> in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips).</summary>
+    /// <summary>What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for <paramref name="ids"/> or, when null, every product with a shape, in id order; <paramref name="net"/> leaves out the openings.</summary>
+    /// <remarks>Not the <c>Qto_*</c> quantities the file states. A product that cannot be measured is a record with a typed <see cref="OpenBim.Ifc.ProductMeasures.Refusal"/>, not an exception. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    public IReadOnlyList<ProductMeasures> ProductMeasures(IReadOnlyList<ulong>? ids = null, bool net = false)
+    {
+        var selection = ids?.ToArray();
+        if (selection is { Length: 0 })
+        {
+            return Array.Empty<ProductMeasures>();
+        }
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<ProductMeasures>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            fixed (ulong* p = selection)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_product_measures(m, p, (nuint)(selection?.Length ?? 0), net ? 1u : 0u, &count, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>Each product's Body as Axiolid's neutral geometry graph (#367), for <paramref name="ids"/> or, when null, every product with a shape, in id order, encoded as <paramref name="encoding"/> in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface).</summary>
     /// <remarks>Exact (extrusions, sweeps, B-splines, unevaluated booleans), in world coordinates, metres, for a host's own kernel. A product that cannot be lowered has a typed <see cref="OpenBim.Ifc.ProductGeometry.Refusal"/>. Needs a native library built with the <c>graph</c> feature; the packaged one throws <see cref="IfcException"/> with code <c>feature-disabled</c>.</remarks>
     public IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)
     {
@@ -327,10 +413,18 @@ public sealed unsafe class IfcModel : IDisposable
     /// <remarks>A product that cannot be meshed has a typed <see cref="ProductMesh.Refusal"/>. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <see cref="IfcException"/> with code <c>feature-disabled</c>.</remarks>
     public IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids = null) => ProductMeshes(ids, "Body");
 
-    /// <summary>The surfaces and solids of each product's <paramref name="representation"/> as one mesh (#458): <c>Body</c> as <see cref="ProductMeshes(IReadOnlyList{ulong})"/>, or <c>Surface</c>, <c>Plan</c>, <c>Axis</c>, <c>FootPrint</c>, <c>Annotation</c>.</summary>
+    /// <summary>The surfaces and solids of each product's <paramref name="representation"/> as one mesh (#458): <c>Body</c> as <see cref="ProductMeshes(IReadOnlyList{ulong})"/>, or <c>Surface</c>, <c>Plan</c>, <c>Axis</c>, <c>FootPrint</c>, <c>Annotation</c>, <c>Reference</c>.</summary>
     /// <remarks>Curves are left to <see cref="ProductCurves(IReadOnlyList{ulong}, string)"/>; <see cref="ProductMesh.Closure"/> says <c>solid</c> or <c>surface</c>. A product without the representation, or with curves only, has an empty mesh and no refusal; only a Body mesh carries a colour. Throws <c>invalid-value</c> for another name, and <c>feature-disabled</c> as the Body call does.</remarks>
     public IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)
+        => ProductMeshes(ids, representation, Array.Empty<string>());
+
+    /// <summary><see cref="ProductMeshes(IReadOnlyList{ulong}, string)"/> from the representation contexts <paramref name="contexts"/> names, best first (#457): <c>#12</c>, <c>ContextType/ContextIdentifier/TargetView</c> with parts left empty or off (<c>Model/Body</c>, <c>/Fine</c>), or <c>*</c> for any; none is the first Body authored.</summary>
+    /// <remarks>A product without the representation in any of them has an empty mesh and no refusal. Throws <c>invalid-value</c> for another text.</remarks>
+    public IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation, IReadOnlyList<string> contexts)
     {
+        var filters = (contexts ?? throw new ArgumentNullException(nameof(contexts))).Select(Calls.Encode).ToArray();
+        var lengths = filters.Select(filter => (nuint)filter.Length).ToArray();
+        var filterBytes = filters.SelectMany(filter => filter).ToArray();
         var name = Calls.Encode(representation ?? throw new ArgumentNullException(nameof(representation)));
         var selection = ids?.ToArray();
         if (selection is { Length: 0 })
@@ -343,8 +437,10 @@ public sealed unsafe class IfcModel : IDisposable
             var m = lease.Model;
             fixed (ulong* p = selection)
             fixed (byte* r = name)
+            fixed (byte* f = filterBytes)
+            fixed (nuint* l = lengths)
             {
-                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_meshes_for(m, p, (nuint)(selection?.Length ?? 0), r, (nuint)name.Length, &meshes));
+                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_meshes_in(m, p, (nuint)(selection?.Length ?? 0), r, (nuint)name.Length, f, l, (nuint)lengths.Length, &meshes));
             }
         }
         // A copy for the lambda: a captured local cannot have its address taken.
@@ -375,7 +471,7 @@ public sealed unsafe class IfcModel : IDisposable
     }
 
     /// <summary>The curves of each product's <paramref name="representation"/> as polylines from the reference backend (#458), for <paramref name="ids"/> or, when null, every product with a shape, in id order.</summary>
-    /// <remarks><paramref name="representation"/> is <c>Plan</c> by default (the best drawing curves: <c>Plan</c>, <c>Annotation</c>, <c>FootPrint</c>, then <c>Axis</c>, preferring a <c>PLAN_VIEW</c> context), or <c>Axis</c>, <c>FootPrint</c>, <c>Annotation</c>, <c>Body</c>, <c>Surface</c>; another throws <c>invalid-value</c>. A product whose curves cannot be compiled has a typed <see cref="OpenBim.Ifc.ProductCurves.Refusal"/>: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is <c>unsupported</c>; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in <see cref="OpenBim.Ifc.ProductCurves.Skipped"/>, not refused (#512). Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    /// <remarks><paramref name="representation"/> is <c>Plan</c> by default (the best drawing curves: <c>Plan</c>, <c>Annotation</c>, <c>FootPrint</c>, then <c>Axis</c>, preferring a <c>PLAN_VIEW</c> context), or <c>Axis</c>, <c>FootPrint</c>, <c>Annotation</c>, <c>Body</c>, <c>Surface</c>, <c>Reference</c>; another throws <c>invalid-value</c>. A product whose curves cannot be compiled has a typed <see cref="OpenBim.Ifc.ProductCurves.Refusal"/>: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is <c>unsupported</c>; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in <see cref="OpenBim.Ifc.ProductCurves.Skipped"/>, not refused (#512). Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
     public IReadOnlyList<CurvedProduct> ProductCurves(IReadOnlyList<ulong>? ids = null, string representation = "Plan")
     {
         var name = Calls.Encode(representation ?? throw new ArgumentNullException(nameof(representation)));
@@ -419,6 +515,87 @@ public sealed unsafe class IfcModel : IDisposable
         {
             NativeMethods.openbim_ifc_v0_1_curves_destroy(set);
         }
+    }
+
+    /// <summary>The Body of each layered wall, slab or plate as one mesh per material layer (#700), for <paramref name="ids"/> or, when null, every product with a layer set usage and a shape, in id order.</summary>
+    /// <param name="ids">The products, or null.</param>
+    /// <param name="net">Whether the openings that void each product are left out.</param>
+    /// <param name="referenceOnlyApplied">With <paramref name="net"/>, take the Body to carry an opening that states only a <c>Reference</c> shape already, instead of refusing the product. Throws <c>invalid-value</c> without <paramref name="net"/>.</param>
+    /// <remarks>A product that cannot be split has a typed <see cref="OpenBim.Ifc.ProductLayers.Refusal"/> and, when one layer is why, its index in <see cref="OpenBim.Ifc.ProductLayers.RefusedLayer"/>. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    public IReadOnlyList<LayeredProduct> ProductLayerMeshes(IReadOnlyList<ulong>? ids = null, bool net = false, bool referenceOnlyApplied = false)
+    {
+        var flags = (net ? 1u : 0u) | (referenceOnlyApplied ? 2u : 0u);
+        var selection = ids?.ToArray();
+        if (selection is { Length: 0 })
+        {
+            return Array.Empty<LayeredProduct>();
+        }
+        ulong layers;
+        using (var lease = handle.Acquire())
+        {
+            var m = lease.Model;
+            fixed (ulong* p = selection)
+            {
+                Calls.Check(m, NativeMethods.openbim_ifc_v0_1_model_product_layer_meshes(m, p, (nuint)(selection?.Length ?? 0), flags, &layers));
+            }
+        }
+        // A copy for the lambda: a captured local cannot have its address taken.
+        var set = layers;
+        try
+        {
+            var status = Calls.Tape((n, nc, nr, s, sc, sr) =>
+            {
+                nuint count;
+                return NativeMethods.openbim_ifc_v0_1_layers_records(set, &count, n, nc, nr, s, sc, sr);
+            }, out var tape);
+            if (status != IfcStatus.Ok)
+            {
+                throw Calls.Error(status, null);
+            }
+            var records = RecordDecoder.DecodeList<ProductLayers>(tape.One());
+            var result = new LayeredProduct[records.Count];
+            for (var i = 0; i < records.Count; i++)
+            {
+                result[i] = new LayeredProduct(records[i], LayerPositions(set, i), LayerIndices(set, i));
+            }
+            return result;
+        }
+        finally
+        {
+            NativeMethods.openbim_ifc_v0_1_layers_destroy(set);
+        }
+    }
+
+    private static float[] LayerPositions(ulong layers, int index)
+    {
+        nuint need;
+        var status = NativeMethods.openbim_ifc_v0_1_layers_positions(layers, (nuint)index, null, 0, &need);
+        if (status != IfcStatus.Ok && status != IfcStatus.BufferTooSmall)
+        {
+            throw Calls.Error(status, null);
+        }
+        var buffer = new float[checked((int)need)];
+        fixed (float* p = buffer)
+        {
+            status = NativeMethods.openbim_ifc_v0_1_layers_positions(layers, (nuint)index, p, (nuint)buffer.Length, &need);
+        }
+        return status == IfcStatus.Ok ? buffer : throw Calls.Error(status, null);
+    }
+
+    private static uint[] LayerIndices(ulong layers, int index)
+    {
+        nuint need;
+        var status = NativeMethods.openbim_ifc_v0_1_layers_indices(layers, (nuint)index, null, 0, &need);
+        if (status != IfcStatus.Ok && status != IfcStatus.BufferTooSmall)
+        {
+            throw Calls.Error(status, null);
+        }
+        var buffer = new uint[checked((int)need)];
+        fixed (uint* p = buffer)
+        {
+            status = NativeMethods.openbim_ifc_v0_1_layers_indices(layers, (nuint)index, p, (nuint)buffer.Length, &need);
+        }
+        return status == IfcStatus.Ok ? buffer : throw Calls.Error(status, null);
     }
 
     private static float[] CurvePositions(ulong curves, int index)
@@ -541,11 +718,20 @@ public sealed unsafe class IfcModel : IDisposable
     /// declared release and, for a <c>Pset_</c>/<c>Qto_</c> set, its PSD/QTO
     /// catalog template, which the library embeds.
     /// </remarks>
-    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits)
+    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits) => SetProperties(edits, si: false);
+
+    /// <summary><see cref="SetProperties(IEnumerable{PropertyEdit})"/> with numbers read in SI on request.</summary>
+    /// <param name="edits">The edits, in order.</param>
+    /// <param name="si">Read every number as an SI value (metre, square metre, kilogram, kelvin, radian) and convert it into the unit that applies: the property's own, else the project's.</param>
+    public IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits, bool si)
     {
         var list = (edits ?? throw new ArgumentNullException(nameof(edits))).ToList();
         var tape = new TapeWriter();
-        tape.WriteListHead(list.Count);
+        tape.WriteListHead(list.Count + (si ? 1 : 0));
+        if (si)
+        {
+            tape.WriteString(Kind.Enum, "SI");
+        }
         foreach (var edit in list)
         {
             if (edit is null)
@@ -654,6 +840,56 @@ public sealed unsafe class IfcModel : IDisposable
         Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_entity_remove_with_relationships(lease.Model, id));
     }
 
+    /// <summary>Keep at most <paramref name="limit"/> undo entries; 0 (the default) turns history off and drops what is held (#465). While it is on, every method that changes the model is one entry (<see cref="Author"/> is one entry for its whole batch).</summary>
+    public void SetHistoryLimit(int limit)
+    {
+        if (limit < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit), "a history limit is not negative");
+        }
+        using var lease = handle.Acquire();
+        Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_set_history_limit(lease.Model, (nuint)limit));
+    }
+
+    /// <summary>The history bound and how many entries each direction holds.</summary>
+    public HistoryState History
+    {
+        get
+        {
+            var state = new NativeHistoryState[1];
+            using var lease = handle.Acquire();
+            fixed (NativeHistoryState* out_state = state)
+            {
+                Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_history(lease.Model, out_state));
+            }
+            var s = state[0];
+            return new HistoryState(checked((int)s.Limit), checked((int)s.Undo), checked((int)s.Redo));
+        }
+    }
+
+    /// <summary>Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. A size query or a short buffer applies nothing, so the call is safe to retry. Refused with <c>history-empty</c> when there is nothing to undo (also while history is off) and <c>history-stale</c> when the model changed outside the history; the model is unchanged then.</summary>
+    public HistoryChange Undo()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<HistoryChange>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_undo(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>Reverse the last <see cref="Undo"/>. Refused with <c>history-empty</c> when there is nothing to redo and <c>history-stale</c> as <see cref="Undo"/> is.</summary>
+    public HistoryChange Redo()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<HistoryChange>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_redo(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>Drop every undo and redo entry, keeping the limit.</summary>
+    public void ClearHistory()
+    {
+        using var lease = handle.Acquire();
+        Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_clear_history(lease.Model));
+    }
+
     /// <summary>Remove product (or type object) <paramref name="id"/> with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction, keeping what is shared (a property set another object uses, a type's representation maps). With <paramref name="dryRun"/> nothing changes.</summary>
     /// <param name="id">The <c>IfcProduct</c> or <c>IfcTypeObject</c>.</param>
     /// <param name="rebasePlacements">Re-base placements relative to a removed placement onto its parent, composing the transforms, instead of refusing with <c>still-referenced</c>.</param>
@@ -743,6 +979,77 @@ public sealed unsafe class IfcModel : IDisposable
                 return NativeMethods.openbim_ifc_v0_1_model_import_table(m, bytes, (nuint)data.Length, formatCode, keyCode, nullBytes, (nuint)nullText.Length, flags, n, nc, nr, s, sc, sr);
             }
         }).One());
+    }
+
+    /// <summary>Run a tool that takes a whole model (#801) by name with named arguments.</summary>
+    /// <remarks>
+    /// The tools and their arguments: <c>global-ids</c> (<c>all</c>), <c>move</c> (<c>by</c> in metres, <c>turn</c> in degrees), <c>origin</c> (<c>at</c>), <c>context-origin</c> (<c>keep</c>: <c>numbers</c>, <c>positions</c>), <c>absolute-coordinates</c> (<c>beyond</c>), <c>migrate</c> (<c>to</c>: <c>ifc2x3</c>, <c>ifc4</c>, <c>ifc4x3</c>), <c>extract</c> (<c>include</c>, <c>exclude</c>: selectors), <c>merge</c> (<c>separate</c>), <c>split</c>, <c>doctor</c> (<c>fix</c>), <c>cost</c> (<c>item</c>, <c>quantity</c>, <c>on</c>), <c>work</c> (<c>resource</c>), <c>export-costs</c> (<c>schedule</c>, <c>format</c>, <c>quantity</c>, <c>on</c>), <c>import-costs</c> (<c>name</c>, <c>format</c>, <c>predefined_type</c>, <c>decimal_comma</c>), <c>export-plan</c> (<c>schedule</c>, <c>format</c>: <c>msproject</c>, <c>p6</c>), <c>import-plan</c> (<c>created</c>), <c>export-cobie</c> (<c>format</c>, <c>phase</c>, <c>include</c>, <c>attribute_category</c>). Every one takes <c>dry_run</c>.
+    /// Throws <c>invalid-value</c> for an unknown tool or argument, and as the tool refuses; the model is then unchanged.
+    /// </remarks>
+    /// <param name="name">The tool.</param>
+    /// <param name="arguments">Its arguments by name: booleans, numbers, strings and lists of them.</param>
+    /// <param name="data">The table or schedule an import reads.</param>
+    /// <param name="other">Another model, not this one: the one <c>merge</c> joins, or the reference of <c>doctor</c>.</param>
+    public ToolOutcome RunTool(string name, IReadOnlyDictionary<string, object?>? arguments = null, byte[]? data = null, IfcModel? other = null)
+    {
+        var text = Calls.Encode(name);
+        var tape = new TapeWriter();
+        tape.WriteListHead(arguments?.Count ?? 0);
+        foreach (var argument in arguments ?? new Dictionary<string, object?>())
+        {
+            tape.WriteListHead(2);
+            tape.WriteString(Kind.Text, argument.Key);
+            tape.WritePlain(argument.Value);
+        }
+        var nodes = tape.Nodes;
+        var strings = tape.Strings;
+        ulong outcome;
+        using (var lease = handle.Acquire())
+        {
+            var second = other?.handle.Acquire();
+            try
+            {
+                fixed (byte* t = text)
+                fixed (ValueNode* n = nodes)
+                fixed (byte* s = strings)
+                fixed (byte* d = data)
+                {
+                    Calls.Check(lease.Model, NativeMethods.openbim_ifc_v0_1_model_run_tool(lease.Model, t, (nuint)text.Length, n, (nuint)nodes.Length, s, (nuint)strings.Length, d, (nuint)(data?.Length ?? 0), second?.Model ?? 0, &outcome));
+                }
+            }
+            finally
+            {
+                second?.Dispose();
+            }
+        }
+        // A copy for the lambdas: a captured local cannot have its address taken.
+        var set = outcome;
+        try
+        {
+            var status = Calls.Tape((n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_tool_outcome_report(set, n, nc, nr, s, sc, sr), out var filled);
+            if (status != IfcStatus.Ok)
+            {
+                throw Calls.Error(status, null);
+            }
+            var report = RecordDecoder.Decode<ToolReport>(filled.One());
+            var files = new Dictionary<string, byte[]>();
+            for (var i = 0; i < report.Files.Count; i++)
+            {
+                var index = (nuint)i;
+                status = Calls.Bytes((buffer, capacity, required) => NativeMethods.openbim_ifc_v0_1_tool_outcome_file(set, index, buffer, capacity, required), 1 << 16, out var bytes, out var length);
+                if (status != IfcStatus.Ok)
+                {
+                    throw Calls.Error(status, null);
+                }
+                Array.Resize(ref bytes, length);
+                files[report.Files[i]] = bytes;
+            }
+            return new ToolOutcome(report, files);
+        }
+        finally
+        {
+            NativeMethods.openbim_ifc_v0_1_tool_outcome_destroy(set);
+        }
     }
 
     private static uint TableFormat(string format) => (format ?? "").ToLowerInvariant() switch
@@ -905,7 +1212,7 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
-    /// <summary>Write one value (<see cref="SetProperties"/> with one edit); returns the id of the entity holding it.</summary>
+    /// <summary>Write one value (<see cref="SetProperties(IEnumerable{PropertyEdit})"/> with one edit); returns the id of the entity holding it.</summary>
     public ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)
     {
         var setBytes = Calls.Encode(set);
@@ -929,7 +1236,7 @@ public sealed unsafe class IfcModel : IDisposable
         return id;
     }
 
-    /// <summary>Remove one property from <paramref name="obj"/>'s own set (<see cref="SetProperties"/> with one edit).</summary>
+    /// <summary>Remove one property from <paramref name="obj"/>'s own set (<see cref="SetProperties(IEnumerable{PropertyEdit})"/> with one edit).</summary>
     public void RemoveProperty(ulong obj, string set, string name)
     {
         var setBytes = Calls.Encode(set);
@@ -985,6 +1292,200 @@ public sealed unsafe class IfcModel : IDisposable
         using var lease = handle.Acquire();
         var m = lease.Model;
         return RecordDecoder.Decode<Cost>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_cost(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>Every work plan and schedule, task, sequence, calendar and event (#491).</summary>
+    /// <remarks>Dates and durations are as authored: ISO 8601 <see cref="Value.Text"/> in IFC4 and IFC4X3; in IFC2X3 a <see cref="Value.Ref"/> to a date record, and a <see cref="Value.Real"/> in the project's time unit; <see cref="Value.Null"/> when unset.</remarks>
+    public Schedule Schedule()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<Schedule>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_schedule(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>The days from <paramref name="from"/> to <paramref name="to"/> (<c>YYYY-MM-DD</c>, both included) that the <c>IfcWorkCalendar</c> <paramref name="calendar"/> works, with their hours.</summary>
+    /// <remarks>Throws <c>unsupported</c> for a recurrence by count, which the standard does not define, and <c>invalid-model</c> for a calendar that contradicts itself or states no working times.</remarks>
+    public IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)
+    {
+        var first = Calls.Encode(from ?? throw new ArgumentNullException(nameof(from)));
+        var last = Calls.Encode(to ?? throw new ArgumentNullException(nameof(to)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<WorkingDay>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            fixed (byte* f = first)
+            fixed (byte* t = last)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_working_days(m, calendar, f, (nuint)first.Length, t, (nuint)last.Length, &count, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>The <paramref name="days"/>-th working day after <paramref name="date"/>, before it when negative; throws <c>out-of-range</c> when 100 years go by without another one.</summary>
+    public string OffsetWorkingDays(ulong calendar, string date, long days)
+    {
+        var start = Calls.Encode(date ?? throw new ArgumentNullException(nameof(date)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        var text = Bytes(m, (buffer, capacity, required) =>
+        {
+            fixed (byte* d = start)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_offset_working_days(m, calendar, d, (nuint)start.Length, days, buffer, capacity, required);
+            }
+        });
+        return System.Text.Encoding.UTF8.GetString(text).TrimEnd('\0');
+    }
+
+    /// <summary>Early and late dates, float and the critical path of the tasks of <paramref name="schedule"/>, or of every task when null, when work can begin on <paramref name="start"/> (<c>YYYY-MM-DD</c>).</summary>
+    /// <remarks>Everything is planned in whole days, from the tasks' durations, their calendars and the sequences; dates the file states are not constraints. A calendar assigned to a schedule counts only when that schedule is named: without it, a task that has none of its own works every day. Throws <c>invalid-model</c>, naming the task or sequence, for one that cannot be planned: a loop, no duration, or one that is not whole days.</remarks>
+    public CriticalPath CriticalPath(string start, ulong? schedule = null)
+    {
+        var begin = Calls.Encode(start ?? throw new ArgumentNullException(nameof(start)));
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<CriticalPath>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* b = begin)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_critical_path(m, b, (nuint)begin.Length, schedule ?? 0, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>Every approval, in file order.</summary>
+    public IReadOnlyList<Approval> Approvals()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Approval>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_approvals(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every metric and objective, in id order.</summary>
+    public IReadOnlyList<Constraint> Constraints()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Constraint>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_constraints(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every permit, project order, action request and performance history, in id order.</summary>
+    public IReadOnlyList<Control> Controls()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Control>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_controls(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every construction resource, in file order.</summary>
+    public IReadOnlyList<ConstructionResource> Resources()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<ConstructionResource>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_resources(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every inventory, in file order.</summary>
+    public IReadOnlyList<Inventory> Inventories()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Inventory>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_inventories(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them.</summary>
+    public StructuralAnalysis StructuralAnalysis()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<StructuralAnalysis>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_structural_analysis(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>Every presentation layer, styled item and surface, curve, fill and text style, as the file states them.</summary>
+    public Styles Styles()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<Styles>(Tape(m, (n, nc, nr, s, sc, sr) => NativeMethods.openbim_ifc_v0_1_model_styles(m, n, nc, nr, s, sc, sr)).One());
+    }
+
+    /// <summary>Every alignment, in file order, with its layouts and stationing.</summary>
+    public IReadOnlyList<Alignment> Alignments()
+    {
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<Alignment>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            return NativeMethods.openbim_ifc_v0_1_model_alignments(m, &count, n, nc, nr, s, sc, sr);
+        }).One());
+    }
+
+    /// <summary>Every entity that entity <paramref name="id"/> references, directly or through others, nearest first and each once, without the entity itself (#491).</summary>
+    /// <param name="id">The entity to start from.</param>
+    /// <param name="maxDepth">How many references to follow: 1 stops at the direct ones, null follows every one.</param>
+    /// <remarks>Throws <c>missing-reference</c> when one of them is not in the file.</remarks>
+    public IReadOnlyList<ulong> ReferencedEntities(ulong id, int? maxDepth = null)
+    {
+        if (maxDepth < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDepth));
+        }
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return Ids(m, (buffer, capacity, required) =>
+            NativeMethods.openbim_ifc_v0_1_entity_referenced_entities(m, id, maxDepth is { } depth ? (nuint)depth : UIntPtr.Size == 8 ? unchecked((nuint)ulong.MaxValue) : uint.MaxValue, buffer, capacity, required));
+    }
+
+    /// <summary>Entity type <paramref name="typeName"/> (any case) in the declared release: its supertypes, subtypes and attributes.</summary>
+    public EntityInfo EntityInfo(string typeName)
+    {
+        var type = Calls.Encode(typeName);
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<EntityInfo>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* name = type)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_entity_info(m, name, (nuint)type.Length, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
+    /// <summary>Type <paramref name="typeName"/> (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is.</summary>
+    public TypeInfo TypeInfo(string typeName)
+    {
+        var type = Calls.Encode(typeName);
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.Decode<TypeInfo>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            fixed (byte* name = type)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_type_info(m, name, (nuint)type.Length, n, nc, nr, s, sc, sr);
+            }
+        }).One());
     }
 
     /// <summary>Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its <c>ePSet_MapConversion</c> and <c>ePSet_ProjectedCRS</c> property sets.</summary>

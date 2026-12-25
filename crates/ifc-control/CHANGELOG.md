@@ -12,6 +12,30 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
+## [0.4.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.4.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.4.0] - 2026-10-27
+
 ## [0.3.1] - 2026-10-02
 
 ### Added
@@ -105,7 +129,11 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-control-v0.3.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-control-v0.5.0...HEAD
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.5.0
+[0.4.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.4.2
+[0.4.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.4.1
+[0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.4.0
 [0.3.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.3.1
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.3.0
 [0.2.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-control-v0.2.2

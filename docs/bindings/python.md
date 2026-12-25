@@ -336,6 +336,13 @@ from_xml = IfcModel.parse_ifcxml(xml)
   the schema its header declares and returns a frozen `ValidationReport`:
   counts by severity, `conformant`, `truncated`, and `ValidationFinding`s
   sorted by severity, rule, entity and slot.
+  `validate_express(express, max_findings=None)` also evaluates every WHERE,
+  type and global rule of the declared release from `express`, the text of
+  that release's `.exp` file, which you supply (the schemas are CC BY-ND, so
+  none is bundled); `indeterminate` counts the rules that evaluated to
+  UNKNOWN. The text is parsed on every call. Text that declares another
+  schema than the model's, or disagrees with the release's tables, raises
+  `express-mismatch`; text that does not parse raises `invalid-express`.
 - **ifcXML.** `write_ifcxml()` and `IfcModel.parse_ifcxml(data)` use this
   library's lossless layout; `xsd_profile="IFC4"` or `"IFC4X3_ADD2"`
   selects the buildingSMART XSD layout, which refuses with `write` what it
@@ -416,6 +423,35 @@ model as it is at the call.
   a set usage's placement, or `None`.
 - **Systems.** `systems()` returns every `System` with members and served
   structures, and the `SystemAnomaly`s it could not honour.
+- **Approvals, constraints and controls.** `approvals()`, `constraints()` (metrics and
+  objectives) and `controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
+- **Resources.** `resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `inventories()` with
+  what each lists. Strict as the approvals are.
+- **Structural analysis.** `structural_analysis()` returns the analysis models, load
+  and result groups, members, supports and joints with their conditions, and
+  actions and reactions with their loads. Nothing is computed or converted.
+  Strict as the approvals are.
+- **Styles and layers.** `styles()` returns the presentation layers, styled items
+  and surface, curve, fill and text styles as stated, colours as numbers. What
+  colour a product ends up with, layers and materials included, is on
+  `product_meshes`.
+- **The schema.** `entity_info(type_name)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `type_info(type_name)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `referenced_entities(id)` follows references from one entity to all it needs.
+- **Alignments.** `alignments()` returns the alignments of an IFC4X3 model with the
+  segments of their horizontal, vertical and cant layouts and their stationing,
+  in metres and radians whatever units the file uses. The design's parameters
+  as stated: no curve is computed.
+- **Schedules.** `schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `working_days(calendar, start, end)` and
+  `offset_working_days(calendar, date, days)` evaluate an `IfcWorkCalendar`,
+  and `critical_path(start, schedule)` gives each task its early and late dates
+  and float. See [below](#schedules).
 - **Cost.** `cost()` returns the `CostSchedule`s and `CostItem`s with
   nesting, `CostValue` trees (`applied_value` typed) and unit bases.
 - **Georeferencing.** `georeferencing()` returns a `MapConversion` per
@@ -446,6 +482,11 @@ own = next(s for s in model.property_sets(31) if s.source == "occurrence" and s.
 ```
 
 <!-- /SNIPPET -->
+
+`set_properties(edits, si=True)` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch; `set_property` takes `si` too.
 
 `set_properties(edits)` writes and removes property and quantity values as
 one checked transaction: every `PropertyEdit`, in order, or, when any is
@@ -528,6 +569,29 @@ as does `dry_run`. An unchanged table changes nothing. The
 [cookbook](/cookbook/python#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.run_tool(name, **arguments)` runs a [tool](/guide/tools) and returns its
+`ToolReport` and the files it wrote as a `dict` of names and `bytes`:
+
+<!-- SNIPPET:py-tools -->
+
+```python
+report, files = model.run_tool("export-cobie", format="xlsx")
+for note in report.notes:  # what the handover still lacks
+    print(note.code, note.entities, note.message)
+workbook = files["cobie.xlsx"]
+
+model.run_tool("import-costs", data=costs, name="Estimate")
+model.run_tool("merge", other=structure)
+report, _ = model.run_tool("migrate", to="ifc4x3")
+```
+
+<!-- /SNIPPET -->
+
+`data` is the table or schedule an import reads, `other` the model `merge`
+joins or the reference of `doctor`.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):
@@ -595,8 +659,13 @@ Each mesh also carries its `colour`, a `SurfaceColour`
 ([#449](https://github.com/openbimrs/ifc/issues/449)): `red`, `green`,
 `blue` and `transparency` (each in `[0, 1]`; `transparency` is `None`
 when the file states none, which reads as opaque), the `source` that
-supplied it, `item`, `layer` or `material` in that precedence, the
-`source_entity` and the `surface_style`. The colour comes from the Body
+supplied it, `item`, `layer`, `material` or `materialSet` in that
+precedence, the `source_entity` and the `surface_style`, and
+`source_materials`, a tuple: for `materialSet` (a layer, profile or
+constituent set or material list whose materials all state the colour,
+[#603](https://github.com/openbimrs/ifc/issues/603)) `source_entity` is the
+set and `source_materials` the materials that colour the item, ascending,
+else `()`. The colour comes from the Body
 item's `IfcStyledItem`, else its styled presentation layer, else the
 `IfcMaterialDefinitionRepresentation` of the material the product (or its
 type) is made of: an `IfcMaterial`, the one material of a layer or
@@ -614,7 +683,7 @@ which have no area and so no triangles. `representation` picks the
 representation as the context selector does: `"Plan"` (the default) takes
 the best drawing curves, `Plan`, then `Annotation`, `FootPrint` and
 `Axis`, preferring one in a `PLAN_VIEW` context; `"Axis"`,
-`"FootPrint"`, `"Annotation"`, `"Body"` or `"Surface"` name one
+`"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"` name one
 `RepresentationIdentifier`; any other name raises `invalid-value`:
 
 <!-- SNIPPET:py-geometry-curves -->
@@ -656,6 +725,76 @@ as one mesh, its curves left to `product_curves`. Every mesh says what it
 bounds in `closure`: `"solid"`, `"surface"` (a surface model, a face, a
 rectangular trimmed surface: an area and no volume) or `"unknown"` for an
 empty or refused mesh. Only a Body mesh carries a colour.
+
+`product_meshes(ids, contexts=["/Fine", "*"])` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
+`product_layer_meshes(ids=None, net=False, reference_only_applied=False)`
+splits the Body of each layered wall, slab or plate into one mesh per material
+layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same `mesh`
+feature:
+
+<!-- SNIPPET:py-geometry-layers -->
+
+```python
+model = openbim_ifc.open(path)
+for product in model.product_layer_meshes():
+    if product.refusal is not None:
+        continue  # refusal.code; refused_layer when one layer is why
+    for layer in product.layers:
+        # This layer's triangles, as indices into product.positions.
+        end = layer.first_index + layer.index_count
+        triangles = product.indices[layer.first_index : end]
+        print((product.id, layer.material, layer.thickness, len(triangles) // 3))
+```
+
+<!-- /SNIPPET -->
+
+A product has one `positions` and one `indices` array, and each `LayerMesh` of
+its `layers` names its range of both, in the order of the
+`IfcMaterialLayerSet`: an air gap has no `material`, and a layer of no thickness
+an empty range. Everything is in the frame `transform` places, `boundaries`
+along `normal` included. With `net` the openings are left out; one that states
+only a `Reference` shape refuses the product, unless `reference_only_applied`
+takes the Body to carry it already and lists it in `taken_as_applied`. Without
+`ids` every product with an `IfcMaterialLayerSetUsage` and a shape answers. One
+that cannot be split carries a `refusal` and, when one layer is why,
+`refused_layer`.
+
+`product_measures(ids, net=False)` measures each Body
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
+feature:
+
+<!-- SNIPPET:py-geometry-measures -->
+
+```python
+model = openbim_ifc.open(path)
+for product in model.product_measures():
+    if product.volume is None:
+        continue  # no solid, or refused
+    # source: "exact" from the boundary itself, or "tessellated" with
+    # the certified deviation of its triangles in metres.
+    print(f"#{product.id} {product.volume.value:.3f} m³ {product.volume.source}")
+# Less the openings that void it.
+(wall,) = model.product_measures([36], net=True)
+print(f"{wall.footprint_area.value:.3f} m² seen from above")
+```
+
+<!-- /SNIPPET -->
+
+Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclared_volume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
 
 `model.product_geometry(ids=None, encoding="json")` hands over each
 product's Body as Axiolid's neutral geometry graph instead
@@ -703,8 +842,8 @@ polygonal bounded half-space clips
 `1.4` (axiolid/kernel#297, #301, #303, #321). A reader on `axiolid-model` 0.3.8 or
 older reads a `1.0` payload and refuses `1.1`; one on 0.3.10 or older
 refuses `1.2`, one on 0.3.11 or older `1.3`, one on 0.3.13 or older
-`1.4`. `GEOMETRY_FORMAT` and `GEOMETRY_FORMAT_VERSION`
-name the format and the newest version the wheel writes, `"1.4"`. Nodes come in insertion order; each is tagged by its
+`1.4`, one on 0.3.17 or older `1.5`. `GEOMETRY_FORMAT` and `GEOMETRY_FORMAT_VERSION`
+name the format and the newest version the wheel writes, `"1.5"`. Nodes come in insertion order; each is tagged by its
 kind, and a reference to another node is its index. The graph is in world
 coordinates, metres, with the product's `transform` already applied. A
 product with no Body has no payload and no refusal; a refused one carries
@@ -757,13 +896,20 @@ from nothing needs a header naming its release first (`set_header`).
 | `create` | one entity by `type` and named `attributes` |
 | `edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
-| `project` | the model's one `Ifc_project` |
-| `spatial` | a spatial element of `type` and its `Ifc_rel_aggregates` under `parent` |
-| `product` | a product, its `Ifc_rel_contained_in_spatial_structure` in `container` and its `Ifc_rel_defines_by_type` by `type_object` |
-| `type_object` | a type object (`Ifc_wall_type`, ...) |
+| `remove_products` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebase_placements`) or a type still types an object (unless `untype_occurrences`); `material_definitions` takes their materials too |
+| `remove_relationship` | removes `relationship` and leaves what it relates |
+| `reassign_class` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
+| `project` | the model's one `IfcProject` |
+| `spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
+| `product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
+| `type_object` | a type object (`IfcWallType`, ...) |
 | `assign_type`, `contain`, `aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
-| `placement` | an `Ifc_local_placement` over an `Ifc_axis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
-| `owner_history` | an `Ifc_owner_history` with its person, organization and application |
+| `nest`, `reorder_nesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `add_members` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `survey_point` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `place_product` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame="parent"` to its parent placement; what is placed relative to it follows, or with `children="stay"` keeps its place |
+| `placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
+| `owner_history` | an `IfcOwnerHistory` with its person, organization and application |
 | `shape_representation` | an `IfcShapeRepresentation` of `items` in `context`, its type checked or inferred ([below](#shape-representations)) |
 | `assign_representation`, `unassign_representation` | a shape representation on or off a product (its `IfcProductDefinitionShape`) or a type (an `IfcRepresentationMap`) |
 | `copy_representation`, `remove_representation` | a copy of a shape representation; its removal with what only it uses |
@@ -1009,6 +1155,75 @@ the whole conversion with `unsupported`, naming each; the model is then
 unchanged. The [cookbook](/cookbook/python#convert-units-and-a-model-s-length-unit)
 has a recipe.
 
+## Schedules
+
+Early and late dates, float and the critical path, from the tasks' durations,
+their sequences and the calendar ([#491](https://github.com/openbimrs/ifc/issues/491)):
+
+<!-- SNIPPET:py-schedule -->
+
+```python
+model = openbim_ifc.open(path)
+schedule = model.schedule()
+names = {task.id: task.name for task in schedule.tasks}
+plan = model.critical_path("2027-01-04", schedule.controls[0].id)
+for task in plan.tasks:
+    mark = "critical" if task.is_critical else f"{task.total_float} days of float"
+    print(f"{names[task.task]}: {task.early_start} to {task.early_finish}, {mark}")
+calendar = schedule.calendars[0].id
+print(model.offset_working_days(calendar, "2027-01-05", 1))
+```
+
+<!-- /SNIPPET -->
+
+Everything is planned in whole days; dates the file states are not constraints. A
+calendar assigned to a schedule counts only when that schedule is named: without
+it, a task that has none of its own works every day. A task or sequence that
+cannot be planned (a loop, no duration, or one that is not whole days) refuses the
+plan with `invalid-model` and is named in the message.
+
+## Send a change instead of the file
+
+`model.patch_from(base)` gives the change from `base` to `model` as bytes, and
+`apply_patch` turns another copy of `base` into `model`: both then write the same
+file ([#708](https://github.com/openbimrs/ifc/issues/708)).
+
+<!-- SNIPPET:py-patch -->
+
+```python
+before = openbim_ifc.open(path)
+model = openbim_ifc.open(path)
+model.remove_product(20, rebase_placements=True)
+patch = model.patch_from(before)  # bytes: send these, not the file
+
+copy = openbim_ifc.open(path)  # the receiver's
+copy.apply_patch(patch)
+assert copy.write() == model.write()
+```
+
+<!-- /SNIPPET -->
+
+A copy that is not the version the patch was made from raises `patch-mismatch`
+and stays as it is: send the whole file, or the patches between. The patch
+recognises its base by all of it; `touched_only=True` states only what it replaces
+or removes, the header and the number of entities, which is cheaper and does not
+notice a difference elsewhere.
+
+## Undo and redo
+
+History is off until `model.set_history_limit(n)` bounds the undo entries
+(0 turns it off and drops what is held); then every method that changes the
+model is one entry, `author` for its whole batch. `model.history()` returns a
+`HistoryState` (`limit`, `undo`, `redo`). `model.undo()` restores the model to
+the state before the last entry, entities under their ids and at their file
+positions, the header included, and returns a `HistoryChange` (`created`,
+`removed`, `modified`, `header`); `model.redo()` reverses an undo, and
+`model.clear_history()` drops the entries. With nothing to step through, or
+while history is off, they raise `history-empty`; after a change made outside
+the history, `history-stale`, with the model unchanged. Undoing a creation
+frees its id again.
+
+
 ## API
 
 Generated from the `openbim_ifc` package source. The
@@ -1026,25 +1241,45 @@ class, record and function of the package with its docstring and types.
 | `model.write() -> bytes` | Serialize as STEP bytes. |
 | `model.write_ifcxml(*, xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcXML bytes, in the layout `parse_ifcxml` reads. |
 | `model.write_ifczip(*, inner: str = 'step', xsd_profile: Optional[str] = None) -> bytes` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or, with `inner="ifcxml"`, ifcXML (`model.ifcXML`) in the layout `xsd_profile` names, as for :meth:`write_ifcxml`. :meth:`parse` and :meth:`open` read it back. |
+| `model.patch_from(base: IfcModel, *, touched_only: bool = False) -> bytes` | The change from `base`, an earlier version of this model or any other, to this model (#708), for :meth:`apply_patch` on another copy. |
+| `model.apply_patch(patch: bytes) -> None` | Turn this copy of the version `patch` was made from into the version it leads to: both then write the same file. One undo entry while history is on. |
 | `model.header: Header` | The STEP file header: description, name, time stamp, author, ... |
 | `model.set_header(header: Header) -> None` | Replace the STEP file header, e.g. with `dataclasses.replace`. |
 | `model.validate(max_findings: Optional[int] = None) -> ValidationReport` | Validate against the schema the header declares. |
+| `model.validate_express(express: str, max_findings: Optional[int] = None) -> ValidationReport` | Validate with the EXPRESS rules of the declared release. |
 | `model.unreachable_products() -> List[UnreachableProduct]` | Products no viewer will draw, with a stable `reason`, in id order. |
 | `model.property_sets(id: int) -> List[PropertySet]` | The property sets, quantity sets and predefined property sets of object `id`: its own first, then those its type object holds, an occurrence property overriding an inherited one of the same name. |
 | `model.property_sets_many(ids: Optional[Iterable[int]] = None) -> List[ObjectPropertySets]` | :meth:`property_sets` of each of `ids`, in that order, or, with `None`, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass. |
 | `model.resolve_unit(measure_type: str, unit: Optional[int] = None) -> ResolvedUnit` | The effective unit of a `measure_type` value (`"IFCAREAMEASURE"`): `unit` when given (a property's stated unit), otherwise the project default, resolved exactly to SI. |
-| `model.set_properties(edits: Iterable[PropertyEdit]) -> PropertyEditResult` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none. |
-| `model.set_property(object: int, set: str, name: str, value: Value, *, set_type: Optional[str] = None) -> int` | Write one value (:meth:`set_properties` with one edit); returns the id of the entity holding it. |
+| `model.set_properties(edits: Iterable[PropertyEdit], *, si: bool = False) -> PropertyEditResult` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none. |
+| `model.set_property(object: int, set: str, name: str, value: Value, *, set_type: Optional[str] = None, si: bool = False) -> int` | Write one value (:meth:`set_properties` with one edit); returns the id of the entity holding it. `si` as there. |
 | `model.remove_property(object: int, set: str, name: str) -> None` | Remove one property from `object`'s own set (:meth:`set_properties` with one edit). |
 | `model.spatial_tree() -> SpatialTree` | The spatial containment tree: every container with its parent, sub-containers and contained elements. |
 | `model.classifications(id: int) -> List[Classification]` | The classifications of object `id`: its own, then its type's. |
 | `model.material(id: int) -> Optional[MaterialAssignment]` | The material association of object `id`, its own or its type's, or `None`. |
 | `model.product_placements(ids: Optional[Iterable[int]] = None) -> List[ProductPlacement]` | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or every product with a shape. A product that cannot be placed carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
 | `model.product_geometry(ids: Optional[Iterable[int]] = None, encoding: str = 'json') -> List[ProductGeometry]` | Each product's Body as Axiolid's neutral geometry graph, exact, for `ids` or every product with a shape, in Axiolid's versioned wire format: `{"format": "axiolid-geometry-graph", "version": "1.0", "graph": {"nodes": [...], "roots": [...]}}` (the lowest version the content needs, `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding` `"json"` gives the payload as a `str`, `"cbor"` as `bytes`; any other raises `ValueError`. A product that cannot be lowered carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
-| `model.product_meshes(ids: Optional[Iterable[int]] = None, representation: str = 'Body') -> List[ProductMesh]` | Each product's Body as triangles from the reference backend, for `ids` or every product with a shape; a product that cannot be meshed carries a typed `refusal`. `representation` meshes another one instead (#458): `"Surface"`, or any name :meth:`product_curves` takes; its curves are left to that call, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. Needs a wheel built with the `mesh` feature; the published wheel raises `feature-disabled`. |
-| `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"` or `"Surface"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
+| `model.product_meshes(ids: Optional[Iterable[int]] = None, representation: str = 'Body', contexts: Optional[Iterable[str]] = None) -> List[ProductMesh]` | Each product's Body as triangles from the reference backend, for `ids` or every product with a shape; a product that cannot be meshed carries a typed `refusal`. `representation` meshes another one instead (#458): `"Surface"`, or any name :meth:`product_curves` takes; its curves are left to that call, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Needs a wheel built with the `mesh` feature; the published wheel raises `feature-disabled`. |
+| `model.product_measures(ids: Optional[Iterable[int]] = None, net: bool = False) -> List[ProductMeasures]` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or every product with a shape; `net` leaves out the openings. Not the `Qto_*` quantities the file states. A product that cannot be measured carries a typed `refusal`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
+| `model.product_layer_meshes(ids: Optional[Iterable[int]] = None, net: bool = False, reference_only_applied: bool = False) -> List[ProductLayers]` | The Body of each layered wall, slab or plate as one mesh per material layer (#700), for `ids` or every product with a layer set usage and a shape. A product has one `positions` and one `indices` array, and each of its `layers` names its range of both. `net` leaves out the openings; one that states only a `Reference` shape refuses the product, unless `reference_only_applied` takes the Body to carry it already. A product that cannot be split carries a typed `refusal` and, when one layer is why, its index in `refused_layer`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
+| `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `model.cost() -> Cost` | Every cost schedule and cost item; values as authored, typed. |
+| `model.entity_info(type_name: str) -> EntityInfo` | Entity type `type_name` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `model.type_info(type_name: str) -> TypeInfo` | Type `type_name` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
+| `model.referenced_entities(id: int, max_depth: Optional[int] = None) -> List[int]` | Every entity that entity `id` references, directly or through others, nearest first and each once, without `id` itself; `max_depth=1` stops at the direct ones. IfcOpenShell's `file.traverse(entity, max_levels, breadth_first=True)`. Raises `missing-reference` when one of them is not in the file. |
+| `model.alignments() -> Tuple[Alignment, ...]` | Every alignment, in file order, with its layouts and stationing. |
+| `model.styles() -> Styles` | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
+| `model.structural_analysis() -> StructuralAnalysis` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
+| `model.resources() -> Tuple[ConstructionResource, ...]` | Every construction resource, in file order. |
+| `model.inventories() -> Tuple[Inventory, ...]` | Every inventory, in file order. |
+| `model.approvals() -> Tuple[Approval, ...]` | Every approval, in file order. |
+| `model.constraints() -> Tuple[Constraint, ...]` | Every metric and objective, in id order. |
+| `model.controls() -> Tuple[Control, ...]` | Every permit, project order, action request and performance history, in id order. |
+| `model.schedule() -> Schedule` | Every work plan and schedule, task, sequence, calendar and event. |
+| `model.working_days(calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]` | The days from `start` to `end` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `model.offset_working_days(calendar: int, date: str, days: int) -> str` | The `days`-th working day after `date`, before it when negative. Raises `out-of-range` when 100 years go by without another one. |
+| `model.critical_path(start: str, schedule: Optional[int] = None) -> CriticalPath` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. |
 | `model.georeferencing() -> List[MapConversion]` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `len(model) -> int` | Number of entities. |
 | `model.schema: Optional[str]` | The first `FILE_SCHEMA` token, e.g. `"IFC4"`, or `None`. |
@@ -1058,6 +1293,7 @@ class, record and function of the package with its docstring and types.
 | `model.set_value(entity: Union[int, Entity], path: str, value: Assignable) -> None` | Write `value` at `path` of `entity` (#464), as one checked transaction: an attribute (`"Name"`, `"type.Name"`) coerced as :meth:`set_attribute_by_name_plain` coerces it, or a property (`"Pset_WallCommon.FireRating"`) from a typed value, or a plain one when the property already states its type. A refused write changes nothing; a path naming no single value raises `invalid-value`. |
 | `model.export_table(query: str, columns: Sequence[str], *, format: str = 'csv', key: Optional[str] = None, null: str = '') -> bytes` | The entities selector `query` selects as a table (#474): `format` `"csv"`, `"tsv"` or `"xlsx"`, the key column first (`"GlobalId"`, or `"id"` with `key="id"`), then one column per value path of `columns` (`"Name"`, `"type.Name"`, `"Pset_WallCommon.FireRating"`), each cell the value the path reads as text and `NULL` as `null`. |
 | `model.import_table(data: Union[bytes, str], *, format: str = 'csv', key: Optional[str] = None, null: str = '', dry_run: bool = False) -> TableImport` | Apply a table (`bytes`, or `str` for CSV and TSV) back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one, and a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. |
+| `model.run_tool(name: str, *, data: Union[bytes, str, None] = None, other: Optional[IfcModel] = None) -> Tuple[ToolReport, Dict[str, bytes]]` | Run a tool that takes a whole model (#801) by name: its report, and the files it wrote by name. |
 | `model.id_by_guid(global_id: str) -> Optional[int]` | The id of the entity whose `GlobalId` is `global_id`, or `None`. The first lookup indexes every `GlobalId` once; later ones reuse it until the model changes. Raises `invalid-value` for text that is not a `GlobalId` and `invalid-model` when several entities carry it. :meth:`by_guid` returns the :class:`Entity`. |
 | `model.duplicate_global_ids() -> List[DuplicateGlobalId]` | Every `GlobalId` several entities carry, with its holders; empty for a conformant file. |
 | `model.type_object(id: int) -> Optional[int]` | The type object of occurrence `id` (`IfcRelDefinesByType`), or `None`. Raises `wrong-entity-type` for a non-`IfcObject` and `invalid-model` when the file states two types. |
@@ -1081,6 +1317,11 @@ class, record and function of the package with its docstring and types.
 | `model.author(ops: Iterable[AuthorOp]) -> AuthoringResult` | Apply authoring operations as one checked transaction against the release the header declares: every operation, in order, or none. |
 | `model.create_entity(type_name: str, attributes: Optional[Mapping[str, Value]] = None) -> int` | Create one entity of `type_name` from named attributes, checked against the declared release (:meth:`author` with one :meth:`AuthorOp.create`); returns its id. |
 | `model.remove_with_relationships(id: int) -> None` | Remove entity `id` with the relationships that reference it, leaving nothing dangling (:meth:`author` with one :meth:`AuthorOp.remove`). Raises `still-referenced` while an entity other than a relationship needs it. |
+| `model.set_history_limit(limit: int) -> None` | Keep at most `limit` undo entries; `0` (the default) turns history off and drops what is held. While it is on, every method that changes the model is one entry (:meth:`author` is one entry for its whole batch). |
+| `model.history() -> HistoryState` | The history bound and how many entries each direction holds. |
+| `model.undo() -> HistoryChange` | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. |
+| `model.redo() -> HistoryChange` | Reverse the last :meth:`undo`. Raises `history-empty` with nothing to redo and `history-stale` as :meth:`undo` does. |
+| `model.clear_history() -> None` | Drop every undo and redo entry, keeping the limit. |
 | `model.remove_product(id: int, *, rebase_placements: bool = False, untype_occurrences: bool = False, dry_run: bool = False) -> RemovalReport` | Remove product (or type object) `id` with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction. Shared data stays: a property set another object uses, a type's representation maps, a style used elsewhere. The report says what went and what stayed, and why; with `dry_run` nothing changes. |
 | `model.purge(classes: Sequence[str] = (), *, include_roots: bool = False, include_owner_history: bool = False, dry_run: bool = False) -> RemovalReport` | Remove unreferenced entities as one checked transaction; with `dry_run`, only report. |
 | `model.remove_representation(id: int, *, dry_run: bool = False) -> RemovalReport` | Remove shape representation `id` with what only it uses, as one checked transaction: it is taken off its product definition shape (which goes when left empty), representation map or shape aspects, then removed with its items down to what nothing else uses. Shared items, profiles, points and styles stay, and the report says why; with `dry_run` nothing changes. |

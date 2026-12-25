@@ -26,6 +26,7 @@
 static char properties_path[4096];
 static char geometry_path[4096];
 static char relations_path[4096];
+static char alignments_path[4096];
 static char cascade_path[4096];
 static char selector_path[4096];
 /* What the recipes print, so each test can check it. */
@@ -712,6 +713,84 @@ static int recipe_global_ids(OpenbimIfcModel model) {
   return 0;
 }
 
+static int recipe_alignments(OpenbimIfcModel model) {
+  out_len = 0;
+  out[0] = 0;
+  // docs:snippet cookbook-c-alignments
+  size_t count = 0, nodes = 0, strings = 0;
+  openbim_ifc_v0_1_model_alignments(model, &count, NULL, 0, &nodes, NULL, 0, &strings);
+  Tape t = tape_alloc(nodes, strings);
+  if (openbim_ifc_v0_1_model_alignments(model, &count, t.nodes, nodes, &nodes, t.strings, strings,
+                                        &strings) != OPENBIM_IFC_STATUS_OK) {
+    print_error(model); /* not IFC4X3, or an alignment that contradicts itself */
+    tape_free(&t);
+    return 1;
+  }
+  /* An Alignment record: name is field 2, horizontal 6, stations 10.
+   * A HorizontalSegment: type is field 1, length 6 (metres).
+   * An AlignmentStation: distance is field 1, station 2. */
+  for (size_t a = 0, alignment = 1; a < count; a++, alignment = tape_next(&t, alignment)) {
+    printf("%.*s\n", TAPE_STR(&t, tape_field(&t, alignment, 2)));
+    size_t list = tape_field(&t, alignment, 6), item = list + 1;
+    for (uint32_t i = 0; i < t.nodes[list].child_count; i++, item = tape_next(&t, item)) {
+      printf("%.*s %g\n", TAPE_STR(&t, tape_field(&t, item, 1)),
+             t.nodes[tape_field(&t, item, 6)].real_value);
+    }
+    list = tape_field(&t, alignment, 10), item = list + 1;
+    for (uint32_t i = 0; i < t.nodes[list].child_count; i++, item = tape_next(&t, item)) {
+      printf("%g: %g\n", t.nodes[tape_field(&t, item, 1)].real_value,
+             t.nodes[tape_field(&t, item, 2)].real_value);
+    }
+  }
+  tape_free(&t);
+  /* Railway
+   * LINE 100
+   * CLOTHOID 60
+   * CIRCULARARC 0    the zero-length end IFC4X3 asks for
+   * 0: 1000
+   * 50: 2000         a station equation: it jumps here
+   * Track 2          uses the horizontal layout of its parent */
+  // docs:end
+  CHECK(strcmp(out, "Railway\nLINE 100\nCLOTHOID 60\nCIRCULARARC 0\n0: 1000\n50: 2000\nTrack 2\n") == 0,
+        out);
+  return 0;
+}
+
+static int recipe_schema(OpenbimIfcModel model) {
+  out_len = 0;
+  out[0] = 0;
+  // docs:snippet cookbook-c-schema
+  /* The answers are those of the release the file declares. */
+  const uint8_t *type = (const uint8_t *)"IfcAlignmentTypeEnum";
+  size_t type_len = strlen((const char *)type), nodes = 0, strings = 0;
+  openbim_ifc_v0_1_model_type_info(model, type, type_len, NULL, 0, &nodes, NULL, 0, &strings);
+  Tape t = tape_alloc(nodes, strings);
+  if (openbim_ifc_v0_1_model_type_info(model, type, type_len, t.nodes, nodes, &nodes, t.strings,
+                                       strings, &strings) != OPENBIM_IFC_STATUS_OK) {
+    print_error(model); /* INVALID_VALUE: the release has no such type */
+    tape_free(&t);
+    return 1;
+  }
+  tape_print(&t, tape_field(&t, 0, 2)); /* items: (USERDEFINED, NOTDEFINED) */
+  tape_free(&t);
+
+  uint64_t needed[16];
+  size_t count = 0;
+  openbim_ifc_v0_1_entity_referenced_entities(model, 35, SIZE_MAX, needed, 16, &count);
+  for (size_t i = 0; i < count; i++) printf(" #%llu", (unsigned long long)needed[i]);
+  /* #38, all that segment #35 needs */
+  // docs:end
+  CHECK(strcmp(out, "(USERDEFINED, NOTDEFINED) #38") == 0, out);
+  type = (const uint8_t *)"IfcAlignment";
+  CHECK(openbim_ifc_v0_1_model_entity_info(model, type, 12, NULL, 0, &nodes, NULL, 0, &strings) ==
+            OPENBIM_IFC_STATUS_BUFFER_TOO_SMALL,
+        "an entity is described");
+  CHECK(openbim_ifc_v0_1_model_type_info(model, type, 12, NULL, 0, &nodes, NULL, 0, &strings) ==
+            OPENBIM_IFC_STATUS_INVALID_VALUE,
+        "an entity is no enumeration, select or defined type");
+  return 0;
+}
+
 static int recipe_remove_product(OpenbimIfcModel model) {
   out_len = 0;
   out[0] = 0;
@@ -1129,6 +1208,14 @@ int main(int argc, char **argv) {
   OK(openbim_ifc_v0_1_model_open((const uint8_t *)relations_path, strlen(relations_path), &model,
                                  NULL, 0));
   if (recipe_global_ids(model) != 0) return 1;
+  OK(openbim_ifc_v0_1_model_destroy(model));
+
+  snprintf(alignments_path, sizeof alignments_path,
+           "%s/synthetic-alignments/alignments_ifc4x3.ifc", argv[1]);
+  OK(openbim_ifc_v0_1_model_open((const uint8_t *)alignments_path, strlen(alignments_path), &model,
+                                 NULL, 0));
+  if (recipe_alignments(model) != 0) return 1;
+  if (recipe_schema(model) != 0) return 1;
   OK(openbim_ifc_v0_1_model_destroy(model));
 
   snprintf(cascade_path, sizeof cascade_path, "%s/synthetic-relations/cascade_ifc4.ifc", argv[1]);

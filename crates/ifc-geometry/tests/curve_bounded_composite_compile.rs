@@ -56,7 +56,9 @@ fn mesh(model: &Model, name: &str) -> TriMesh {
 /// flat, so every triangle of a correctly oriented mesh adds to it.
 fn area(mesh: &TriMesh) -> f64 {
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
             (b - a).cross(c - a) * 0.5
@@ -69,7 +71,9 @@ fn area(mesh: &TriMesh) -> f64 {
 /// triangle folds back over another.
 fn unsigned_area(mesh: &TriMesh) -> f64 {
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]);
             (b - a).cross(c - a).length() * 0.5
@@ -112,7 +116,7 @@ fn a_one_segment_reversed_composite_compiles_like_its_polyline() {
 #[test]
 fn the_boundaries_keep_their_segments_and_senses() {
     let model = fixture();
-    let scale = units::resolve(&model);
+    let scale = units::resolve(&model).expect("project units");
     let plane = model
         .of_type("IFCCURVEBOUNDEDPLANE")
         .map(|(id, _)| id)

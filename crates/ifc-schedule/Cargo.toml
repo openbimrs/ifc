@@ -1,10 +1,10 @@
 [package]
 name = "ifc-schedule"
-version = "0.4.0"
+version = "0.6.0"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 description = "IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage."
 readme = "README.md"
@@ -22,12 +22,23 @@ group = "domain"
 ifc-model.workspace = true
 # The bundled release tables: the `*_with_owner_history` writers lay their
 # records out by attribute name from the model's declared release (#202).
-ifc-schema = { workspace = true, features = ["default"] }
+ifc-schema.workspace = true
 
 [dev-dependencies]
 # Test-only: fixtures are STEP files, and parsing them is not a production
 # concern of this crate.
 ifc-step.workspace = true
+
+[features]
+default = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
+# One feature per bundled IFC release, forwarded to `ifc-schema` (#306), as in
+# the other domain crates: a release left out is refused with
+# `UnsupportedSchema`, and a browser build links only the tables it names.
+ifc2x3 = ["ifc-schema/ifc2x3"]
+ifc4 = ["ifc-schema/ifc4"]
+ifc4x1 = ["ifc-schema/ifc4x1"]
+ifc4x2 = ["ifc-schema/ifc4x2"]
+ifc4x3 = ["ifc-schema/ifc4x3"]
 
 [lints]
 workspace = true

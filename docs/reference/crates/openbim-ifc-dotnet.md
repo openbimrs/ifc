@@ -11,7 +11,7 @@ The OpenBim.Ifc NuGet package: .NET bindings for openbim-ifc over its versioned 
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.10.0 (2026-10-20) |
+| Latest release | 0.14.0 (2026-12-25) |
 | Registries | [NuGet `OpenBim.Ifc`](https://www.nuget.org/packages/OpenBim.Ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_dotnet/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-dotnet/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-dotnet) |
@@ -44,56 +44,85 @@ The behaviour is tested from C# against the packed `.nupkg` by
 
 ## Changes
 
-Latest release, 0.10.0 (2026-10-20):
+Latest release, 0.14.0 (2026-12-25):
 
-### Added (#479, copy and append)
+### Added (#801)
 
-- `IfcModel.CopyProduct(id, offset, placement, openings, fillings,
-  container, aggregate, dryRun)` and `IfcModel.Append(source, ids,
-  globalIds, reuse, dryRun)`, returning a `CopyReport` (`CopiedEntity`
-  records); `GlobalIdMode`, `ReuseKinds`; `AuthorOp.CopyProduct` and
-  `AuthorOp.CopyEntity`. Needs the C library with ABI 0.1.21.
+- `IfcModel.RunTool`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
 
-Semver: additive: minor.
+Semver: minor (additive).
 
-### Added (#469)
+### Added (#491)
 
-- `Units.Convert(value, from, to)` converts between units named as text
-  (an SI unit with its prefix, or a named IFC4 Table 673 unit with exact
-  factors); `Units.FormatLength` writes a length as decimal text or feet
-  and inches with fractions (`LengthStyle`); `IfcModel.ConvertUnitValue`
-  converts between two unit entities of a model.
-- `IfcModel.ConvertLengthUnit(target, areaAndVolume, removeReplacedUnits,
-  dryRun)` rescales every length, area and volume value to a new project
-  length unit as one checked transaction and returns a `LengthUnitReport`
-  (`ConvertedValues`, `KeptValues`). Values it cannot carry, and offset
-  units (#110), throw `unsupported`. Needs the native library with C ABI
-  0.1.18.
+- `IfcModel.EntityInfo`, `TypeInfo` and `ReferencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
 
-Semver: minor.
+Semver: minor (additive).
 
-### Added (#474, tables)
+### Added (#491)
 
-- `IfcModel.ExportTable(query, columns, format, key, null)` returns the
-  selected entities as CSV, TSV or XLSX bytes; `IfcModel.ImportTable(data,
-  format, key, null, dryRun)` applies a table back by key as one checked
-  transaction and returns a `TableImport` record (`Applied`,
-  `TableChange`s, `TableRefusal`s). Needs the C library with ABI 0.1.18.
+- `IfcModel.Alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
-Semver: additive, a minor release while 0.x.
+Semver: minor (additive).
 
-### Changed (#512)
+### Added (#491)
 
-- `ProductCurves` gives the curves of a representation that also holds text or a
-  fill area: a dimension `IfcAnnotation` (its lines as `IfcPolyline`s,
-  its value as an `IfcTextLiteralWithExtent`) was an `unsupported`
-  refusal and now returns its lines. `ProductCurves.Skipped` (`EquatableList<ulong>`), the record's new last
-  field, lists each `IfcTextLiteral`, `IfcTextLiteralWithExtent` and
-  `IfcAnnotationFillArea` of the representation by entity id: not drawn,
-  not a refusal.
-  The positional `ProductCurves` record gains that parameter. Needs the C
-  library with ABI 0.1.20.
+- `IfcModel.Styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
 
-Semver: minor.
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.StructuralAnalysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.Resources` and `Inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.Approvals`, `Constraints` and `Controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.Schedule`, `WorkingDays`, `OffsetWorkingDays` and `CriticalPath`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `AuthorOp.RemoveProducts`, `Nest`, `ReorderNesting`, `AddMembers`, `SurveyPoint` and `PlaceProduct`.
+
+- `IfcModel.PatchFrom` and `ApplyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.ProductLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges of one `LayeredProduct` mesh. Needs a native library built with `mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `ProductMeshes(ids, representation, contexts)`: meshes from named representation contexts.
+
+### Added (#470)
+
+- `IfcModel.ProductMeasures(ids, net)` with a native library built with `mesh`: volume, surface area, footprint area and world bounds per product.
+
+### Added (#637, #639, #721)
+
+- `AuthorOp.ReassignClass` and `AuthorOp.RemoveRelationship`.
+- `IfcModel.SetProperties(edits, si)`: an overload that reads numbers in SI.
+
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc-dotnet/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-dotnet/CHANGELOG.md)

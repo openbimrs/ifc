@@ -27,15 +27,43 @@ use ifc_model::{EntityId, Model};
 mod colour;
 mod curves;
 mod graph;
+mod instances;
+mod layer_meshes;
+mod layers;
+mod measures;
 mod mesh;
 #[cfg(feature = "colour")]
-pub use colour::{product_colours, ColourError, ColourResolver, ColourSource, SurfaceColour};
+pub use colour::{
+    product_colours, ColourDecider, ColourError, ColourResolver, ColourSource, SurfaceColour,
+};
 #[cfg(feature = "mesh")]
-pub use curves::{product_curves, NonCurveItem, ProductCurves, ProductPolyline, SkippedItem};
+pub use curves::{
+    product_curves, NonCurveItem, ProductCurves, ProductFillArea, ProductPolyline, SkippedItem,
+};
 #[cfg(feature = "geometry-wire")]
-pub use graph::{product_graphs, ProductGraph};
+pub use graph::{product_graphs, product_net_graphs, ProductGraph, ProductNetGraph};
 #[cfg(feature = "mesh")]
-pub use mesh::{product_meshes, product_meshes_for, ProductMesh};
+pub use instances::{
+    product_instances, BodyInstance, InstancedProduct, ProductInstances, SharedMesh,
+    SharedTriangles,
+};
+#[cfg(all(feature = "material", feature = "mesh"))]
+pub use layer_meshes::{
+    material_layer_meshes, product_layer_meshes, MaterialLayerMesh, MaterialLayerMeshes,
+    ProductLayerMeshes,
+};
+#[cfg(feature = "material")]
+pub use layers::{material_layer_bounds, BoundedLayer, LayerBounds, LayerBoundsError};
+#[cfg(feature = "measure")]
+pub use measures::{
+    product_measures, product_measures_in_contexts, MeasureSource, Measured, NoVolume,
+    ProductMeasures,
+};
+#[cfg(feature = "mesh")]
+pub use mesh::{
+    product_meshes, product_meshes_for, product_meshes_in_contexts, product_meshes_with, LayerBody,
+    ProductMesh, ProductMeshOptions,
+};
 
 /// One product's world placement and selected Body representation.
 #[derive(Debug, Clone, PartialEq)]
@@ -89,10 +117,23 @@ pub struct SelectedContext {
 ///
 /// Placements share one resolver, so a storey's chain is walked once. An
 /// id the model lacks is reported with [`GeometryError::MissingEntity`] in
-/// both halves.
+/// both halves. A model whose units do not resolve refuses every product
+/// with that error (#585).
 pub fn product_placements(model: &Model, products: Option<&[EntityId]>) -> Vec<ProductPlacement> {
     let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
-    let scale = units::resolve(model);
+    let scale = match units::resolve(model) {
+        Ok(scale) => scale,
+        Err(error) => {
+            return products
+                .into_iter()
+                .map(|product| ProductPlacement {
+                    product,
+                    world: Err(error.clone()),
+                    body: selected_body(model, product),
+                })
+                .collect();
+        }
+    };
     products_world_transforms(model, &scale, products)
         .into_iter()
         .map(|(product, world)| ProductPlacement {

@@ -12,6 +12,50 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Added (#491)
+
+- `VerticalSegmentType::source_name` and `CantSegment::predefined_type_name` are public.
+
+Semver: minor (additive).
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
+### Documentation
+
+- `authoring::layout` names the facade's `AuthorOp::Nest` for nesting layouts and segments (#486).
+
+## [0.11.0] - 2026-10-28
+
+### Changed (#585)
+
+- Breaking: `AlignmentUnits::angle_to_radians` is `Option<f64>`; `None` means
+  the project declares no `PLANEANGLEUNIT`. Reading a `StartDirection` then
+  refuses with the new `AlignmentError::AngleUnitUndeclared { entity }`;
+  length-only reads (`SeamTolerance::for_model`, `resolve_linear_placement`)
+  need no angle unit.
+
+## [0.10.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.10.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.10.0] - 2026-10-27
+
 ## [0.9.0] - 2026-10-13
 
 ### Fixed
@@ -444,7 +488,12 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-alignment-v0.9.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-alignment-v0.12.0...HEAD
+[0.12.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.12.0
+[0.11.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.11.0
+[0.10.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.10.2
+[0.10.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.10.1
+[0.10.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.10.0
 [0.9.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.9.0
 [0.8.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.8.1
 [0.8.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-alignment-v0.8.0

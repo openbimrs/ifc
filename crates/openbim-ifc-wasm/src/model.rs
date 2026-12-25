@@ -17,15 +17,27 @@ use crate::geometry;
 use crate::records;
 use crate::value::{self, from_js, to_js};
 
+mod alignments;
 mod copying;
 mod domain_types;
 mod geometry_types;
+mod governance;
+mod history;
 mod inverse;
+mod patch;
+mod products;
 mod removal;
+mod resources;
+mod schedule;
+mod schema_info;
 mod selector;
+mod structural;
+mod styles;
 mod table;
+mod tools;
 mod types;
 mod units;
+mod validation;
 
 /// An IFC model: entities keyed by their `#id`, in file order.
 ///
@@ -153,18 +165,6 @@ impl IfcModel {
         Ok(())
     }
 
-    /// Validate against the schema the header declares; findings are
-    /// sorted by severity, rule, entity and slot. `maxFindings` caps the
-    /// report (default 10,000) and sets `truncated` when reached.
-    #[wasm_bindgen(js_name = validate, unchecked_return_type = "ValidationReport")]
-    pub fn validate_js(
-        &self,
-        #[wasm_bindgen(js_name = maxFindings)] max_findings: Option<u32>,
-    ) -> Result<JsValue, JsValue> {
-        let report = self.0.validate(max_findings.map(index)).map_err(js_error)?;
-        Ok(records::report_to_js(&report))
-    }
-
     /// Products no viewer will draw (outside the spatial structure, or with
     /// geometry only in non-model contexts), with a stable `reason`.
     #[wasm_bindgen(js_name = unreachableProducts, unchecked_return_type = "UnreachableProduct[]")]
@@ -174,78 +174,28 @@ impl IfcModel {
         ))
     }
 
-    /// Each product's world placement (a column-major 4x4 in metres) and
-    /// the Body representation a viewer draws, for `ids` or, without, for
-    /// every product with a shape. A product that cannot be placed is a
-    /// record with a typed `refusal`; the call itself throws only
-    /// `unsupported-schema` or `feature-disabled` (feature `placements`).
-    #[wasm_bindgen(js_name = productPlacements, unchecked_return_type = "ProductPlacement[]")]
-    pub fn product_placements_js(
+    /// What each product's Body measures (#470), for `ids` or, without, every
+    /// product with a shape: `volume`, `surfaceArea` and `footprintArea` (seen
+    /// from above), each with its `source` (`"exact"` or `"tessellated"`) and
+    /// certified `deviation`, and the world bounds, in metres. `net` leaves out
+    /// the openings. Not the `Qto_*` quantities the file states. A shape the
+    /// file does not declare a solid has no `volume`; `undeclaredVolume` says
+    /// what it encloses when it happens to close. Opt-in with the meshes:
+    /// import `@openbim/ifc/mesh`.
+    #[wasm_bindgen(js_name = productMeasures, unchecked_return_type = "ProductMeasures[]")]
+    pub fn product_measures_js(
         &self,
         #[wasm_bindgen(unchecked_param_type = "bigint[] | BigUint64Array | undefined")]
         ids: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "boolean | undefined")] net: &JsValue,
     ) -> Result<Array, JsValue> {
         let ids = geometry::ids(ids).map_err(js_error)?;
-        let placements = self
+        let net = geometry::flag(net, "net").map_err(js_error)?;
+        let measures = self
             .0
-            .product_placements(ids.as_deref())
+            .product_measures(ids.as_deref(), net)
             .map_err(js_error)?;
-        Ok(records::records_to_js(&to_records(&placements)))
-    }
-
-    /// Each product's Body as Axiolid's neutral geometry graph (#367), exact
-    /// (extrusions, sweeps, B-splines, unevaluated booleans), for `ids` or,
-    /// without, every product with a shape, in Axiolid's versioned wire
-    /// format: `{ format: "axiolid-geometry-graph", version: "1.0",
-    /// graph: { nodes, roots } }` (the lowest version the content needs,
-    /// `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding`
-    /// picks the `payload`: `"json"` (the default) the text, `"object"` the
-    /// text parsed, `"cbor"` the CBOR bytes as a `Uint8Array`. A product
-    /// that cannot be lowered has a typed `refusal`; the call itself throws
-    /// only `unsupported-schema`, `feature-disabled` (feature `graph`) or
-    /// `invalid-value` for an unknown encoding.
-    #[wasm_bindgen(js_name = productGeometry, unchecked_return_type = "ProductGeometry[]")]
-    pub fn product_geometry_js(
-        &self,
-        #[wasm_bindgen(unchecked_param_type = "bigint[] | BigUint64Array | undefined")]
-        ids: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "GeometryPayloadEncoding | undefined")]
-        encoding: &JsValue,
-    ) -> Result<Array, JsValue> {
-        let ids = geometry::ids(ids).map_err(js_error)?;
-        let form = geometry::PayloadForm::from_js(encoding).map_err(js_error)?;
-        let graphs = self
-            .0
-            .product_geometry(ids.as_deref(), form.encoding())
-            .map_err(js_error)?;
-        Ok(geometry::graphs_to_js(&graphs, form))
-    }
-
-    /// Each product's Body as triangles from the reference backend:
-    /// `positions` (`Float32Array`, metres, relative to `transform`) and
-    /// `indices` (`Uint32Array`), for `ids` or, without, every product
-    /// with a shape. A product that cannot be meshed has a typed
-    /// `refusal`. `representation` meshes another one instead (#458), such
-    /// as `"Surface"`; its curves are left to `productCurves`, and
-    /// `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a
-    /// colour. Opt-in: a build without the `mesh` feature (the npm
-    /// package's default entry) throws `feature-disabled`; import
-    /// `@openbim/ifc/mesh` for it.
-    #[wasm_bindgen(js_name = productMeshes, unchecked_return_type = "ProductMesh[]")]
-    pub fn product_meshes_js(
-        &self,
-        #[wasm_bindgen(unchecked_param_type = "bigint[] | BigUint64Array | undefined")]
-        ids: &JsValue,
-        #[wasm_bindgen(unchecked_param_type = "RepresentationName | undefined")]
-        representation: &JsValue,
-    ) -> Result<Array, JsValue> {
-        let ids = geometry::ids(ids).map_err(js_error)?;
-        let representation = geometry::representation(representation, "Body").map_err(js_error)?;
-        let meshes = self
-            .0
-            .product_meshes_for(ids.as_deref(), &representation)
-            .map_err(js_error)?;
-        Ok(geometry::meshes_to_js(&meshes))
+        Ok(records::records_to_js(&to_records(&measures)))
     }
 
     /// Each product's curves as polylines from the reference backend
@@ -254,7 +204,7 @@ impl IfcModel {
     /// polyline's vertices in turn, and per curve its slice, whether it is
     /// closed and its certified chord bound. `representation` is `"Plan"`
     /// by default (the best drawing curves), or `"Axis"`, `"FootPrint"`,
-    /// `"Annotation"`, `"Body"`, `"Surface"`; another throws
+    /// `"Annotation"`, `"Body"`, `"Surface"`, `"Reference"`; another throws
     /// `invalid-value`. Trimmed, composite, offset and intrinsic curves
     /// compile (#506); a curve the reference compiler has no certified
     /// polyline for (an implicit curve, an offset of an offset) is an
@@ -380,14 +330,20 @@ impl IfcModel {
     /// transaction: every edit, in order, or none, and a refused batch
     /// leaves the model unchanged. A write's `value` is the read side's
     /// `value`; an inherited value is overridden on the occurrence, never
-    /// changed on the shared type set.
+    /// changed on the shared type set. With `{ si: true }` every number is an
+    /// SI value, converted into the unit that applies.
     #[wasm_bindgen(js_name = setProperties, unchecked_return_type = "PropertyEditResult")]
     pub fn set_properties_js(
         &mut self,
         #[wasm_bindgen(unchecked_param_type = "PropertyEdit[]")] edits: &JsValue,
+        #[wasm_bindgen(unchecked_param_type = "PropertyEditOptions | undefined")] options: &JsValue,
     ) -> Result<JsValue, JsValue> {
         let edits = edits::edits_from_js(edits).map_err(js_error)?;
-        let result = self.0.set_properties(edits).map_err(js_error)?;
+        let options = edits::options_from_js(options).map_err(js_error)?;
+        let result = self
+            .0
+            .set_properties_with(edits, options)
+            .map_err(js_error)?;
         Ok(records::record_to_js(&result.to_record()))
     }
 
@@ -401,10 +357,12 @@ impl IfcModel {
         name: &str,
         #[wasm_bindgen(unchecked_param_type = "IfcValue")] value: &JsValue,
         #[wasm_bindgen(js_name = setType)] set_type: Option<String>,
+        #[wasm_bindgen(unchecked_param_type = "PropertyEditOptions | undefined")] options: &JsValue,
     ) -> Result<u64, JsValue> {
         let value = from_js(value).map_err(js_error)?;
+        let options = edits::options_from_js(options).map_err(js_error)?;
         self.0
-            .set_property(object, set, name, value, set_type)
+            .set_property_with(object, set, name, value, set_type, options)
             .map_err(js_error)
     }
 
@@ -580,7 +538,7 @@ impl IfcModel {
 
     /// A new random `GlobalId`: an RFC 9562 version-4 UUID from the host's
     /// `crypto.getRandomValues`, in IFC's 22-character form. Throws
-    /// `unsupported` on a host without it (Node 18).
+    /// `unsupported` on a host without it.
     #[wasm_bindgen(js_name = newGuid)]
     pub fn new_guid_js() -> Result<String, JsValue> {
         openbim_ifc_binding_core::new_guid().map_err(js_error)
@@ -720,10 +678,7 @@ impl IfcModel {
         #[wasm_bindgen(unchecked_param_type = "AuthorOp[]")] ops: &JsValue,
     ) -> Result<JsValue, JsValue> {
         let ops = authoring::ops_from_js(ops).map_err(js_error)?;
-        let result = self
-            .0
-            .author_seeded(ops, authoring::seed())
-            .map_err(js_error)?;
+        let result = self.0.author(ops).map_err(js_error)?;
         Ok(records::record_to_js(&result.to_record()))
     }
 
@@ -749,10 +704,7 @@ impl IfcModel {
             ],
         )
         .map_err(js_error)?;
-        let result = self
-            .0
-            .author_seeded(vec![op], authoring::seed())
-            .map_err(js_error)?;
+        let result = self.0.author(vec![op]).map_err(js_error)?;
         result
             .ids
             .first()

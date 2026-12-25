@@ -33,6 +33,8 @@ mod types;
 #[cfg(feature = "lowering")]
 pub(crate) use open_cross::vertices as open_cross_vertices;
 
+#[cfg(feature = "compile")]
+pub(crate) use outline::{arc_boundary, boundary_curves, ring};
 pub use outline::{profile_outline, ProfileOutline};
 pub use types::{ProfileDescription, ProfileOperator, ProfileParameters, ProfilePosition};
 
@@ -148,6 +150,7 @@ fn parameters(
         "IFCCSHAPEPROFILEDEF" => section::c_shape(slots, units)?,
         "IFCZSHAPEPROFILEDEF" => section::z_shape(slots, units)?,
         "IFCTRAPEZIUMPROFILEDEF" => section::trapezium(slots, units)?,
+        "IFCCRANERAILASHAPEPROFILEDEF" => section::crane_rail_a(slots, units)?,
         "IFCARBITRARYCLOSEDPROFILEDEF" => ProfileParameters::ArbitraryClosed {
             outer_curve: curve_ref(model, slots, slot::OUTER_CURVE, "OuterCurve")?,
         },

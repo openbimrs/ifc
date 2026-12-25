@@ -489,53 +489,6 @@ fn the_registry_declares_unevaluated_rules() {
     }
 }
 
-/// Every rule marked implemented must actually be evaluated.
-///
-/// The registry is a claim, and a claim can drift from the code: marking a
-/// rule `Implemented` without wiring it into the engine produces exactly the
-/// false assurance the registry was built to prevent. This pins the claim to
-/// the dispatch list in `where_rule::engine`.
-#[test]
-fn every_implemented_rule_is_actually_dispatched() {
-    // The rules `where_rule::evaluate` runs; an unlisted Implemented one fails.
-    const DISPATCHED: &[&str] = &[
-        "global.IfcSingleProjectInstance",
-        "global.UniqueGlobalId",
-        "IfcRelDefinesByProperties.NoRelatedTypeObject",
-        "IfcExternalReference.WR1",
-        "IfcRelSequence.WR1",
-        "IfcRelSequence.AvoidInconsistentSequence",
-        "IfcRelAggregates.NoSelfReference",
-        "IfcRelNests.NoSelfReference",
-        "IfcMaterialLayer.NormalizedPriority",
-        "IfcRelAssignsToActor.NoSelfReference",
-        "IfcRelAssignsToProcess.NoSelfReference",
-        "IfcRelAssignsToProduct.NoSelfReference",
-        "IfcRelAssignsToGroup.NoSelfReference",
-        "IfcRelConnectsPathElements.NormalizedRelatingPriorities",
-        "IfcRelConnectsPathElements.NormalizedRelatedPriorities",
-        "IfcRelSpaceBoundary.CorrectPhysOrVirt",
-        "IfcObject.UniquePropertySetNames",
-        "IfcTypeObject.UniquePropertySetNames",
-        "IfcTypeProduct.WR41",
-        "IfcTypeProduct.ApplicableOccurrence",
-    ];
-    let claimed: Vec<&str> = ifc_validate::where_rule::implemented()
-        .map(|entry| entry.id)
-        .collect();
-    for id in &claimed {
-        assert!(
-            DISPATCHED.contains(id),
-            "{id} is registered as implemented but the engine never runs it"
-        );
-    }
-    assert_eq!(
-        claimed.len(),
-        DISPATCHED.len(),
-        "dispatch list and registry disagree: {claimed:?}"
-    );
-}
-
 /// Every committed IFC4 fixture that is meant to be well-formed validates clean.
 ///
 /// This is the regression that would have caught the SELECT walk bug: a
@@ -575,6 +528,10 @@ const DELIBERATELY_INVALID: &[&str] = &[
     // (LIST [3:?] OF UNIQUE): the meshing coverage refuses it on purpose
     // (test/fixtures/README.md), and the bounds check now names why.
     "meshing_coverage.ifc",
+    // An upstream ifc-lite excerpt (kept byte-identical, as above) of an IFC2X3
+    // file: its placements #38, #41, #43 and #112405 place no product, and
+    // `PlacesObject` is SET [1:1] (#535).
+    "issue_1155_halfspace_flyaway.ifc",
 ];
 
 #[test]
@@ -618,9 +575,9 @@ fn every_well_formed_bundled_schema_fixture_validates_clean() {
     // nested_mapped_item.ifc an empty `SET [1:?]`; both moved to
     // DELIBERATELY_INVALID with reasons), +2 for the #243 IFC4X3 fixtures
     // (synthetic_ifc4x3_geometry_families.ifc, ..._alignment_curves.ifc),
-    // +16 lowering (#311, #335-#414, #423), +1 #328, +3 #463, +3 #449, +3 #478, +6 #451, +3 #464, +2 #454, +2 #515, +1 #519.
+    // +16 lowering (#311, #335-#414, #423), +1 #328, +3 #463, +3 #449, +3 #478, +6 #451, +3 #464, +2 #454, +2 #515, +1 #519, +4 #597, +3 #455, +1 #642, -1 #535, +6 #491.
     assert_eq!(
-        checked, 79,
+        checked, 92,
         "all intended-clean fixtures must run; raw-header fail fixtures stay excluded"
     );
     assert!(

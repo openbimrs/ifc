@@ -6,6 +6,7 @@
 //! fixture's authored `StartPoint`s were computed outside this crate, and
 //! the arc and profile values below are worked by hand from the IFC
 //! definitions.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use std::sync::Arc;
 
@@ -22,7 +23,7 @@ use ifc_step::StepCodec;
 fn metres() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

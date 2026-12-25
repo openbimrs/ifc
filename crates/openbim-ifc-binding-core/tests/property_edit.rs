@@ -66,6 +66,62 @@ mod with_properties {
             .map(|(source, p)| (source, p.value))
     }
 
+    /// SI input (#639) on a millimetre model, by the options and by the tape
+    /// every host sends, and a number no unit applies to.
+    #[test]
+    fn si_numbers_are_converted_into_the_unit_that_applies() {
+        use openbim_ifc_binding_core::property_edit::{read_batch, PropertyEditOptions};
+
+        let length = |metres| typed("IFCLENGTHMEASURE", Tagged::Real(metres));
+        let mut model = fixture();
+        // The project's length unit, in millimetres now.
+        model
+            .set_attribute(6, 2, Tagged::Enum("MILLI".into()))
+            .expect("a prefix");
+        let edits = vec![PropertyEdit::set(30, "Custom", "Reach", length(0.25))];
+        model
+            .set_properties_with(edits, PropertyEditOptions::new().si(true))
+            .expect("writes");
+        assert_eq!(
+            read(&model, 30, "Custom", "Reach").expect("written").1,
+            length(250.0)
+        );
+
+        let edit = Tagged::List(vec![
+            Tagged::Enum("SET".into()),
+            Tagged::Ref(30),
+            Tagged::Text("Custom".into()),
+            Tagged::Text("Reach".into()),
+            length(0.5),
+        ]);
+        let batch = Tagged::List(vec![Tagged::Enum("SI".into()), edit.clone()]);
+        let (edits, options) = read_batch(&batch).expect("reads");
+        assert!(options.si && edits.len() == 1);
+        model.set_properties_with(edits, options).expect("writes");
+        assert_eq!(
+            read(&model, 30, "Custom", "Reach").expect("written").1,
+            length(500.0)
+        );
+        let (_, raw) = read_batch(&Tagged::List(vec![edit])).expect("reads");
+        assert_eq!(raw, PropertyEditOptions::new());
+
+        // The project states no pressure unit.
+        let before = model.write().expect("writes");
+        let pressure = typed("IFCPRESSUREMEASURE", Tagged::Real(1.0));
+        let error = model
+            .set_property_with(
+                30,
+                "Custom",
+                "Load",
+                pressure,
+                None,
+                PropertyEditOptions::new().si(true),
+            )
+            .expect_err("no unit applies");
+        assert_eq!(error.code(), "invalid-model", "{error}");
+        assert_eq!(model.write().expect("writes"), before);
+    }
+
     /// Custom sets, which no catalog describes: they run in every build
     /// with property sets. Wall B (#31) holds `Pset_Families`; this writes
     /// a set of its own beside it.
@@ -147,6 +203,61 @@ mod with_properties {
             .remove_property(31, "Custom", "Note")
             .expect("removes");
         assert!(read(&model, 31, "Custom", "Note").is_none());
+    }
+
+    #[test]
+    fn a_seeded_batch_reproduces_its_global_ids() {
+        let edits = || vec![PropertyEdit::set(30, "Custom", "Note", label("seeded"))];
+        let (mut a, mut b, mut c) = (fixture(), fixture(), fixture());
+        a.set_properties_seeded(edits(), 559).expect("applies");
+        b.set_properties_seeded(edits(), 559).expect("applies");
+        c.set_properties_seeded(edits(), 560).expect("applies");
+        assert_eq!(a.write().unwrap(), b.write().unwrap());
+        assert_ne!(a.write().unwrap(), c.write().unwrap());
+    }
+
+    #[test]
+    fn the_one_edit_forms_take_the_seed() {
+        let (mut one, mut batch) = (fixture(), fixture());
+        one.set_property_seeded(30, "Custom", "Note", label("x"), None, 559)
+            .expect("sets");
+        batch
+            .set_properties_seeded(
+                vec![PropertyEdit::set(30, "Custom", "Note", label("x"))],
+                559,
+            )
+            .expect("applies");
+        assert_eq!(one.write().unwrap(), batch.write().unwrap());
+        one.remove_property_seeded(30, "Custom", "Note", 560)
+            .expect("removes");
+        batch
+            .set_properties_seeded(vec![PropertyEdit::remove(30, "Custom", "Note")], 560)
+            .expect("applies");
+        assert_eq!(one.write().unwrap(), batch.write().unwrap());
+    }
+
+    #[test]
+    fn a_seed_whose_global_id_is_held_is_an_invalid_value() {
+        let mut model = fixture();
+        let edits = || vec![PropertyEdit::set(30, "Custom", "Note", label("x"))];
+        let created = model
+            .set_properties_seeded(edits(), 559)
+            .expect("applies")
+            .created;
+        let set = created
+            .into_iter()
+            .find(|id| model.type_of(*id).unwrap() == "IFCPROPERTYSET")
+            .expect("a set was created");
+        model
+            .set_attribute_by_name(set, "Name", Tagged::Text("Renamed".into()))
+            .expect("renames");
+        let before = model.write().unwrap();
+        let error = model
+            .set_properties_seeded(edits(), 559)
+            .expect_err("refused");
+        assert_eq!(error.code(), "invalid-value");
+        assert_eq!(model.write().unwrap(), before);
+        model.set_properties_seeded(edits(), 560).expect("applies");
     }
 
     #[test]

@@ -6,8 +6,8 @@ import os
 import warnings
 from typing import Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from ._native import NativeModel
-from . import domains, geometry
+from ._native import NativeModel, apply_patch as _apply_patch, patch_from as _patch_from
+from . import _native, domains, geometry
 from .domains import (
     AttributeInfo,
     InverseAttributeInfo,
@@ -15,9 +15,24 @@ from .domains import (
     AuthorOp,
     AuthoringResult,
     CopyReport,
+    HistoryChange,
+    HistoryState,
     RemovalReport,
     Classification,
     Cost,
+    EntityInfo,
+    TypeInfo,
+    Alignment,
+    Styles,
+    StructuralAnalysis,
+    ConstructionResource,
+    Inventory,
+    Approval,
+    Constraint,
+    Control,
+    CriticalPath,
+    Schedule,
+    WorkingDay,
     MapConversion,
     MaterialAssignment,
     ObjectPropertySets,
@@ -28,6 +43,7 @@ from .domains import (
     SpatialTree,
     Systems,
     TableImport,
+    ToolReport,
 )
 from .entity import (
     Assignable,
@@ -37,7 +53,14 @@ from .entity import (
     _plain_wire,
     _selected,
 )
-from .geometry import ProductCurves, ProductGeometry, ProductMesh, ProductPlacement
+from .geometry import (
+    ProductCurves,
+    ProductGeometry,
+    ProductLayers,
+    ProductMeasures,
+    ProductMesh,
+    ProductPlacement,
+)
 from .records import (
     DuplicateGlobalId,
     Header,
@@ -61,7 +84,8 @@ class IfcModel(ModelAccess):
     named rather than numbered, ``unknown-attribute`` or
     ``derived-attribute``, or, from a plain value written by name,
     ``type-mismatch`` or ``ambiguous-value``, or, from authoring,
-    ``missing-attribute`` or ``still-referenced``.
+    ``missing-attribute`` or ``still-referenced``, or, from validation
+    with EXPRESS rules, ``express-mismatch`` or ``invalid-express``.
 
     A parsed model decodes each entity the first time it is read: parsing
     checks every record but builds nothing, so opening a large file is fast
@@ -162,6 +186,27 @@ class IfcModel(ModelAccess):
         """
         return self._native.write_ifczip(inner, xsd_profile)
 
+    def patch_from(self, base: "IfcModel", *, touched_only: bool = False) -> bytes:
+        """The change from ``base``, an earlier version of this model or any
+        other, to this model (#708), for :meth:`apply_patch` on another copy.
+
+        The patch recognises its base by all of it, or with ``touched_only`` by
+        the records it replaces or removes, the header and the number of
+        entities: cheaper, and a copy that differs elsewhere goes unnoticed.
+        """
+        return _patch_from(self._native, base._native, touched_only)
+
+    def apply_patch(self, patch: bytes) -> None:
+        """Turn this copy of the version ``patch`` was made from into the version
+        it leads to: both then write the same file. One undo entry while history
+        is on.
+
+        Raises ``patch-mismatch`` when this model is another version, in which
+        case the whole file is needed, and ``parse`` for bytes that are no patch;
+        the model is unchanged then.
+        """
+        _apply_patch(self._native, patch)
+
     @property
     def header(self) -> Header:
         """The STEP file header: description, name, time stamp, author, ..."""
@@ -181,6 +226,22 @@ class IfcModel(ModelAccess):
         ``truncated`` when reached.
         """
         return ValidationReport._from_wire(self._native.validate(max_findings))
+
+    def validate_express(
+        self, express: str, max_findings: Optional[int] = None
+    ) -> ValidationReport:
+        """Validate with the EXPRESS rules of the declared release.
+
+        ``express`` is the text of that release's ``.exp`` file, which the
+        caller supplies: the schemas are CC BY-ND and not bundled. Every
+        WHERE, type and global rule is evaluated, and INVERSE cardinality is
+        checked; ``indeterminate`` counts the rules that evaluated to
+        UNKNOWN. The text is parsed on every call. Raises ``express-mismatch``
+        for text that declares another schema than the model's or disagrees
+        with the release's tables, and ``invalid-express`` for text that does
+        not parse. ``max_findings`` is as for :meth:`validate`.
+        """
+        return ValidationReport._from_wire(self._native.validate_express(express, max_findings))
 
     def unreachable_products(self) -> List[UnreachableProduct]:
         """Products no viewer will draw, with a stable ``reason``, in id order."""
@@ -221,7 +282,7 @@ class IfcModel(ModelAccess):
         unit), otherwise the project default, resolved exactly to SI."""
         return domains._from_wire(self._native.resolve_unit(measure_type, unit))
 
-    def set_properties(self, edits: Iterable[PropertyEdit]) -> PropertyEditResult:
+    def set_properties(self, edits: Iterable[PropertyEdit], *, si: bool = False) -> PropertyEditResult:
         """Write and remove property and quantity values as one checked
         transaction: every edit, in order, or none.
 
@@ -232,13 +293,18 @@ class IfcModel(ModelAccess):
         set; pass the type object's id to change that. Values are checked
         against the declared release (IFC2X3, IFC4 or IFC4X3) and, for a
         ``Pset_``/``Qto_`` set, its PSD/QTO catalog template.
+
+        With ``si=True`` every number is an SI value (metre, square metre,
+        kilogram, kelvin, radian) and is converted into the unit that
+        applies: the property's own, else the project's. One that cannot be
+        converted refuses the batch.
         """
         wire = []
         for edit in edits:
             if not isinstance(edit, PropertyEdit):
                 raise TypeError(f"expected an openbim_ifc.PropertyEdit, got {type(edit).__name__}")
             wire.append(edit._to_wire())
-        return domains._from_wire(self._native.set_properties(wire))
+        return domains._from_wire(self._native.set_properties(wire, si))
 
     def set_property(
         self,
@@ -248,10 +314,11 @@ class IfcModel(ModelAccess):
         value: Value,
         *,
         set_type: Optional[str] = None,
+        si: bool = False,
     ) -> int:
         """Write one value (:meth:`set_properties` with one edit); returns
-        the id of the entity holding it."""
-        return self._native.set_property(object, set, name, to_wire(value), set_type)
+        the id of the entity holding it. ``si`` as there."""
+        return self._native.set_property(object, set, name, to_wire(value), set_type, si)
 
     def remove_property(self, object: int, set: str, name: str) -> None:
         """Remove one property from ``object``'s own set
@@ -298,7 +365,10 @@ class IfcModel(ModelAccess):
         return [geometry._graph(row) for row in wire]
 
     def product_meshes(
-        self, ids: Optional[Iterable[int]] = None, representation: str = "Body"
+        self,
+        ids: Optional[Iterable[int]] = None,
+        representation: str = "Body",
+        contexts: Optional[Iterable[str]] = None,
     ) -> List[ProductMesh]:
         """Each product's Body as triangles from the reference backend, for
         ``ids`` or every product with a shape; a product that cannot be
@@ -306,10 +376,50 @@ class IfcModel(ModelAccess):
         another one instead (#458): ``"Surface"``, or any name
         :meth:`product_curves` takes; its curves are left to that call, and
         ``closure`` says ``"solid"`` or ``"surface"``. Only a Body mesh
-        carries a colour. Needs a wheel built with the ``mesh`` feature; the
+        carries a colour. ``contexts`` names the representation contexts to
+        take it from, best first (#457): ``"#12"``,
+        ``"ContextType/ContextIdentifier/TargetView"`` with parts left empty
+        or off (``"Model/Body"``, ``"/Fine"``) or ``"*"`` for any; without,
+        the first Body authored. Needs a wheel built with the ``mesh`` feature; the
         published wheel raises ``feature-disabled``."""
-        wire = self._native.product_meshes(None if ids is None else list(ids), representation)
+        wire = self._native.product_meshes(
+            None if ids is None else list(ids),
+            representation,
+            None if contexts is None else list(contexts),
+        )
         return [geometry._mesh(row) for row in wire]
+
+    def product_measures(
+        self, ids: Optional[Iterable[int]] = None, net: bool = False
+    ) -> List[ProductMeasures]:
+        """What each product's Body measures (#470): volume, surface area, the
+        area seen from above and the world bounds, in metres, for ``ids`` or
+        every product with a shape; ``net`` leaves out the openings. Not the
+        ``Qto_*`` quantities the file states. A product that cannot be measured
+        carries a typed ``refusal``. Needs a wheel built with the ``mesh``
+        feature; another raises ``feature-disabled``."""
+        wire = self._native.product_measures(None if ids is None else list(ids), net)
+        return [geometry._measures(row) for row in wire]
+
+    def product_layer_meshes(
+        self,
+        ids: Optional[Iterable[int]] = None,
+        net: bool = False,
+        reference_only_applied: bool = False,
+    ) -> List[ProductLayers]:
+        """The Body of each layered wall, slab or plate as one mesh per material
+        layer (#700), for ``ids`` or every product with a layer set usage and a
+        shape. A product has one ``positions`` and one ``indices`` array, and
+        each of its ``layers`` names its range of both. ``net`` leaves out the
+        openings; one that states only a ``Reference`` shape refuses the
+        product, unless ``reference_only_applied`` takes the Body to carry it
+        already. A product that cannot be split carries a typed ``refusal`` and,
+        when one layer is why, its index in ``refused_layer``. Needs a wheel
+        built with the ``mesh`` feature; another raises ``feature-disabled``."""
+        wire = self._native.product_layer_meshes(
+            None if ids is None else list(ids), net, reference_only_applied
+        )
+        return [geometry._layers(row) for row in wire]
 
     def product_curves(
         self, ids: Optional[Iterable[int]] = None, representation: str = "Plan"
@@ -318,8 +428,8 @@ class IfcModel(ModelAccess):
         (#458), for ``ids`` or every product with a shape. ``representation``
         is ``"Plan"`` (the best drawing curves: ``Plan``, ``Annotation``,
         ``FootPrint``, then ``Axis``, preferring a ``PLAN_VIEW`` context),
-        or ``"Axis"``, ``"FootPrint"``, ``"Annotation"``, ``"Body"`` or
-        ``"Surface"``; another name raises ``invalid-value``. A product
+        or ``"Axis"``, ``"FootPrint"``, ``"Annotation"``, ``"Body"``,
+        ``"Surface"`` or ``"Reference"``; another name raises ``invalid-value``. A product
         whose curves cannot be compiled carries a typed ``refusal``: a
         curve the reference compiler has no certified polyline for (an
         implicit curve, an offset of an offset) is ``unsupported``;
@@ -339,6 +449,95 @@ class IfcModel(ModelAccess):
     def cost(self) -> Cost:
         """Every cost schedule and cost item; values as authored, typed."""
         return domains._from_wire(self._native.cost())
+
+    def entity_info(self, type_name: str) -> EntityInfo:
+        """Entity type ``type_name`` (any case) in the declared release: its
+        supertypes, subtypes and attributes."""
+        return domains._from_wire(_native.entity_info(self._native, type_name))
+
+    def type_info(self, type_name: str) -> TypeInfo:
+        """Type ``type_name`` (any case) in the declared release: the values of
+        an enumeration, the members of a select, or what a defined type is."""
+        return domains._from_wire(_native.type_info(self._native, type_name))
+
+    def referenced_entities(
+        self, id: int, max_depth: Optional[int] = None
+    ) -> List[int]:
+        """Every entity that entity ``id`` references, directly or through
+        others, nearest first and each once, without ``id`` itself;
+        ``max_depth=1`` stops at the direct ones. IfcOpenShell's
+        ``file.traverse(entity, max_levels, breadth_first=True)``. Raises
+        ``missing-reference`` when one of them is not in the file."""
+        return _native.referenced_entities(self._native, id, max_depth)
+
+    def alignments(self) -> Tuple[Alignment, ...]:
+        """Every alignment, in file order, with its layouts and stationing."""
+        return domains._from_wire(_native.alignments(self._native))
+
+    def styles(self) -> Styles:
+        """Every presentation layer, styled item and surface, curve, fill and
+        text style, as the file states them."""
+        return domains._from_wire(_native.styles(self._native))
+
+    def structural_analysis(self) -> StructuralAnalysis:
+        """Every structural analysis model with its groups, members, supports,
+        actions, reactions and loads, as the file states them."""
+        return domains._from_wire(_native.structural_analysis(self._native))
+
+    def resources(self) -> Tuple[ConstructionResource, ...]:
+        """Every construction resource, in file order."""
+        return domains._from_wire(_native.resources(self._native))
+
+    def inventories(self) -> Tuple[Inventory, ...]:
+        """Every inventory, in file order."""
+        return domains._from_wire(_native.inventories(self._native))
+
+    def approvals(self) -> Tuple[Approval, ...]:
+        """Every approval, in file order."""
+        return domains._from_wire(_native.approvals(self._native))
+
+    def constraints(self) -> Tuple[Constraint, ...]:
+        """Every metric and objective, in id order."""
+        return domains._from_wire(_native.constraints(self._native))
+
+    def controls(self) -> Tuple[Control, ...]:
+        """Every permit, project order, action request and performance history,
+        in id order."""
+        return domains._from_wire(_native.controls(self._native))
+
+    def schedule(self) -> Schedule:
+        """Every work plan and schedule, task, sequence, calendar and event.
+
+        Dates and durations are as authored: ISO 8601 ``Text`` in IFC4 and
+        IFC4X3; in IFC2X3 a ``Ref`` to a date record, and a ``Real`` in the
+        project's time unit."""
+        return domains._from_wire(_native.schedule(self._native))
+
+    def working_days(self, calendar: int, start: str, end: str) -> Tuple[WorkingDay, ...]:
+        """The days from ``start`` to ``end`` (``YYYY-MM-DD``, both included)
+        that the ``IfcWorkCalendar`` ``calendar`` works, with their hours.
+
+        Raises ``unsupported`` for a recurrence by count, which the standard
+        does not define, and ``invalid-model`` for a calendar that contradicts
+        itself or states no working times."""
+        return domains._from_wire(_native.working_days(self._native, calendar, start, end))
+
+    def offset_working_days(self, calendar: int, date: str, days: int) -> str:
+        """The ``days``-th working day after ``date``, before it when negative.
+        Raises ``out-of-range`` when 100 years go by without another one."""
+        return _native.offset_working_days(self._native, calendar, date, days)
+
+    def critical_path(self, start: str, schedule: Optional[int] = None) -> CriticalPath:
+        """Early and late dates, float and the critical path of the tasks of
+        ``schedule``, or of every task, when work can begin on ``start``.
+
+        Everything is planned in whole days, from the tasks' durations, their
+        calendars and the sequences; dates the file states are not constraints.
+        A calendar assigned to a schedule counts only when that schedule is
+        named: without it, a task that has none of its own works every day.
+        Raises ``invalid-model``, naming the task or sequence, for one that
+        cannot be planned: a loop, no duration, or one that is not whole days."""
+        return domains._from_wire(_native.critical_path(self._native, start, schedule))
 
     def georeferencing(self) -> List[MapConversion]:
         """Every coordinate operation resolved with the project length
@@ -469,6 +668,49 @@ class IfcModel(ModelAccess):
         return domains._from_wire(
             self._native.import_table(data, format, key, null, dry_run)
         )
+
+    def run_tool(
+        self,
+        name: str,
+        /,
+        *,
+        data: Union[bytes, str, None] = None,
+        other: Optional["IfcModel"] = None,
+        **arguments: Any,
+    ) -> Tuple[ToolReport, Dict[str, bytes]]:
+        """Run a tool that takes a whole model (#801) by name: its report,
+        and the files it wrote by name.
+
+        Changes: ``global-ids`` (``all``), ``move`` (``by`` in metres,
+        ``turn`` in degrees), ``origin`` (``at``), ``context-origin``
+        (``keep``: ``numbers`` or ``positions``), ``absolute-coordinates``
+        (``beyond``), ``migrate`` (``to``: ``ifc2x3``, ``ifc4``, ``ifc4x3``),
+        ``extract`` (``include``, ``exclude``: selectors), ``merge``
+        (``separate``; joins ``other``).
+
+        Reads: ``split`` (a STEP file for each storey), ``doctor`` (what is
+        wrong with a valid model, beside ``other`` if given; ``fix`` applies
+        one), ``cost`` (``item``, ``quantity``, ``on``), ``work``
+        (``resource``), ``export-costs`` (``schedule``, ``format``,
+        ``quantity``, ``on``), ``export-plan`` (``schedule``, ``format``:
+        ``msproject`` or ``p6``), ``export-cobie`` (``format``, ``phase``,
+        ``include``, ``attribute_category``).
+
+        Imports of ``data``: ``import-costs`` (``name``, ``format``,
+        ``predefined_type``, ``decimal_comma``), ``import-plan``
+        (``created``).
+
+        Every one takes ``dry_run``, which reports what would change. A
+        refused call raises and leaves the model unchanged:
+        ``invalid-value`` for an unknown tool or argument, and as the tool
+        refuses.
+        """
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        native = None if other is None else other._native
+        wire, files = _native.run_tool(self._native, name, arguments, data, native)
+        report: ToolReport = domains._from_wire(wire)
+        return report, dict(zip(report.files, files))
 
     def id_by_guid(self, global_id: str) -> Optional[int]:
         """The id of the entity whose ``GlobalId`` is ``global_id``, or
@@ -644,6 +886,37 @@ class IfcModel(ModelAccess):
         :meth:`AuthorOp.remove`). Raises ``still-referenced`` while an
         entity other than a relationship needs it."""
         self._native.remove_with_relationships(id)
+
+    def set_history_limit(self, limit: int) -> None:
+        """Keep at most ``limit`` undo entries; ``0`` (the default) turns
+        history off and drops what is held. While it is on, every method
+        that changes the model is one entry (:meth:`author` is one entry
+        for its whole batch)."""
+        self._native.set_history_limit(limit)
+
+    def history(self) -> HistoryState:
+        """The history bound and how many entries each direction holds."""
+        return domains._from_wire(self._native.history())
+
+    def undo(self) -> HistoryChange:
+        """Restore the model to the state before the last change: entities
+        under their ids and at their file positions, the header included.
+        Undoing a creation frees its id again.
+
+        Raises ``history-empty`` with nothing to undo (also while history is
+        off) and ``history-stale`` when the model changed outside the
+        history; the model is unchanged then.
+        """
+        return domains._from_wire(self._native.undo())
+
+    def redo(self) -> HistoryChange:
+        """Reverse the last :meth:`undo`. Raises ``history-empty`` with
+        nothing to redo and ``history-stale`` as :meth:`undo` does."""
+        return domains._from_wire(self._native.redo())
+
+    def clear_history(self) -> None:
+        """Drop every undo and redo entry, keeping the limit."""
+        self._native.clear_history()
 
     def remove_product(
         self,

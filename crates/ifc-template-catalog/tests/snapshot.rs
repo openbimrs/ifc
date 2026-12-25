@@ -31,22 +31,27 @@ fn sha256(bytes: &[u8]) -> String {
 }
 
 #[test]
+// IFC2X3 TC1 and IFC4X3 ADD2 fingerprints were retaken when the importer
+// began trimming `DataType@type` and `reftype` (#537); IFC4 ADD2 TC1 holds
+// the format-2 values. The corrected fingerprints were retaken when the
+// ledger gained the applicability patches (#622) and again for the member kind
+// patches (#553); the IFC4 one for the enumeration names (#628).
 fn decoded_content_matches_the_format_2_fingerprints() {
     for (edition, official, corrected) in [
         (
             CatalogEdition::Ifc2x3Tc1,
-            "5466e7cafb1ac29575235dde2887ef5c938174c6971140a161baa1d186250af1",
+            "27ce9e975ac59f31ffbc7b35b9da1168b826fe7d0d3002118711fa7a123a1b29",
             None,
         ),
         (
             CatalogEdition::Ifc4Add2Tc1,
             "60308fa72b5db82a8e40ac76e47a2e9c4277b073deecab9b26876c4f485fea69",
-            Some("a7defbaf56b488e5ceceee5ee4106fb33efe9d4111c56aff6cbb63e7e32eeb69"),
+            Some("6dd795c836c5e0c08203c295d99f695fa8aef441f5e85aaa7176293107e00e52"),
         ),
         (
             CatalogEdition::Ifc4x3Add2,
-            "ecdef98d4b42c0e4ab1eefdcc0500ac7ca1702573719ca929013b85fad631a42",
-            Some("c13b9e726ffbe50b8e9ae195d000c99f3cfc9f67bfd3a3133cdd37951651575f"),
+            "ad8e3a96b4390b7e89cb92512ac192757d34def146275d0b9a4c5d049241fa78",
+            Some("4c582b6bd3163661c2c56975285812f95692fd70ccc634ab4f877ec0118afc86"),
         ),
     ] {
         let catalog = official_catalog(edition).unwrap();

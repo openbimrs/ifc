@@ -44,10 +44,12 @@ pub enum Support {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RuleEntry {
     /// Stable rule id: `<declaring entity>.<label>` exactly as the schema
-    /// writes it (e.g. `IfcExternalReference.WR1`), or `global.<name>` for a
+    /// writes it (e.g. `IfcExternalReference.WR1`, or `<defined type>.<label>`), or `global.<name>` for a
     /// file-wide rule.
     pub id: &'static str,
-    /// The entity declaring the rule, or `None` for a global rule.
+    /// The entity declaring the rule, or `None` for a global rule and for the
+    /// rule of a defined type (`IfcCardinalPointReference.GreaterThanZero`),
+    /// which binds every value declared of that type.
     ///
     /// Instances of its subtypes are constrained too: EXPRESS WHERE rules
     /// are inherited.
@@ -99,6 +101,8 @@ const EVERY_RELEASE: &[SchemaVersion] = &[
 pub(crate) const UNIQUE_GLOBAL_ID: &str = "global.UniqueGlobalId";
 /// IFC2X3 alone: IFC4 renamed most of its `WRnn` labels.
 const IFC2X3: &[SchemaVersion] = &[SchemaVersion::Ifc2x3];
+/// IFC4 alone.
+const IFC4: &[SchemaVersion] = &[SchemaVersion::Ifc4];
 /// IFC4 and IFC4X3, which share their rule labels.
 const IFC4_FAMILY: &[SchemaVersion] = &[SchemaVersion::Ifc4, SchemaVersion::Ifc4x3];
 
@@ -242,6 +246,99 @@ pub const RULES: &[RuleEntry] = &[
         id: "IfcTypeProduct.ApplicableOccurrence",
         entity: Some("IfcTypeProduct"),
         releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    // Profile dimensions (#570): IFC2X3 `WRnn`, IFC4 on named.
+    RuleEntry {
+        id: "IfcIShapeProfileDef.WR1",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC2X3,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcIShapeProfileDef.ValidFlangeThickness",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcIShapeProfileDef.WR2",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC2X3,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcIShapeProfileDef.ValidWebThickness",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcIShapeProfileDef.WR3",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC2X3,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcIShapeProfileDef.ValidFilletRadius",
+        entity: Some("IfcIShapeProfileDef"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcTShapeProfileDef.WR1",
+        entity: Some("IfcTShapeProfileDef"),
+        releases: IFC2X3,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcTShapeProfileDef.ValidFlangeThickness",
+        entity: Some("IfcTShapeProfileDef"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcTShapeProfileDef.WR2",
+        entity: Some("IfcTShapeProfileDef"),
+        releases: IFC2X3,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcTShapeProfileDef.ValidWebThickness",
+        entity: Some("IfcTShapeProfileDef"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcMaterialProfile.NormalizedPriority",
+        entity: Some("IfcMaterialProfile"),
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    // A rule of a defined type, which binds every value declared of it.
+    RuleEntry {
+        id: "IfcCardinalPointReference.GreaterThanZero",
+        entity: None,
+        releases: IFC4_FAMILY,
+        support: Support::Implemented,
+    },
+    // IFC4X3 has no standard cases.
+    RuleEntry {
+        id: "IfcBeamStandardCase.HasMaterialProfileSetUsage",
+        entity: Some("IfcBeamStandardCase"),
+        releases: IFC4,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcColumnStandardCase.HasMaterialProfileSetUsage",
+        entity: Some("IfcColumnStandardCase"),
+        releases: IFC4,
+        support: Support::Implemented,
+    },
+    RuleEntry {
+        id: "IfcMemberStandardCase.HasMaterialProfileSetUsage",
+        entity: Some("IfcMemberStandardCase"),
+        releases: IFC4,
         support: Support::Implemented,
     },
     RuleEntry {

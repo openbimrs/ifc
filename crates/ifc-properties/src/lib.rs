@@ -16,7 +16,7 @@
 //! | `unit` | Unit assignment, prefixes and conversion-based units |
 //! | `convert` | Conversion between units, named conversion units, length formatting |
 //! | `value` | `IfcValue` measure types and their interpretation |
-//! | `query` | Lookup helpers: property by name, pset by element |
+//! | `query` | Per-object resolution of property and quantity sets with type inheritance; lookup by name |
 //! | `nesting` | Bounded, cycle-aware traversal of complex properties and quantities |
 //! | `error` | Why a property lookup failed |
 //!
@@ -74,16 +74,19 @@ pub use convert::{
 };
 pub use error::{PropertyAnomaly, PropertyError, PropertyResult, TemplateError};
 pub use exact::{
-    convert_between, exact_project_unit, measure_unit_type, resolve_unit, MeasureUnitType,
+    convert_between, exact_project_unit, measure_unit_type, resolve_unit, si_conversion,
+    si_to_project, MeasureUnitType,
 };
 pub use exact::{
     exact_material_properties_where, exact_material_property, exact_material_property_sets_where,
-    exact_predefined_sets, exact_properties, exact_properties_where, exact_property,
-    exact_property_sets_where, exact_schema, exact_unit, ExactBoundedValue, ExactComplexMember,
-    ExactComplexValue, ExactEntityRef, ExactEnumeratedValue, ExactEnumeration, ExactLogical,
-    ExactPredefinedSet, ExactProperty, ExactPropertyEntry, ExactPropertyError,
-    ExactPropertySetEntry, ExactReferenceValue, ExactResolution, ExactSource, ExactTableRow,
-    ExactTableValue, ExactTypedValue, ExactUnit, ExactUnitError, ExactValue, PropertyIndex,
+    exact_predefined_sets, exact_properties, exact_properties_of_kind_where,
+    exact_properties_where, exact_property, exact_property_of_kind,
+    exact_property_sets_of_kind_where, exact_property_sets_where, exact_schema, exact_unit,
+    ExactBoundedValue, ExactComplexMember, ExactComplexValue, ExactEntityRef, ExactEnumeratedValue,
+    ExactEnumeration, ExactLogical, ExactPredefinedSet, ExactProperty, ExactPropertyEntry,
+    ExactPropertyError, ExactPropertySetEntry, ExactReferenceValue, ExactResolution, ExactSetKind,
+    ExactSource, ExactTableRow, ExactTableValue, ExactTypedValue, ExactUnit, ExactUnitError,
+    ExactValue, PropertyIndex,
 };
 /// The IFC release an exact resolution binds to (re-exported from `ifc-schema`).
 pub use ifc_schema::SchemaVersion;
@@ -101,7 +104,8 @@ pub use pset::{
     add_property_single_value, add_property_table_value, add_reinforcement_bar_properties,
     add_reinforcement_definition_properties,
     add_reinforcement_definition_properties_with_owner_history, add_section_properties,
-    add_section_reinforcement_properties, add_window_lining_properties,
+    add_section_reinforcement_properties, add_simple_property_template,
+    add_simple_property_template_with_owner_history, add_window_lining_properties,
     add_window_lining_properties_with_owner_history, add_window_panel_properties,
     add_window_panel_properties_with_owner_history, attach_property_set,
     attach_property_set_with_owner_history, attach_template, attach_template_with_owner_history,
@@ -110,17 +114,21 @@ pub use pset::{
     enumerated_slot, list_slot, property, property_checked, property_set, property_set_checked,
     property_sets_by_object, pset_slot, pset_template_slot, reference_slot, single_value_slot,
     table_slot, AttachedSets, Attachment, DoorLiningDraft, Property, PropertySet, PropertyValue,
-    ReinforcementBarDraft, SectionReinforcementDraft, TableValueDraft, WindowLiningDraft,
+    ReinforcementBarDraft, SectionReinforcementDraft, SimpleTemplateDraft, TableValueDraft,
+    WindowLiningDraft,
 };
 pub use quantity::{
     add_quantity_to_set, compare, create_quantity, create_quantity_with, set_description, set_name,
     set_quantity_value, Comparison, ComputedQuantity, QuantityExtras, Tolerance,
 };
 pub use quantity::{
-    quantity_set, quantity_sets, stated_unit, Quantity, QuantityKind, QuantitySet, UnresolvedValue,
+    quantity_set, quantity_sets, quantity_sets_by_object, stated_unit, AttachedQuantitySets,
+    Quantity, QuantityKind, QuantitySet, UnresolvedValue,
 };
 pub use query::{
-    properties_of, property_value, resolved_properties, ResolvedProperties, ResolvedSet, Source,
+    properties_of, property_value, quantities_of, quantity_value, resolved_properties,
+    resolved_quantities, ResolvedProperties, ResolvedQuantities, ResolvedQuantitySet, ResolvedSet,
+    Source,
 };
 pub use template::{
     property_set_template, property_set_template_checked, property_set_templates,

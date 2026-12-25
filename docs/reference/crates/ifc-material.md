@@ -11,7 +11,7 @@ Material definitions: layer sets, profile sets, constituents, usage.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.5.0 (2026-10-03) |
+| Latest release | 0.6.5 (2026-12-25) |
 | Registries | [crates.io `ifc-material`](https://crates.io/crates/ifc-material) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `material` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_material/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-material) |
@@ -52,21 +52,12 @@ another release's slot.
 
 ## Changes
 
-Latest release, 0.5.0 (2026-10-03):
+Latest release, 0.6.5 (2026-12-25):
 
-### Changed (breaking)
+### Added (#618)
 
-- Release features `ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2` and `ifc4x3`, all
-  default, forward to `ifc-schema`, which this crate now depends on without
-  its default features (#306). Each links one release's table, so a
-  single-release build carries only that table: an IFC4-only browser
-  module with materials shrinks from 1,445,151 to 852,448 bytes. The default
-  build links every release, as before.
-- A release the build leaves out is refused with `UnsupportedSchema`
-  instead of panicking; so is the IFC4 baseline of a model with no
-  header in a build without IFC4. A build without default features
-  therefore has to name the releases it reads.
+- `create_material_styles` with `MaterialStylesDraft`: a material's fill area styles for sections and elevations and its surface style, as the styled representations of one `IfcMaterialDefinitionRepresentation`, each in the sub-context of its `TargetView`. The Plan and Model contexts and their sub-contexts are found, staged ones included, and created only when missing. IFC2X3 is written through `IfcPresentationStyleAssignment`.
 
-Under 0.x, a minor release.
+Semver: minor (additive).
 
 Full history: [`crates/ifc-material/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-material/CHANGELOG.md)

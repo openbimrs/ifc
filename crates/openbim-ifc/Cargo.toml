@@ -1,15 +1,18 @@
 [package]
 name = "openbim-ifc"
-version = "0.37.0"
+version = "0.44.0"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 readme = "README.md"
 description = "Facade for the openBIM IFC crates: pick codecs and domains as features."
 keywords = ["bim", "ifc", "openbim", "aec"]
 categories = ["parser-implementations", "data-structures"]
+# The authoring bench compiles in the `ifc-step` baseline harness by path,
+# which a published archive cannot reach; it is a workspace tool only.
+exclude = ["benches/"]
 
 # The lib target keeps the short name `ifc`: a facade should read as
 # `use ifc::...` at the call site even though the published crate is
@@ -29,7 +32,7 @@ group = "facade"
 # when a feature has neither.
 [package.metadata.openbim.features]
 author = "Schema-checked authoring (`authoring`) with every bundled release (`schema`)."
-authoring = "Schema-checked authoring (`ifc-author`) and the checked authoring batch (`apply_authoring`), against the releases the build names."
+authoring = "Schema-checked authoring (`ifc-author`) and the checked authoring batch (`apply_authoring`), against the releases the build names; with `properties`, numbers read in SI (`apply_authoring_with`)."
 codecs = "Both codecs: STEP and ifcXML."
 zip = "ifcZIP (`ifc::ifczip`, `ifc::ifczip::IfcZipCodec`): read an archive holding one STEP or ifcXML model within a decompression budget, and write one; Stored and Deflate only, through the pure-Rust `zip` and `flate2` (miniz_oxide) crates."
 domains = "Every domain view, plus authoring and spatial traversal."
@@ -37,8 +40,10 @@ full = "Everything: codecs and ifcZIP, schema tables, every domain, catalogues, 
 geometry = "Representation selection plus lowering into the neutral geometry DAG."
 geometry-wire = "Each product's Body as Axiolid's neutral geometry graph (`product_graphs`), exact and in world metres, encodable in Axiolid's versioned wire format (1.0; 1.1 where a station carries a seam-snapping window, 1.2 where a run's sections do, 1.3 where an offset run continues to a basis end the kernel measures, 1.4 where a polygonal bounded half-space clips) as JSON or CBOR (`ifc::geometry::wire`); a typed refusal per product. Computes nothing; adds the lowering and serde."
 mesh = "Triangle meshes per product (`product_meshes`, `product_meshes_for` a representation purpose, with solid or surface closure) and polylines of curve representations (`product_curves`: Axis, FootPrint, annotation curves, each with a certified chord bound) through `ifc-geometry`'s reference compile backend: positions relative to each product's world placement, its surface colour (`colour`), a typed refusal per product. Opt-in; links an execution provider (ADR 0004, ADR 0012)."
-colour = "The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal. Kernel-free."
+colour = "The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal; and what decides it, a material also while unstyled (`ColourResolver::product_decider`). Kernel-free."
 geometry-select = "Representation selection only: contexts, plan/body choice, placements and units, with no geometry kernel."
+measure = "Volume, surface area, footprint area and bounds per product (`product_measures`), gross or net of openings, each measure with its source (exact boundary or triangles) and certified deviation. Opt-in; `mesh` with Axiolid's measurement."
+material = "Material views (`ifc-material`): layer sets, profile sets, constituents, usage; together with `geometry-select`, each layered wall's, slab's or plate's material layer bounds in its object frame (`material_layer_bounds`), and with `mesh` its Body split into one mesh per layer (`material_layer_meshes`)."
 material-templates = "Material views together with the property template catalogue."
 property-catalog = "The PSD/QTO template catalogue (`ifc-template-catalog`), every edition embedded."
 property-catalog-runtime = "The PSD/QTO template catalogue installed at runtime from pinned per-edition snapshot files; nothing embedded."
@@ -49,12 +54,20 @@ ifc4 = "The schema API with the bundled IFC4 ADD2 TC1 table."
 ifc4x1 = "The schema API with the bundled IFC4X1 FINAL table."
 ifc4x2 = "The schema API with the bundled IFC4X2 FINAL table."
 ifc4x3 = "The schema API with the bundled IFC4X3 ADD2 table."
-js-random = "Random `GlobalId`s (`new_guid`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; native targets always have them."
+js-random = "Random `GlobalId`s (`new_guid`) and batch seeds (`fresh_seed`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; without it both refuse there; native targets always have them."
+cobie = "COBie 2.4 handover tables (`ifc::cobie`, #477): facilities, floors, spaces, zones, types, components, systems, jobs, documents and attributes as the 15 sheets of the format, as XLSX with `sheet-xlsx`, and a check by the rules of its own checker that names every cell lacking a value."
+cost-sheet = "Cost schedules as tables (`ifc::cost_sheet`, #476): build an `IfcCostSchedule` from CSV, TSV or XLSX with nested items, costs by category and quantities linked to elements by a selector, and write one worked out; what does not carry over is reported."
+costing = "Costs computed from what a model states (`ifc::costing`, #489): an item's quantities summed over its own or its elements' quantity sets, applied-value formulas evaluated, unit costs multiplied out, and a resource's work from its productivity. Whatever the standard leaves undefined is refused by name."
+doctor = "What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry."
+plan-exchange = "Construction schedules (`ifc::plan_exchange`, #475) read from and written to Microsoft Project XML and Primavera P6 XML: tasks, links with lags, calendars with exceptions, progress; into and out of `IfcWorkSchedule`, with what does not carry over counted by name."
+alignment-design = "Alignments by points of intersection (`ifc::alignment_design`, #490): straights with arcs, transitions and vertical curves become layouts with their segments, and the plan and gradient curves are derived from them; points read back, changed and written again keep the curves other things are placed along. IFC4X3."
+generate = "Shapes from parameters (`ifc::generate`, #482): walls between two points and slabs from an outline, with their layer set usage, doors and windows from the lining and panel properties of their type, and railings along a path, each as one checked batch that can be run again."
+recipe = "Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed."
 sheet = "Tables of values by path (`ifc::sheet`, #474): export selected entities by attribute, property, quantity and relation paths as CSV or TSV, and import a table back by `GlobalId` or id as one checked transaction, with a planned diff and typed refusals by row and column."
 sheet-xlsx = "`sheet` with XLSX workbooks too, through the pure-Rust `rust_xlsxwriter` (write) and `calamine` (read) crates."
 selector = "The selector query language (`ifc::selector`, grammar 1.0): filter elements by class, `GlobalId`, attribute, property, type, material, classification, location and group, with typed parse errors carrying byte spans; read and write values by path (`type.Name`, `Pset_WallCommon.FireRating`) through a checked transaction. Property facets need `properties` too."
 validate-express = "Validation (`validate`) with the EXPRESS rule evaluator (`ifc::validate::express`): every WHERE rule, type rule and global rule of a release, evaluated from the `.exp` text the caller supplies (#461)."
-properties = "Property sets, quantities and unit resolution (`ifc-properties`); together with `geometry-select`, door and window operation geometry; together with `spatial`, element properties by spatial container."
+properties = "Property sets, quantities and unit resolution (`ifc-properties`); together with `geometry-select`, door and window operation geometry; together with `spatial`, element properties by spatial container; together with `style`, a material's cut fill as hatch line families in metres and radians (`material_fill`, `material_fills`, `material_fills_by_context`, `material_fill_for_view`, `fill_area_style`, `FillResolver`)."
 
 [lib]
 name = "ifc"
@@ -72,6 +85,8 @@ ifc-xml = { workspace = true, optional = true }
 # Deflate64, bzip2, LZMA or zstd: ifcZIP (CV-2x3-154) is PKZIP 2.04g, and
 # an entry using any of them is refused by name. `flate2` is named only to
 # choose its backend.
+# Schedule XML (#475), behind `plan-exchange`.
+quick-xml = { workspace = true, optional = true }
 zip = { version = "9.0", optional = true, default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1.1", optional = true, default-features = false, features = ["rust_backend"] }
 
@@ -118,18 +133,22 @@ ifc-geometry = { workspace = true, optional = true, default-features = false }
 ifc-georef = { workspace = true, optional = true, features = ["transform"] }
 ifc-alignment = { workspace = true, optional = true }
 
-# Random version-4 `GlobalId`s (`new_guid`, #463) from the operating
-# system's generator. Natively it is always linked (ahash already links
-# it). `wasm32-unknown-unknown` has no generator of its own: there it is
-# linked only by `js-random`, which draws from the JavaScript host's
-# `crypto.getRandomValues`; without it `new_guid` refuses with
-# `GuidError::NoRandomSource`. getrandom 0.3.4 needs no `RUSTFLAGS` for that
-# backend, only the feature.
+# Random version-4 `GlobalId`s (`new_guid`, #463) and batch seeds
+# (`fresh_seed`, #573) from the operating system's generator. Natively it
+# is always linked (ahash already links it). `wasm32-unknown-unknown` has
+# no generator of its own: there it is linked only by `js-random`, which
+# draws from the JavaScript host's `crypto.getRandomValues`; without it
+# `new_guid` and `fresh_seed` refuse with `GuidError::NoRandomSource`.
+# getrandom 0.3.4 needs no `RUSTFLAGS` for that backend, only the feature.
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 getrandom = "0.3.4"
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 getrandom = { version = "0.3.4", optional = true, features = ["wasm_js"] }
+# `rust_xlsxwriter` reads the clock whenever it makes a workbook, although
+# `ifc::sheet` pins the time it writes. The target has no clock and panics
+# (#801) unless `wasm` takes the JavaScript host's. Only `sheet-xlsx` links it.
+rust_xlsxwriter = { version = "0.100", optional = true, default-features = false, features = ["wasm"] }
 
 [features]
 # Reading STEP is what almost everyone wants; nothing else is assumed.
@@ -155,11 +174,19 @@ schema = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
 # named here (#306): each release feature forwards to their crates, and
 # `spatial` and `properties` refuse to compile without one. The other
 # domain features still link every release through their crates.
-ifc2x3 = ["schema-api", "ifc-schema/ifc2x3", "ifc-validate?/ifc2x3", "ifc-spatial?/ifc2x3", "ifc-geometry?/ifc2x3", "ifc-properties?/ifc2x3", "ifc-classification?/ifc2x3", "ifc-material?/ifc2x3", "ifc-systems?/ifc2x3", "ifc-cost?/ifc2x3", "ifc-georef?/ifc2x3"]
-ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc4", "ifc-geometry?/ifc4", "ifc-properties?/ifc4", "ifc-classification?/ifc4", "ifc-material?/ifc4", "ifc-systems?/ifc4", "ifc-cost?/ifc4", "ifc-georef?/ifc4"]
-ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-georef?/ifc4x1"]
-ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-georef?/ifc4x2"]
-ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-georef?/ifc4x3"]
+ifc2x3 = ["schema-api", "ifc-schema/ifc2x3", "ifc-validate?/ifc2x3", "ifc-spatial?/ifc2x3", "ifc-geometry?/ifc2x3", "ifc-properties?/ifc2x3", "ifc-classification?/ifc2x3", "ifc-material?/ifc2x3", "ifc-systems?/ifc2x3", "ifc-cost?/ifc2x3", "ifc-alignment?/ifc2x3", "ifc-structural?/ifc2x3", "ifc-resource?/ifc2x3", "ifc-control?/ifc2x3", "ifc-constraint?/ifc2x3", "ifc-approval?/ifc2x3", "ifc-schedule?/ifc2x3", "ifc-georef?/ifc2x3"]
+ifc4 = ["schema-api", "ifc-schema/ifc4", "ifc-validate?/ifc4", "ifc-spatial?/ifc4", "ifc-geometry?/ifc4", "ifc-properties?/ifc4", "ifc-classification?/ifc4", "ifc-material?/ifc4", "ifc-systems?/ifc4", "ifc-cost?/ifc4", "ifc-alignment?/ifc4", "ifc-structural?/ifc4", "ifc-resource?/ifc4", "ifc-control?/ifc4", "ifc-constraint?/ifc4", "ifc-approval?/ifc4", "ifc-schedule?/ifc4", "ifc-georef?/ifc4"]
+ifc4x1 = ["schema-api", "ifc-schema/ifc4x1", "ifc-validate?/ifc4x1", "ifc-spatial?/ifc4x1", "ifc-geometry?/ifc4x1", "ifc-properties?/ifc4x1", "ifc-classification?/ifc4x1", "ifc-material?/ifc4x1", "ifc-systems?/ifc4x1", "ifc-cost?/ifc4x1", "ifc-alignment?/ifc4x1", "ifc-structural?/ifc4x1", "ifc-resource?/ifc4x1", "ifc-control?/ifc4x1", "ifc-constraint?/ifc4x1", "ifc-approval?/ifc4x1", "ifc-schedule?/ifc4x1", "ifc-georef?/ifc4x1"]
+ifc4x2 = ["schema-api", "ifc-schema/ifc4x2", "ifc-validate?/ifc4x2", "ifc-spatial?/ifc4x2", "ifc-geometry?/ifc4x2", "ifc-properties?/ifc4x2", "ifc-classification?/ifc4x2", "ifc-material?/ifc4x2", "ifc-systems?/ifc4x2", "ifc-cost?/ifc4x2", "ifc-alignment?/ifc4x2", "ifc-structural?/ifc4x2", "ifc-resource?/ifc4x2", "ifc-control?/ifc4x2", "ifc-constraint?/ifc4x2", "ifc-approval?/ifc4x2", "ifc-schedule?/ifc4x2", "ifc-georef?/ifc4x2"]
+ifc4x3 = ["schema-api", "ifc-schema/ifc4x3", "ifc-validate?/ifc4x3", "ifc-spatial?/ifc4x3", "ifc-geometry?/ifc4x3", "ifc-properties?/ifc4x3", "ifc-classification?/ifc4x3", "ifc-material?/ifc4x3", "ifc-systems?/ifc4x3", "ifc-cost?/ifc4x3", "ifc-alignment?/ifc4x3", "ifc-structural?/ifc4x3", "ifc-resource?/ifc4x3", "ifc-control?/ifc4x3", "ifc-constraint?/ifc4x3", "ifc-approval?/ifc4x3", "ifc-schedule?/ifc4x3", "ifc-georef?/ifc4x3"]
+# Parametric shapes (#482): joins authoring, units and predefined properties.
+generate = ["authoring", "geometry-select"]
+# Recipes that change a whole model (#471): new GlobalIds, moving everything,
+# the origin of the representation contexts, extracting, splitting, merging.
+recipe = ["authoring", "geometry-select", "georef", "properties"]
+# Diagnosing valid models that are wrong beside the others, with recipes as
+# fixes (#734).
+doctor = ["recipe"]
 # The schema API (`Schema`, `SchemaVersion`, `schema::for_version`) without
 # choosing a release; every release feature implies it.
 schema-api = ["dep:ifc-schema", "ifc-template-catalog?/schema"]
@@ -179,7 +206,16 @@ property-catalog = ["dep:ifc-template-catalog", "ifc-template-catalog/embedded"]
 # `property-catalog` too, the embedded catalog is used.
 property-catalog-runtime = ["dep:ifc-template-catalog", "ifc-template-catalog/runtime"]
 cost = ["dep:ifc-cost"]
+# Computing costs from quantities and work from productivity (#489): joins cost,
+# quantities, units, resources and durations.
+costing = ["cost", "properties", "resource", "schedule", "schema-api"]
+# COBie 2.4 handover tables (#477): joins properties, systems and places.
+cobie = ["properties", "systems", "sheet", "schema-api"]
+# Cost schedules as CSV, TSV or, with `sheet-xlsx`, XLSX tables (#476).
+cost-sheet = ["costing", "sheet", "authoring"]
 schedule = ["dep:ifc-schedule"]
+# Schedules from and to Microsoft Project and Primavera P6 XML (#475).
+plan-exchange = ["schedule", "authoring", "dep:quick-xml"]
 material = ["dep:ifc-material"]
 material-templates = ["material", "property-catalog"]
 classification = ["dep:ifc-classification"]
@@ -226,6 +262,9 @@ geometry-wire = ["geometry", "ifc-geometry?/wire"]
 # Meshes per product (#328): `geometry` plus `ifc-geometry`'s reference
 # compile backend. Never default (ADR 0004): it links an execution provider.
 mesh = ["geometry", "ifc-geometry?/compile-reference-backend", "colour"]
+# Volume, areas and bounds per product (#470): `mesh` plus Axiolid's
+# measurement.
+measure = ["mesh", "ifc-geometry?/measure"]
 # The surface colour of each product's Body (#449, `product_colours`): the
 # item's styled item, its styled presentation layer, else its material's
 # styled representation. Joins `style`, `material` and `geometry-select`;
@@ -233,6 +272,8 @@ mesh = ["geometry", "ifc-geometry?/compile-reference-backend", "colour"]
 colour = ["geometry-select", "style", "material", "schema-api"]
 georef = ["dep:ifc-georef"]
 alignment = ["dep:ifc-alignment"]
+# Designing alignments (#490): joins layouts, curves and authoring.
+alignment-design = ["alignment", "geometry-select", "authoring", "ifc4x3"]
 # The selector query language (#464, `ifc::selector`): filter elements by
 # class, attribute, property, type, material, classification, location and
 # group, and read and write values by path. Property facets and paths need
@@ -244,8 +285,10 @@ selector = ["schema-api", "dep:regex-lite"]
 sheet = ["selector"]
 # XLSX workbooks for `ifc::sheet`, through `rust_xlsxwriter` and `calamine`.
 sheet-xlsx = ["sheet", "dep:rust_xlsxwriter", "dep:calamine"]
-# Random `GlobalId`s on `wasm32-unknown-unknown` through the JavaScript
-# host's `crypto.getRandomValues` (browsers, Node 19 and later). Only a
+# Random `GlobalId`s and batch seeds (`new_guid`, `fresh_seed`) on
+# `wasm32-unknown-unknown` through the JavaScript host's
+# `crypto.getRandomValues` (browsers, Node 19 and later); without it both
+# refuse there. Only a
 # build that runs under JavaScript should name it, as the npm package does;
 # it changes nothing on any other target.
 js-random = ["dep:getrandom"]
@@ -272,7 +315,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "georef", "alignment", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "plan-exchange", "recipe", "generate", "alignment-design", "costing", "doctor", "cobie", "cost-sheet", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production
@@ -285,6 +328,26 @@ serde_json = "1.0"
 # Deflate backend for builds that leave the `zip` feature out.
 zip = { version = "9.0", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+
+# The Node check of `fresh_seed` (#573), scripts/check-wasm-seed.sh, binds
+# the `wasm_fresh_seed` example with the same wasm-bindgen CLI the npm
+# package uses, so the crate is pinned to the same version.
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
+wasm-bindgen = "=0.2.128"
+
+[[bench]]
+name = "authoring"
+harness = false
+required-features = ["authoring", "ifc4x3"]
+
+[[bench]]
+name = "mesh_subset"
+harness = false
+required-features = ["authoring", "ifc4", "ifc4x3", "mesh"]
+
+[[example]]
+name = "wasm_fresh_seed"
+crate-type = ["cdylib"]
 
 [lints]
 workspace = true

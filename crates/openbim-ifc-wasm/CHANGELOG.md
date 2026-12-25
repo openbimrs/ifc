@@ -8,6 +8,212 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-25
+
+### Added (#801)
+
+- `exportTable` and `importTable` with `format: "xlsx"` in the `@openbim/ifc/mesh` entry.
+
+### Fixed (#801)
+
+- A build with `sheet-xlsx` crashed when it wrote a workbook.
+
+Semver: minor (additive).
+
+### Added (#801)
+
+- `IfcModel.runTool` and `runToolWith`, in the `@openbim/ifc/mesh` entry: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.entityInfo`, `typeInfo` and `referencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.styles`, feature `styles`, on by default: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.structuralAnalysis`, feature `structural`, on by default: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`, feature `resources`, on by default: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`, feature `governance`, on by default: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `workingDays`, `offsetWorkingDays` and `criticalPath`, feature `schedule`, on by default: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
+
+- `IfcModel.patchFrom` and `applyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `productMeshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product. It adds 1.2 MB (0.43 MB gzip) to that entry; the default entry is unchanged.
+
+### Changed (breaking) (#574)
+
+- The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.
+
+### Added (#637, #639, #721)
+
+- `author` operations `reassignClass` and `removeRelationship`.
+- `setProperties(edits, { si: true })` and `setProperty(..., setType, { si: true })` read numbers in SI.
+
+Semver: minor (0.x breaking).
+
+## [0.16.0] - 2026-11-09
+
+### Changed (wire format 1.5)
+
+- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+
+### Added (#603)
+
+- `SurfaceColour.source` can be `"materialSet"`: `sourceEntity` is the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) whose materials all state the colour, and the new `sourceMaterials` lists the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); empty for other sources.
+
+Semver: minor (pre-1.0 breaking: a record field is added).
+
+### Changed (#651)
+
+- `representation` accepts `"Reference"`, the void geometry of an IFC4 Reference View opening.
+
+Semver: patch (additive).
+
+### Changed (#614)
+
+- A diagnostic string with a position reads "warning at line L, column C
+  (bytes a..b): ...".
+
+Semver: patch (Display text changes)
+
+### Fixed (#617)
+
+- The first id handed out after a read is above every declared and
+  referenced id, so a new entity never takes the id of a dangling reference
+  or a skipped record.
+
+Semver: patch
+
+## [0.15.0] - 2026-10-28
+
+### Changed (#585)
+
+- A model without a declared, readable length unit now refuses each
+  product's placement or geometry with `invalid-model` instead of placing it
+  in metres.
+
+Semver: patch (behaviour fix; no signature changes).
+
+## [0.14.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.14.1] - 2026-10-28
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later`; the embedded or shipped catalog stays `CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.14.0] - 2026-10-27
+
+### Added (#465)
+
+- `IfcModel.setHistoryLimit`, `history`, `undo`, `redo` and `clearHistory`,
+  with the `HistoryState` and `HistoryChange` types and the error codes
+  `history-empty` and `history-stale`. History is off until a limit is set;
+  then every mutating method is one undo entry. `setHistoryLimit` refuses a
+  value that is not a whole number of at least 0 with `invalid-value`.
+
+Semver: additive: minor.
+
+### Fixed (#559)
+
+- `setProperties`, `setProperty`, `removeProperty`, `setValue` and
+  `importTable` draw their `GlobalId` seed from `Math.random`, as `author`,
+  `copyProduct` and `append` do.
+
+Semver: patch (signatures unchanged).
+
+### Fixed (#548)
+
+- `IfcModel.copyProduct` and `IfcModel.append` draw their `GlobalId` seed
+  from `Math.random`, as `author` does. The `GlobalId`s a batch derives now
+  depend on the seed alone, and the library's own seed has no entropy on
+  `wasm32-unknown-unknown` (a counter from 0 per page load), so without this
+  the n-th copy of every page load would collide.
+
+### Added (#538, EXPRESS rules)
+
+- `IfcModel.validateExpress(express, maxFindings?)` validates with the
+  EXPRESS rules of the declared release from the `.exp` text the caller
+  supplies, behind the new `validate-express` cargo feature (default, so
+  the npm package carries it). `IfcErrorCode` gains `express-mismatch` and
+  `invalid-express`.
+- `ValidationReport.indeterminate`; findings gain the severity
+  `indeterminate`.
+
+Semver: additive: minor.
+
+### Changed (#537)
+
+- `validate` also reports the `property.undeclared_member` and
+  `property.member_type` warnings for the members of a catalog set, when
+  the build carries the property catalog.
+
+Semver: no code change; patch when released.
+
 ## [0.13.0] - 2026-10-20
 
 ### Added (#479, copy and append)
@@ -563,7 +769,13 @@ Published to npm by hand, before the release workflow existed.
 - `scripts/build-node-pkg.sh` builds a Node package with the pinned
   `wasm-bindgen` CLI and runs the Node smoke and corpus suites.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.13.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.17.0...HEAD
+[0.17.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.17.0
+[0.16.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.16.0
+[0.15.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.15.0
+[0.14.2]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.14.2
+[0.14.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.14.1
+[0.14.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.14.0
 [0.13.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.13.0
 [0.12.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.12.1
 [0.12.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.12.0

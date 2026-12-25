@@ -14,6 +14,7 @@
 //! The quadrature lives here, in the test, deliberately. The crate itself
 //! performs no numerical integration anywhere; that is the invariant these
 //! tests exist to protect.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use axiolid_curve::{CurvatureLaw, Curve2, Intrinsic2};
 use axiolid_model::{CurveRelation, GeometryNode};
@@ -26,7 +27,7 @@ const HORIZONTAL: EntityId = EntityId(191);
 fn units() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

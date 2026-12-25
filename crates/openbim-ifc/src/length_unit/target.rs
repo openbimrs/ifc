@@ -263,7 +263,7 @@ fn assignment(model: &Model) -> Result<(EntityId, usize), LengthUnitError> {
         .ok()
         .and_then(|version| ifc_schema::for_version(version).ok())
         .ok_or_else(|| unresolved("no bundled schema"))?;
-    let assignment = super::space::reference(schema, model, project, "UnitsInContext")
+    let assignment = crate::unit_rules::space::reference(schema, model, project, "UnitsInContext")
         .ok_or_else(|| unresolved("IfcProject.UnitsInContext is not a reference"))?;
     Ok((assignment, 0))
 }
@@ -369,7 +369,17 @@ fn orphans(
     replaced: &HashMap<EntityId, EntityId>,
     reused: &HashSet<EntityId>,
 ) -> Vec<EntityId> {
-    let index = ReverseIndex::build(model);
+    // One question before every length of the model is rewritten: the index
+    // the model keeps when there is one, or one of our own, so that those
+    // writes do not maintain an index nobody asked for (#600).
+    let built;
+    let index = match model.reverse_index_if_built() {
+        Some(index) => index,
+        None => {
+            built = ReverseIndex::build(model);
+            &built
+        }
+    };
     let mut removed: HashSet<EntityId> = HashSet::new();
     let mut queue: Vec<EntityId> = replaced
         .keys()

@@ -8,6 +8,173 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-25
+
+### Added (#801)
+
+- `IfcModel.run_tool`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `AuthorOp.remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product`.
+
+- `IfcModel.patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `product_meshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `IfcModel.product_measures(ids=None, net=False)` in a `mesh` wheel: volume, surface area, footprint area and world bounds per product.
+
+### Added (#637, #639, #721)
+
+- `AuthorOp.reassign_class` and `AuthorOp.remove_relationship`.
+- `set_properties(edits, si=True)` and `set_property(..., si=True)` read numbers in SI and convert them into the unit that applies.
+
+Semver: minor (additive).
+
+## [0.16.0] - 2026-11-09
+
+### Changed (wire format 1.5)
+
+- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+
+### Added (#603)
+
+- `SurfaceColour.source` can be `"materialSet"`: `source_entity` is the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) whose materials all state the colour, and the new `source_materials` (a tuple, last field) lists the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); `()` for other sources.
+
+Semver: minor (pre-1.0 breaking: a record field is added).
+
+### Changed (#651)
+
+- `representation` accepts `"Reference"`, the void geometry of an IFC4 Reference View opening.
+
+Semver: patch (additive).
+
+### Changed (#614)
+
+- A diagnostic string with a position reads "warning at line L, column C
+  (bytes a..b): ...".
+
+Semver: patch (Display text changes)
+
+### Fixed (#617)
+
+- The first id handed out after a read is above every declared and
+  referenced id, so a new entity never takes the id of a dangling reference
+  or a skipped record.
+
+Semver: patch
+
+## [0.15.0] - 2026-10-28
+
+### Changed (#585)
+
+- A model without a declared, readable length unit now refuses each
+  product's placement or geometry with `invalid-model` instead of placing it
+  in metres.
+
+Semver: patch (behaviour fix; no signature changes).
+
+## [0.14.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.14.1] - 2026-10-28
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later`; the embedded or shipped catalog stays `CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.14.0] - 2026-10-27
+
+### Added (#465)
+
+- `IfcModel.set_history_limit`, `history`, `undo`, `redo` and
+  `clear_history`, with the records `HistoryState` and `HistoryChange`.
+  History is off until a limit is set; then every mutating method is one
+  undo entry. Errors `history-empty` and `history-stale`.
+
+Semver: additive: minor.
+
+### Changed (#559)
+
+- `set_properties`, `set_property`, `remove_property`, `set_value`, `import_table`: draw a seed per call for the `GlobalId`s of the sets and
+  relationships they create; one the model already holds is refused with
+  `invalid-value`.
+
+Semver: patch (signatures unchanged).
+
+### Added (#538, EXPRESS rules)
+
+- `IfcModel.validate_express(express, max_findings=None)` validates with the
+  EXPRESS rules of the declared release from the `.exp` text the caller
+  supplies. `IfcError.code` gains `express-mismatch` and `invalid-express`.
+- `ValidationReport.indeterminate` (default 0): EXPRESS rules that evaluated
+  to UNKNOWN; findings gain the severity `indeterminate`.
+
+Semver: additive: minor.
+
 ## [0.13.0] - 2026-10-20
 
 ### Added (#479, copy and append)

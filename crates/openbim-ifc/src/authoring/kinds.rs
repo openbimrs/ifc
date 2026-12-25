@@ -5,7 +5,7 @@
 //! name.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use ifc_model::{Entity, EntityId, Value};
@@ -73,6 +73,22 @@ const OWNER_CHAIN: &[&str] = &[
     "IfcApplication",
     "IfcActorRole",
     "IfcAddress",
+];
+
+/// The definitions among [`DEFINITIONS`] that make up a material.
+const MATERIALS: &[&str] = &[
+    "IfcMaterialDefinition",
+    "IfcMaterial",
+    "IfcMaterialLayer",
+    "IfcMaterialLayerSet",
+    "IfcMaterialList",
+];
+
+/// What describes a material and goes with it: the entity and the attribute
+/// that names the material.
+const MATERIAL_ATTACHMENTS: &[(&str, &str)] = &[
+    ("IfcMaterialDefinitionRepresentation", "RepresentedMaterial"),
+    ("IfcMaterialProperties", "Material"),
 ];
 
 const DEFINITIONS: &[&str] = &[
@@ -208,6 +224,19 @@ impl<'s> Kinds<'s> {
         !self.is_a(t, "IfcRoot") && (is_resource_relationship(t) || self.any(t, ANNOTATORS))
     }
 
+    /// Whether `type_name` is a material definition.
+    pub(super) fn is_material(&self, type_name: &str) -> bool {
+        self.any(type_name, MATERIALS)
+    }
+
+    /// Whether `by` describes the material `id`, so that it goes with it: its
+    /// representation, or a set of its properties.
+    pub(super) fn describes_material(&self, by: &Entity, id: EntityId) -> bool {
+        MATERIAL_ATTACHMENTS.iter().any(|(owner, attribute)| {
+            self.is_a(&by.type_name, owner) && self.reference(by, attribute) == Some(id)
+        })
+    }
+
     /// The position of attribute `name` of `type_name` in the release.
     pub(super) fn slot(&self, type_name: &str, name: &str) -> Option<usize> {
         self.schema
@@ -255,14 +284,52 @@ pub(super) fn references_any(value: &Value, gone: &impl Fn(EntityId) -> bool) ->
 pub(super) fn loses_an_end(entity: &Entity, gone: &impl Fn(EntityId) -> bool) -> bool {
     entity.attributes.iter().any(|value| match value {
         Value::List(items) => {
-            let removed = items
-                .iter()
-                .filter(|item| references_any(item, gone))
-                .count();
-            removed > 0 && removed == items.len()
+            !items.is_empty() && items.iter().all(|item| references_any(item, gone))
         }
         other => references_any(other, gone),
     })
+}
+
+/// [`loses_an_end`] for a cascade that asks again as it removes more: per
+/// relationship and slot, how many members from the front are gone. Removed
+/// entities stay removed, so each member is passed once however often a long
+/// containment list is asked about.
+#[derive(Default)]
+pub(super) struct Ends(HashMap<EntityId, Vec<usize>>);
+
+impl Ends {
+    /// Whether the relationship `id`, `entity`, is left without an end once
+    /// `removed` and, when given, `without` too are gone.
+    pub(super) fn lost(
+        &mut self,
+        id: EntityId,
+        entity: &Entity,
+        removed: &BTreeSet<EntityId>,
+        without: Option<EntityId>,
+    ) -> bool {
+        let passed = self.0.entry(id).or_default();
+        passed.resize(entity.attributes.len(), 0);
+        let gone = |other| removed.contains(&other) || without == Some(other);
+        let mut lost = false;
+        for (value, passed) in entity.attributes.iter().zip(passed) {
+            lost |= match value {
+                Value::List(items) => {
+                    while items
+                        .get(*passed)
+                        .is_some_and(|item| references_any(item, &|other| removed.contains(&other)))
+                    {
+                        *passed += 1;
+                    }
+                    !items.is_empty()
+                        && items[*passed..]
+                            .iter()
+                            .all(|item| references_any(item, &gone))
+                }
+                other => references_any(other, &gone),
+            };
+        }
+        lost
+    }
 }
 
 /// `entity` with every list member that references an entity `gone`

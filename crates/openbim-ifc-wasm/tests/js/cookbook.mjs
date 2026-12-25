@@ -21,6 +21,7 @@ const fixtures = path.resolve(here, "../../../../test/fixtures");
 const PROPERTIES = path.join(fixtures, "synthetic-properties/synthetic_properties.ifc");
 const GEOMETRY = path.join(fixtures, "synthetic-bindings/binding_geometry.ifc");
 const RELATIONS = path.join(fixtures, "synthetic-relations/relations_ifc4.ifc");
+const ALIGNMENTS = path.join(fixtures, "synthetic-alignments/alignments_ifc4x3.ifc");
 const SELECTOR = path.join(fixtures, "synthetic-relations/selector_ifc4.ifc");
 const CASCADE = path.join(fixtures, "synthetic-relations/cascade_ifc4.ifc");
 
@@ -48,8 +49,8 @@ function plain(value) {
 test("open a file from disk and from a browser File", async () => {
   const path = PROPERTIES;
   // docs:snippet cookbook-js-open
-  // Node: a Buffer is a Uint8Array.
-  const model = IfcModel.parse(readFileSync(path));
+  // Node. IfcModel.parse(bytes) reads a Uint8Array from anywhere.
+  const model = IfcModel.open(path);
   console.log(model.schema, model.size); // IFC4 68
   console.log(model.header().name, model.header().originatingSystem);
   // docs:end
@@ -271,7 +272,7 @@ test("read exact geometry graphs through the mesh entry", { skip: !existsSync(me
   const kinds = new Map();
   for (const product of model.productGeometry(undefined, "object")) {
     if (product.refusal || !product.payload) continue; // refused, or no Body
-    const { graph } = product.payload; // with format "axiolid-geometry-graph", version "1.0" to "1.4"
+    const { graph } = product.payload; // with format "axiolid-geometry-graph", version "1.0" to "1.5"
     // Each node is tagged by its kind; a reference is an earlier node's index.
     kinds.set(product.id, graph.nodes.map((node) => Object.keys(node)[0]));
   }
@@ -279,6 +280,57 @@ test("read exact geometry graphs through the mesh entry", { skip: !existsSync(me
   // docs:end
   assert.deepEqual([...kinds.keys()], [36n, 46n]);
   assert.deepEqual(kinds.get(36n), ["Profile", "SolidOperation", "Instance"]);
+});
+
+test("read alignments", () => {
+  const model = IfcModel.open(ALIGNMENTS);
+  const printed = [];
+  const log = (...values) => printed.push(values);
+  // docs:snippet cookbook-js-alignments
+  for (const alignment of model.alignments()) { // metres and radians
+    log(alignment.name);
+    for (const segment of alignment.horizontal) {
+      log(segment.predefinedType, segment.length);
+    }
+    for (const { distance, station } of alignment.stations) {
+      log(distance, station);
+    }
+  }
+  // "Railway"
+  // "LINE" 100
+  // "CLOTHOID" 60
+  // "CIRCULARARC" 0    the zero-length end IFC4X3 asks for
+  // 0 1000
+  // 50 2000            a station equation: it jumps here
+  // "Track 2"          uses the horizontal layout of its parent
+  // docs:end
+  assert.deepEqual(printed, [
+    ["Railway"], ["LINE", 100], ["CLOTHOID", 60], ["CIRCULARARC", 0], [0, 1000], [50, 2000], ["Track 2"],
+  ]);
+});
+
+test("ask the schema about a type and follow references", () => {
+  const model = IfcModel.open(ALIGNMENTS);
+  const printed = [];
+  const log = (value) => printed.push(value);
+  // docs:snippet cookbook-js-schema
+  const info = model.entityInfo("IfcAlignment"); // in the release the file declares
+  log(info.supertypes.slice(0, 2)); // ["IfcLinearPositioningElement", "IfcPositioningElement"]
+  log(info.attributes.filter((a) => !a.optional).map((a) => a.name)); // ["GlobalId"]
+  log(model.typeInfo("IfcAlignmentTypeEnum").items); // ["USERDEFINED", "NOTDEFINED"]
+
+  log(model.referencedEntities(35n)); // [38n], all that segment #35 needs
+  // docs:end
+  assert.deepEqual(printed, [
+    ["IfcLinearPositioningElement", "IfcPositioningElement"], ["GlobalId"], ["USERDEFINED", "NOTDEFINED"], [38n],
+  ]);
+  assert.deepEqual(model.referencedEntities(32n, 1), [11n, 35n]);
+  assert.throws(() => model.entityInfo("IfcRailroad"), (error) => error.code === "invalid-value");
+});
+
+test("open refuses a path it cannot read", () => {
+  assert.throws(() => IfcModel.open("/nonexistent/a.ifc"), (error) => error.code === "io");
+  assert.equal(IfcModel.open(ALIGNMENTS, { onMalformed: "skip" }).diagnostics().length, 0);
 });
 
 test("find entities by GlobalId, types, openings and fillings", () => {

@@ -11,7 +11,7 @@ Georeferencing: map conversion, coordinate reference systems, site placement.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.7.0 (2026-10-13) |
+| Latest release | 0.8.4 (2026-12-25) |
 | Registries | [crates.io `ifc-georef`](https://crates.io/crates/ifc-georef) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `georef` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_georef/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-georef) |
@@ -24,7 +24,8 @@ IFC project-to-map coordinate operations.
 This crate resolves IFC references, units, axis defaults, and CRS metadata
 into plain-number operation parameters and, with the default `transform`
 feature, a format-neutral `axiolid_core::Transform3`. It does not place
-products, reproject coordinates, or select a geometry backend.
+products or select a geometry backend. `reproject` carries points between
+the projected systems of a closed table, apart from any model.
 
 IFC4 and IFC4X3 state georeferencing as `IfcCoordinateOperation`
 entities (`resolve_project_to_map`); IFC2X3, which declares none, as
@@ -51,39 +52,24 @@ buildingSMART geo-referencing guide
 
 ## Changes
 
-Latest release, 0.7.0 (2026-10-13):
+Latest release, 0.8.4 (2026-12-25):
 
-### Added
+### Added (#724)
 
-- IFC2X3 georeferencing through the `ePSet_MapConversion` and
-  `ePSet_ProjectedCRS` property sets (#451):
-  `resolve_property_set_georeferencing` resolves them into the same
-  `ProjectToMap` as IFC4's `IfcMapConversion` and `IfcProjectedCRS`, with
-  the project and map length units resolved, and
-  `has_property_set_georeferencing` tests for them cheaply. The source is
-  the buildingSMART Australasia "User Guide for Geo-referencing in IFC"
-  v2.0 (2020), §5.1 Tables 2 to 4: the property names and measure types,
-  and the sets on `IfcProject`. Where the guide is silent the reader
-  follows established practice, documented as such: set names match
-  ignoring case (`ePSet_`, `ePset_`, `EPset_`), `IfcSite` is a legacy host
-  read only when the project carries no set, and an optional `MapUnit`
-  text names an SI length unit. Precedence: the declared release decides,
-  IFC2X3 through the sets and IFC4/IFC4X3 through the entities, never
-  merged.
-- `OperationSource::PropertySet` (the host object), and the
-  `MAP_CONVERSION_PSET` and `PROJECTED_CRS_PSET` names.
-- Typed refusals for a malformed or incomplete set:
-  `GeorefError::IncompletePropertySets` (one set of the pair, never joined
-  across hosts), `AmbiguousPropertySets` (two sets of one name on a host),
-  `MissingProperty` (a required property without a value) and
-  `InvalidProperty` (not a single value of the guide's type, not finite,
-  or a length whose own unit is not the map unit). A repeated property
-  name is `RuleViolation` `WR32`.
-- Fixtures `test/fixtures/synthetic-georef/` from
-  `tools/gen_georef_fixtures.py`: an IFC2X3 file checked against its IFC4
-  twin, the site fallback, and refusal cases.
+- `reproject::SpatialReprojector`: points with heights between geocentric coordinates (EPSG:4978), ellipsoidal heights and a national height system, by a GTX geoid grid the caller passes as bytes (`GeoidGrid`). Each answer lists its methods and the sum of their stated accuracies. No grid is shipped.
 
-Semver: minor. Additions only; the new enum variants are on
-`#[non_exhaustive]` enums.
+Semver: minor (additive).
+
+### Added (#723)
+
+- `reproject::Reprojector`: points between ETRS89 / UTM 32N and 33N (EPSG:25832, 25833) and DHDN Gauß-Krüger zones 2 to 5 (EPSG:31466 to 31469). Between the datums by an NTv2 grid the caller passes as bytes (`Ntv2Grid`) or, asked for explicitly, a seven-parameter `Helmert` shift. Each answer states its method and accuracy. No grid is shipped.
+
+Semver: minor (additive).
+
+### Added (#722)
+
+- `ProjectToMap::project_point` carries a map point back into project metres: the inverse of `map_point`, with the rotation, `Scale`, unit factors and the IFC4X3 per-axis factors undone. Refused with `GeorefError::NonFiniteCoordinate` and `GeorefError::SingularOperation`.
+
+Semver: patch (additive on `#[non_exhaustive]` types).
 
 Full history: [`crates/ifc-georef/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-georef/CHANGELOG.md)

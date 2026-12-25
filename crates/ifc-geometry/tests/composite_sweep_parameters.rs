@@ -309,7 +309,9 @@ fn signed_volume(mesh: &TriMesh) -> f64 {
     assert!(!mesh.indices.is_empty(), "compiled mesh is empty");
     let base = mesh.positions[0];
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
             let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
             a.dot(b.cross(c)) / 6.0
@@ -327,7 +329,7 @@ fn volume(p: Pipe) -> f64 {
 
 /// The lowered sweep's `(directrix, parameter_range)`.
 fn lowered_range(model: &Model) -> Result<Option<(f64, f64)>, GeometryError> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let node = lower_representation_item(&mut session, SWEEP, Transform::identity())?;
     let lowered = session.finish(node)?;
@@ -685,7 +687,7 @@ fn the_crankbar_full_range_is_its_whole_directrix() {
         .join("../../test/fixtures/ifclite-geometry/swept_disk_composite_arc_crankbar.ifc");
     let model = StepCodec.read_path(&path).expect("fixture parses");
     let sweep = model.ids_of_type("IFCSWEPTDISKSOLID")[0];
-    let scale = units::resolve(&model);
+    let scale = units::resolve(&model).expect("project units");
     let mut session = LoweringSession::new(&model, &scale);
     let node = lower_representation_item(&mut session, sweep, Transform::identity())
         .expect("the crankbar lowers");

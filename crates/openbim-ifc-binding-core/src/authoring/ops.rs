@@ -1,7 +1,7 @@
 //! The operations a batch carries, as every host spells them, and the one
 //! reader that turns the shared tape form into the facade's operation.
 //!
-//! An operation is named by `op` and carries named fields of seven kinds
+//! An operation is named by `op` and carries named fields of these kinds
 //! ([`FieldKind`]). [`OPS`] lists them all: each host converts its own
 //! idiom (a JavaScript object, a Python dict, a C# record) field by field
 //! into the tape form below, guided by the table, so no host interprets an
@@ -18,6 +18,7 @@
 //! | id | `REF`, or a non-negative `INTEGER` |
 //! | ids | `LIST` of ids |
 //! | reals | `LIST` of three `REAL`s (or `INTEGER`s) |
+//! | matrix | `LIST` of sixteen `REAL`s (or `INTEGER`s), column-major |
 //! | integer | `INTEGER` |
 //! | bool | `BOOL` |
 //! | texts | `LIST` of `TEXT` |
@@ -38,6 +39,9 @@ pub enum FieldKind {
     Ids,
     /// Three numbers: a point or a direction.
     Reals,
+    /// Sixteen numbers: a 4x4 matrix, column-major, as a placement's
+    /// `transform` is.
+    Matrix,
     /// A 64-bit integer.
     Integer,
     /// A flag (#480).
@@ -130,6 +134,33 @@ pub const OPS: &[OpSpec] = &[
         fields: &[required("entity", "entity", K::Id)],
     },
     OpSpec {
+        name: "remove_products",
+        camel: "removeProducts",
+        fields: &[
+            required("products", "products", K::Ids),
+            field("rebase_placements", "rebasePlacements", K::Bool),
+            field("untype_occurrences", "untypeOccurrences", K::Bool),
+            field("material_definitions", "materialDefinitions", K::Bool),
+        ],
+    },
+    OpSpec {
+        name: "remove_relationship",
+        camel: "removeRelationship",
+        fields: &[required("relationship", "relationship", K::Id)],
+    },
+    OpSpec {
+        name: "reassign_class",
+        camel: "reassignClass",
+        fields: &[
+            required("entity", "entity", K::Id),
+            TYPE,
+            ATTRIBUTES,
+            field("drop_unmapped", "dropUnmapped", K::Bool),
+            field("remove_relationships", "removeRelationships", K::Bool),
+            field("move_pairs", "movePairs", K::Bool),
+        ],
+    },
+    OpSpec {
         name: "project",
         camel: "project",
         fields: &[ATTRIBUTES, OWNER],
@@ -195,6 +226,54 @@ pub const OPS: &[OpSpec] = &[
             required("parts", "parts", K::Ids),
             OWNER,
             REPLACE,
+        ],
+    },
+    OpSpec {
+        name: "nest",
+        camel: "nest",
+        fields: &[
+            required("parent", "parent", K::Id),
+            required("parts", "parts", K::Ids),
+            field("into", "into", K::Id),
+            OWNER,
+            REPLACE,
+        ],
+    },
+    OpSpec {
+        name: "reorder_nesting",
+        camel: "reorderNesting",
+        fields: &[
+            required("relationship", "relationship", K::Id),
+            required("parts", "parts", K::Ids),
+        ],
+    },
+    OpSpec {
+        name: "add_members",
+        camel: "addMembers",
+        fields: &[
+            required("to", "to", K::Id),
+            required("members", "members", K::Ids),
+        ],
+    },
+    OpSpec {
+        name: "survey_point",
+        camel: "surveyPoint",
+        fields: &[
+            required("context", "context", K::Id),
+            required("location", "location", K::Reals),
+            field("relative_to", "relativeTo", K::Id),
+            ATTRIBUTES,
+            OWNER,
+        ],
+    },
+    OpSpec {
+        name: "place_product",
+        camel: "placeProduct",
+        fields: &[
+            required("product", "product", K::Id),
+            required("matrix", "matrix", K::Matrix),
+            field("frame", "frame", K::Text),
+            field("children", "children", K::Text),
         ],
     },
     OpSpec {
@@ -294,6 +373,7 @@ pub(crate) enum Arg {
     Id(u64),
     Ids(Vec<u64>),
     Reals([f64; 3]),
+    Matrix([f64; 16]),
     Integer(i64),
     Bool(bool),
     Texts(Vec<String>),
@@ -386,25 +466,8 @@ fn arg(kind: FieldKind, value: &Tagged) -> Result<Arg, String> {
             Tagged::List(items) => Arg::Ids(items.iter().map(id).collect::<Result<_, _>>()?),
             _ => return Err("must be a LIST of ids".into()),
         },
-        K::Reals => {
-            let Tagged::List(items) = value else {
-                return Err("must be a LIST of three numbers".into());
-            };
-            let numbers: Vec<f64> = items
-                .iter()
-                .map(|item| match item {
-                    #[allow(clippy::cast_precision_loss)]
-                    Tagged::Integer(i) => Ok(*i as f64),
-                    Tagged::Real(r) if r.is_finite() => Ok(*r),
-                    _ => Err("must hold finite numbers".to_owned()),
-                })
-                .collect::<Result<_, _>>()?;
-            Arg::Reals(
-                numbers
-                    .try_into()
-                    .map_err(|_| "must hold exactly three numbers".to_owned())?,
-            )
-        }
+        K::Reals => Arg::Reals(numbers(value, "three")?),
+        K::Matrix => Arg::Matrix(numbers(value, "sixteen")?),
         K::Integer => match value {
             Tagged::Integer(i) => Arg::Integer(*i),
             _ => return Err("must be an INTEGER".into()),
@@ -443,6 +506,25 @@ fn arg(kind: FieldKind, value: &Tagged) -> Result<Arg, String> {
             )
         }
     })
+}
+
+/// Exactly `N` finite numbers; `count` says `N` in words.
+fn numbers<const N: usize>(value: &Tagged, count: &str) -> Result<[f64; N], String> {
+    let Tagged::List(items) = value else {
+        return Err(format!("must be a LIST of {count} numbers"));
+    };
+    let numbers: Vec<f64> = items
+        .iter()
+        .map(|item| match item {
+            #[allow(clippy::cast_precision_loss)]
+            Tagged::Integer(i) => Ok(*i as f64),
+            Tagged::Real(r) if r.is_finite() => Ok(*r),
+            _ => Err("must hold finite numbers".to_owned()),
+        })
+        .collect::<Result<_, _>>()?;
+    numbers
+        .try_into()
+        .map_err(|_| format!("must hold exactly {count} numbers"))
 }
 
 fn id(value: &Tagged) -> Result<u64, String> {

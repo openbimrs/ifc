@@ -128,9 +128,14 @@ pub use input::material_usage::{
     MaterialProfileGeometry, MaterialProfileSetUsageGeometry,
     MaterialProfileSetUsageTaperingGeometry,
 };
+// Where a layer set usage measures its layers from, for walls and slabs (#455).
+pub use input::layers::{layer_set_reference, LayerBoundaries, LayerSetReference};
+// Which representation contexts to take a shape from (#457).
+pub use input::context_selector::{ContextFilter, ContextFilterError, ContextSelector};
 pub use input::representation::{
-    select_plan_representation, select_product_representation, select_shape_representation,
-    ProductShape, Representation, RepresentationPurpose, PLAN_IDENTIFIERS, SOLID_IDENTIFIERS,
+    select_plan_representation, select_product_representation, select_representation_in_contexts,
+    select_shape_representation, ProductShape, Representation, RepresentationPurpose,
+    PLAN_IDENTIFIERS, SOLID_IDENTIFIERS,
 };
 
 // Which entities carry a shape at all. Kernel-free: a slot read, not a lowering
@@ -139,13 +144,14 @@ pub use input::product::geometric_products;
 
 // Which openings void a host (`IfcRelVoidsElement`). Kernel-free for the same
 // reason; `lower::lower_product_net` turns the answer into subtractions.
-pub use input::openings::{openings_of, voiding_conflicts, VoidingConflict};
+pub use input::openings::{openings_by_host, openings_of, voiding_conflicts, VoidingConflict};
 
 // How a body is modelled -- kind, swept-solid profile parameters, direction
 // and depth -- in SI and world coordinates. Kernel-free: a rule check asking
 // "is this beam an HEA300" must not link a solid kernel for the answer.
 pub use input::body::{
-    body_description, BodyDescription, BodyItem, BodyKind, SweepPath, SweptSolid,
+    body_description, body_description_for, BodyDescription, BodyItem, BodyItemBounds, BodyKind,
+    CsgOperand, CsgPrimitive, LocalSweepPath, LocalSweptSolid, SweepPath, SweptDisk, SweptSolid,
 };
 // Profile families read into SI parameters. The same reader feeds
 // `lower::profile`, so a description and a lowering cannot disagree.

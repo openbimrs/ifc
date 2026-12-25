@@ -19,15 +19,10 @@ use axiolid_model::NodeId;
 use ifc_model::EntityId;
 
 use crate::error::{GeometryError, GeometryResult};
-// The frame is kernel-free, so lowering and body description compose the
-// same model space from one function.
-use crate::input::context::representation_frame_resolved;
 // Moved to `input::product`: it never needed the kernel. Re-exported so
 // the pre-existing `lower::context::geometric_products` path still resolves.
 pub use crate::input::product::geometric_products;
-use crate::input::representation::{
-    select_product_representation, Representation, RepresentationPurpose,
-};
+use crate::input::representation::{Representation, RepresentationPurpose};
 use crate::lower::dispatch::lower_representation_item;
 use crate::lower::session::LoweringSession;
 use crate::transform::Transform;
@@ -55,14 +50,7 @@ pub fn lower_product_representation(
 ) -> GeometryResult<Option<NodeId>> {
     // The session says how an `IfcLinearPlacement` resolves: from its cache,
     // or through the caller's evaluator (#353).
-    let Some(world) = representation_frame_resolved(
-        session.model(),
-        session.units(),
-        product,
-        purpose,
-        session.linear_resolution(),
-    )?
-    else {
+    let Some(world) = session.frame(product, purpose)? else {
         return Ok(None);
     };
     lower_product_representation_in(session, product, purpose, world)
@@ -80,8 +68,7 @@ pub(crate) fn lower_product_representation_in(
     purpose: RepresentationPurpose,
     frame: Transform,
 ) -> GeometryResult<Option<NodeId>> {
-    let Some(representation) = select_product_representation(session.model(), product, purpose)?
-    else {
+    let Some(representation) = session.select(product, purpose)? else {
         return Ok(None);
     };
 
@@ -118,18 +105,10 @@ pub(crate) fn lower_product_representation_leaving_out(
     purpose: RepresentationPurpose,
     leave_out: impl Fn(&str) -> bool,
 ) -> GeometryResult<Option<(Option<NodeId>, Vec<EntityId>)>> {
-    let Some(frame) = representation_frame_resolved(
-        session.model(),
-        session.units(),
-        product,
-        purpose,
-        session.linear_resolution(),
-    )?
-    else {
+    let Some(frame) = session.frame(product, purpose)? else {
         return Ok(None);
     };
-    let Some(representation) = select_product_representation(session.model(), product, purpose)?
-    else {
+    let Some(representation) = session.select(product, purpose)? else {
         return Ok(None);
     };
     let entity = session

@@ -50,6 +50,19 @@
 //! direction") does not say which leaf opens towards +y; a door with no
 //! panel properties, a missing `OverallWidth`, and panels that contradict the
 //! operation. See [`DoorOperationError`].
+//!
+//! # Leaves from the operation type (#625)
+//!
+//! Some exports carry no `IfcDoorPanelProperties`. [`door_operation`]
+//! refuses such a door. [`door_operation_with`] and
+//! [`DoorOperationOptions::derive_without_panels`] opt in to deriving the
+//! leaves of the operations that fix them alone: `SINGLE_SWING_LEFT` and
+//! `_RIGHT` give one leaf of the full width, and `DOUBLE_DOOR_SINGLE_SWING`
+//! and `DOUBLE_DOOR_DOUBLE_SWING` give two equal leaves. Every other
+//! operation still needs its panels. The result says so in
+//! [`DoorOperation::panel_source`] ([`PanelSource::OperationType`]), and its
+//! leaves name no panel set. Window operations (#170) are meant to take the
+//! same option and the same [`PanelSource`] when they need it.
 
 #![cfg(all(feature = "geometry-select", feature = "properties"))]
 
@@ -70,7 +83,7 @@ use crate::operation::{ReadError, Sector, Side};
 
 /// How one door operates, leaf by leaf, in world coordinates (metres).
 ///
-/// Returned by [`door_operation`].
+/// Returned by [`door_operation`] and [`door_operation_with`].
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct DoorOperation {
@@ -82,13 +95,47 @@ pub struct DoorOperation {
     /// `OperationType`, or its type object's (`IfcDoorType`, IFC2X3
     /// `IfcDoorStyle`).
     pub operation_source: ExactSource,
-    /// Where the `IfcDoorPanelProperties` came from: the occurrence's own
-    /// sets when it has any, else its type's.
-    pub panel_source: ExactSource,
+    /// Where the leaves came from: the `IfcDoorPanelProperties` stated on
+    /// the occurrence or its type, or the operation type alone.
+    pub panel_source: PanelSource,
     /// `IfcDoor.OverallWidth` in metres.
     pub overall_width: f64,
     /// One leaf per panel, ordered from local low x to high x.
     pub leaves: Vec<Leaf>,
+}
+
+/// Where a door's leaves came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PanelSource {
+    /// Read from `IfcDoorPanelProperties`: the occurrence's own sets when it
+    /// has any, else its type's.
+    Stated {
+        /// The occurrence or the type object the sets were found on.
+        source: ExactSource,
+    },
+    /// No panel sets were found. The leaves follow from the operation type
+    /// alone (see [`DoorOperationOptions::derive_without_panels`]), stated
+    /// where [`DoorOperation::operation_source`] says.
+    OperationType,
+}
+
+/// Options for [`door_operation_with`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DoorOperationOptions {
+    /// Derive the leaves from the operation type when the door has no
+    /// `IfcDoorPanelProperties`. Off by default.
+    pub derive_without_panels: bool,
+}
+
+impl DoorOperationOptions {
+    /// Sets [`DoorOperationOptions::derive_without_panels`].
+    #[must_use]
+    pub fn derive_without_panels(mut self, derive: bool) -> Self {
+        self.derive_without_panels = derive;
+        self
+    }
 }
 
 /// The operation types this derivation supports.
@@ -166,9 +213,12 @@ pub enum LeafMotion {
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Leaf {
-    /// The `IfcDoorPanelProperties` this leaf was read from.
-    pub panel_set: EntityId,
-    /// The set's `PanelPosition`.
+    /// The `IfcDoorPanelProperties` this leaf was read from; `None` when
+    /// the leaf was derived from the operation type.
+    pub panel_set: Option<EntityId>,
+    /// The set's `PanelPosition`. A derived leaf has the position its
+    /// operation implies: LEFT and RIGHT for a double door, `NOTDEFINED`
+    /// for a single leaf.
     pub position: PanelPosition,
     /// How the leaf moves.
     pub motion: LeafMotion,
@@ -273,7 +323,9 @@ pub enum DoorOperationError {
         door: EntityId,
     },
     /// Neither the occurrence nor its type carries an
-    /// `IfcDoorPanelProperties`: the leaves are unknown.
+    /// `IfcDoorPanelProperties`: the leaves are unknown. With
+    /// [`DoorOperationOptions::derive_without_panels`], only for operations
+    /// whose leaves the operation type does not fix.
     NoPanelProperties {
         /// The door.
         door: EntityId,
@@ -391,8 +443,29 @@ impl DoorOperationError {
 /// outside what the specification defines precisely; nothing is defaulted
 /// except `PanelWidth` of a single panel, which the schema documents as 1.
 pub fn door_operation(model: &Model, door: EntityId) -> Result<DoorOperation, DoorOperationError> {
-    let inputs = read::read_door(model, door)?;
-    let leaves = layout::place_leaves(inputs.operation, &inputs.panels)?;
+    door_operation_with(model, door, &DoorOperationOptions::default())
+}
+
+/// [`door_operation`] with [`DoorOperationOptions`].
+///
+/// With [`DoorOperationOptions::derive_without_panels`], a door without
+/// `IfcDoorPanelProperties` whose operation fixes its leaves is derived
+/// instead of refused (see the module documentation). A door that has
+/// panel sets is read exactly as [`door_operation`] reads it.
+///
+/// # Errors
+///
+/// As [`door_operation`].
+pub fn door_operation_with(
+    model: &Model,
+    door: EntityId,
+    options: &DoorOperationOptions,
+) -> Result<DoorOperation, DoorOperationError> {
+    let inputs = read::read_door(model, door, options.derive_without_panels)?;
+    let leaves = match inputs.panel_source {
+        PanelSource::OperationType => layout::derive(inputs.operation),
+        PanelSource::Stated { .. } => layout::place_leaves(inputs.operation, &inputs.panels)?,
+    };
     let placement = geometry::DoorFrame::new(door, inputs.world)?;
     let leaves = leaves
         .into_iter()

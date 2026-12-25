@@ -25,9 +25,7 @@
 //! `INVERSE` name holds no slot: a write to one is refused with
 //! `inverse-attribute`.
 
-use std::sync::{Arc, Mutex};
-
-use ifc::{AttributeValue, EntityId, InverseValue, NamedAttributeError, ReverseIndex};
+use ifc::{AttributeValue, EntityId, InverseValue, NamedAttributeError};
 
 use crate::attribute::refused;
 use crate::record::{Field, Record, ToRecord};
@@ -54,6 +52,25 @@ pub struct InverseAttributeInfo {
     pub upper: Option<u64>,
     /// The entity whose declaration introduces the inverse.
     pub declared_by: String,
+}
+
+impl InverseAttributeInfo {
+    /// The `INVERSE` attributes of entity type `type_name`, inherited first.
+    pub(crate) fn of(schema: &ifc::Schema, type_name: &str) -> Result<Vec<Self>, BindingError> {
+        Ok(ifc::inverse_slots(schema, type_name)
+            .map_err(refused)?
+            .into_iter()
+            .map(|slot| InverseAttributeInfo {
+                name: slot.name.to_owned(),
+                entity: slot.entity.to_owned(),
+                for_attribute: slot.for_attribute.to_owned(),
+                aggregate: slot.is_aggregate(),
+                lower: slot.lower(),
+                upper: slot.upper(),
+                declared_by: slot.declared_by.to_owned(),
+            })
+            .collect())
+    }
 }
 
 impl ToRecord for InverseAttributeInfo {
@@ -99,10 +116,6 @@ impl ToRecord for InverseReference {
     }
 }
 
-/// The facade's reverse index, and the model revision it was built from.
-#[derive(Debug, Default)]
-pub(crate) struct ReverseCache(Mutex<Option<(u64, Arc<ReverseIndex>)>>);
-
 impl IfcModel {
     /// Every `INVERSE` attribute of entity `id`, inherited ones first,
     /// resolved against the declared release.
@@ -111,20 +124,7 @@ impl IfcModel {
         id: u64,
     ) -> Result<Vec<InverseAttributeInfo>, BindingError> {
         let schema = self.declared_schema()?;
-        let type_name = &self.entity(id)?.type_name;
-        Ok(ifc::inverse_slots(schema, type_name)
-            .map_err(refused)?
-            .into_iter()
-            .map(|slot| InverseAttributeInfo {
-                name: slot.name.to_owned(),
-                entity: slot.entity.to_owned(),
-                for_attribute: slot.for_attribute.to_owned(),
-                aggregate: slot.is_aggregate(),
-                lower: slot.lower(),
-                upper: slot.upper(),
-                declared_by: slot.declared_by.to_owned(),
-            })
-            .collect())
+        InverseAttributeInfo::of(schema, &self.entity(id)?.type_name)
     }
 
     /// Every reference to entity `id`, in ascending `(id, index)` order:
@@ -133,7 +133,7 @@ impl IfcModel {
     /// Needs no schema.
     pub fn inverse_references(&self, id: u64) -> Result<Vec<InverseReference>, BindingError> {
         self.entity(id)?;
-        let reverse = self.reverse_index();
+        let reverse = self.inner.reverse_index();
         Ok(reverse
             .referrers(EntityId(id))
             .iter()
@@ -148,15 +148,18 @@ impl IfcModel {
     /// attribute (IfcOpenShell's `get_total_inverses`). Needs no schema.
     pub fn total_inverses(&self, id: u64) -> Result<usize, BindingError> {
         self.entity(id)?;
-        Ok(ifc::total_inverses(&self.reverse_index(), EntityId(id)))
+        Ok(ifc::total_inverses(
+            self.inner.reverse_index(),
+            EntityId(id),
+        ))
     }
 
     /// The `INVERSE` attribute `name` of `id`, after the slot lookup named
     /// it one.
     pub(crate) fn inverse_by_name(&self, id: u64, name: &str) -> Result<Tagged, BindingError> {
         let schema = self.declared_schema()?;
-        let reverse = self.reverse_index();
-        match ifc::attribute_value_by_name(&self.inner, schema, &reverse, EntityId(id), name)
+        let reverse = self.inner.reverse_index();
+        match ifc::attribute_value_by_name(&self.inner, schema, reverse, EntityId(id), name)
             .map_err(inverse_refused)?
         {
             AttributeValue::Inverse(value) => Ok(to_tagged(&value)),
@@ -165,27 +168,6 @@ impl IfcModel {
             other => Err(BindingError::InvalidModel(format!(
                 "unexpected read {other:?}"
             ))),
-        }
-    }
-
-    /// The reverse index of the model as it is now, rebuilt first when an
-    /// edit changed it since the last build.
-    fn reverse_index(&self) -> Arc<ReverseIndex> {
-        let revision = self.inner.revision();
-        // A poisoned lock only means another thread panicked mid-build; the
-        // slot is rebuilt below whatever it holds.
-        let mut slot = self
-            .reverse_index
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match slot.as_ref() {
-            Some((built, index)) if *built == revision => Arc::clone(index),
-            _ => {
-                let index = Arc::new(ReverseIndex::build(&self.inner));
-                *slot = Some((revision, Arc::clone(&index)));
-                index
-            }
         }
     }
 }

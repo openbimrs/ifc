@@ -19,7 +19,8 @@
 //! [`PropertyEdit::from_tagged`], is one `LIST`: an `ENUM` `SET` or
 //! `REMOVE`, the object (`REF` or `INTEGER`), the set name and the property
 //! name (`TEXT`), then, for `SET`, the value and an optional set type
-//! (`TEXT` or `NULL`).
+//! (`TEXT` or `NULL`). A batch, read by [`read_batch`], is one `LIST` of
+//! edits, whose first element may be a bare `ENUM` `SI` ([`PropertyEditOptions::si`]).
 
 use crate::record::{Field, Record, ToRecord};
 use crate::value::Tagged;
@@ -36,6 +37,76 @@ pub struct PropertyEdit {
     pub name: String,
     /// What the edit does.
     pub action: EditAction,
+}
+
+/// How a batch of edits is read and written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct PropertyEditOptions {
+    /// Read every number as an SI value (metre, square metre, kilogram,
+    /// kelvin, radian ...) and convert it into the unit that applies: the
+    /// property's own, else the project's (#639). Off, numbers are written as
+    /// given.
+    pub si: bool,
+    /// The seed new `GlobalId`s derive from; `None` draws a fresh one.
+    pub seed: Option<u128>,
+}
+
+impl PropertyEditOptions {
+    /// Numbers as given, a fresh seed.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            si: false,
+            seed: None,
+        }
+    }
+
+    /// With [`Self::si`] set.
+    #[must_use]
+    pub const fn si(mut self, si: bool) -> Self {
+        self.si = si;
+        self
+    }
+
+    /// With [`Self::seed`] set.
+    #[must_use]
+    pub const fn seed(mut self, seed: u128) -> Self {
+        self.seed = Some(seed);
+        self
+    }
+}
+
+/// Read the C tape form of a batch (see the module docs).
+///
+/// # Errors
+///
+/// `invalid-value` for anything else, naming the edit's position.
+pub fn read_batch(
+    value: &Tagged,
+) -> Result<(Vec<PropertyEdit>, PropertyEditOptions), BindingError> {
+    let Tagged::List(items) = value else {
+        return Err(BindingError::InvalidValue(
+            "property edits are one LIST of edits".into(),
+        ));
+    };
+    let (si, edits) = match items.split_first() {
+        Some((Tagged::Enum(unit), rest)) if unit.eq_ignore_ascii_case("SI") => (true, rest),
+        _ => (false, items.as_slice()),
+    };
+    let edits = edits
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            PropertyEdit::from_tagged(item).map_err(|error| match error {
+                BindingError::InvalidValue(detail) => {
+                    BindingError::InvalidValue(format!("edit {index}: {detail}"))
+                }
+                other => other,
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((edits, PropertyEditOptions::new().si(si)))
 }
 
 /// What a [`PropertyEdit`] does.
@@ -157,29 +228,66 @@ impl IfcModel {
     /// catalog or the property's enumeration does not, `missing-property`
     /// for a removal of a property the object does not state (also one it
     /// only inherits), `unsupported` for a value form this writer does not
-    /// write, `invalid-model` when the file's records prevent the edit, and
+    /// write or when the build or host has no random source for the seed
+    /// (as [`crate::relations::new_guid`]), `invalid-model` when the file's records prevent the edit, and
     /// `feature-disabled` without the `properties-write` feature, or without
     /// a catalog feature for a `Pset_` or `Qto_` set, and
     /// `catalog-not-loaded` for such a set in a `property-catalog-runtime`
-    /// build before [`crate::catalog::load`] loaded its release. The message
-    /// names the refused edit's position.
+    /// build before [`crate::catalog::load`] loaded its release, and
+    /// `invalid-value` for a `GlobalId` derived from a seed the model
+    /// already holds. The message names the refused edit's position. The
+    /// new `GlobalId`s derive from a fresh seed per call.
     pub fn set_properties(
         &mut self,
         edits: Vec<PropertyEdit>,
     ) -> Result<PropertyEditResult, BindingError> {
+        self.set_properties_with(edits, PropertyEditOptions::new())
+    }
+
+    /// [`Self::set_properties`] with [`PropertyEditOptions`]: SI input, a seed.
+    ///
+    /// With `si`, a number no unit applies to is refused with the codes of
+    /// [`IfcModel::resolve_unit`]'s refusals: `type-mismatch` for a measure of
+    /// another quantity than the stated unit, `unsupported` for a monetary,
+    /// context-dependent or offset unit, `invalid-model` for a project that
+    /// states none.
+    pub fn set_properties_with(
+        &mut self,
+        edits: Vec<PropertyEdit>,
+        options: PropertyEditOptions,
+    ) -> Result<PropertyEditResult, BindingError> {
         #[cfg(feature = "properties-write")]
         {
-            write::apply(self, edits)
+            let seed = match options.seed {
+                Some(seed) => seed,
+                None => crate::relations::fresh_seed()?,
+            };
+            self.tracked(|this| write::apply(this, edits, seed, options.si))
         }
         #[cfg(not(feature = "properties-write"))]
         {
-            let _ = edits;
+            let _ = (edits, options);
             Err(BindingError::FeatureDisabled("properties-write"))
         }
     }
 
-    /// Write one value; [`Self::set_properties`] with one edit. Returns the
-    /// entity that holds the property afterwards.
+    /// [`Self::set_properties`]
+    /// with the seed the `GlobalId`s of new sets and relationships derive
+    /// from: a host with entropy of its own (the browser) passes it. The
+    /// seed names the batch: a fixed seed reproduces its `GlobalId`s, also
+    /// after a write/read cycle; reusing it where the model holds one it
+    /// derives is refused (`invalid-value`).
+    pub fn set_properties_seeded(
+        &mut self,
+        edits: Vec<PropertyEdit>,
+        seed: u128,
+    ) -> Result<PropertyEditResult, BindingError> {
+        self.set_properties_with(edits, PropertyEditOptions::new().seed(seed))
+    }
+
+    /// Write one value; [`Self::set_properties`] with one edit, with its
+    /// refusals, `unsupported` for a missing random source among them.
+    /// Returns the entity that holds the property afterwards.
     pub fn set_property(
         &mut self,
         object: u64,
@@ -188,11 +296,26 @@ impl IfcModel {
         value: Tagged,
         set_type: Option<String>,
     ) -> Result<u64, BindingError> {
+        let options = PropertyEditOptions::new();
+        self.set_property_with(object, set, name, value, set_type, options)
+    }
+
+    /// [`Self::set_property`] with [`PropertyEditOptions`], as
+    /// [`Self::set_properties_with`].
+    pub fn set_property_with(
+        &mut self,
+        object: u64,
+        set: &str,
+        name: &str,
+        value: Tagged,
+        set_type: Option<String>,
+        options: PropertyEditOptions,
+    ) -> Result<u64, BindingError> {
         let mut edit = PropertyEdit::set(object, set, name, value);
         if let EditAction::Set { set_type: slot, .. } = &mut edit.action {
             *slot = set_type;
         }
-        let result = self.set_properties(vec![edit])?;
+        let result = self.tracked(|this| this.set_properties_with(vec![edit], options))?;
         result
             .properties
             .first()
@@ -201,15 +324,62 @@ impl IfcModel {
             .ok_or_else(|| BindingError::InvalidModel("the edit left no property".into()))
     }
 
-    /// Remove one property; [`Self::set_properties`] with one edit.
+    /// [`Self::set_property`]
+    /// with the seed the `GlobalId`s of new sets and relationships derive
+    /// from: a host with entropy of its own (the browser) passes it. The
+    /// seed names the batch: a fixed seed reproduces its `GlobalId`s, also
+    /// after a write/read cycle; reusing it where the model holds one it
+    /// derives is refused (`invalid-value`).
+    pub fn set_property_seeded(
+        &mut self,
+        object: u64,
+        set: &str,
+        name: &str,
+        value: Tagged,
+        set_type: Option<String>,
+        seed: u128,
+    ) -> Result<u64, BindingError> {
+        let options = PropertyEditOptions::new().seed(seed);
+        self.set_property_with(object, set, name, value, set_type, options)
+    }
+
+    /// Remove one property; [`Self::set_properties`] with one edit, with its
+    /// refusals, `unsupported` for a missing random source among them.
     pub fn remove_property(
         &mut self,
         object: u64,
         set: &str,
         name: &str,
     ) -> Result<(), BindingError> {
-        self.set_properties(vec![PropertyEdit::remove(object, set, name)])
-            .map(drop)
+        #[cfg(feature = "properties-write")]
+        {
+            let seed = crate::relations::fresh_seed()?;
+            self.tracked(|this| this.remove_property_seeded(object, set, name, seed))
+        }
+        #[cfg(not(feature = "properties-write"))]
+        {
+            let _ = (object, set, name);
+            Err(BindingError::FeatureDisabled("properties-write"))
+        }
+    }
+
+    /// [`Self::remove_property`]
+    /// with the seed the `GlobalId`s of new sets and relationships derive
+    /// from: a host with entropy of its own (the browser) passes it. The
+    /// seed names the batch: a fixed seed reproduces its `GlobalId`s, also
+    /// after a write/read cycle; reusing it where the model holds one it
+    /// derives is refused (`invalid-value`).
+    pub fn remove_property_seeded(
+        &mut self,
+        object: u64,
+        set: &str,
+        name: &str,
+        seed: u128,
+    ) -> Result<(), BindingError> {
+        self.tracked(|this| {
+            this.set_properties_seeded(vec![PropertyEdit::remove(object, set, name)], seed)
+        })
+        .map(drop)
     }
 }
 
@@ -231,7 +401,10 @@ impl ToRecord for PropertyEditResult {
 
 #[cfg(feature = "properties-write")]
 pub(crate) mod write {
-    use ifc::{apply_property_edits, EntityId, PropertyEditError, PropertyEditFailure, SetType};
+    use ifc::{
+        apply_property_edits_with, EntityId, InputUnits, PropertyEditError, PropertyEditFailure,
+        SetType,
+    };
 
     use super::{EditAction, PropertyEdit, PropertyEditResult};
     use crate::properties::read::property_error;
@@ -240,13 +413,18 @@ pub(crate) mod write {
     pub(super) fn apply(
         model: &mut IfcModel,
         edits: Vec<PropertyEdit>,
+        seed: u128,
+        si: bool,
     ) -> Result<PropertyEditResult, BindingError> {
         let edits = edits
             .into_iter()
             .enumerate()
             .map(|(index, edit)| facade_edit(edit).map_err(|error| at(index, error)))
             .collect::<Result<Vec<_>, _>>()?;
-        let outcome = apply_property_edits(&mut model.inner, &edits).map_err(edit_error)?;
+        let units = if si { InputUnits::Si } else { InputUnits::Raw };
+        let options = ifc::PropertyEditOptions::default().with_input_units(units);
+        let outcome = apply_property_edits_with(&mut model.inner, &edits, seed, &options)
+            .map_err(edit_error)?;
         let ids = |ids: Vec<EntityId>| ids.into_iter().map(|EntityId(id)| id).collect();
         Ok(PropertyEditResult {
             properties: outcome
@@ -321,17 +499,36 @@ pub(crate) mod write {
                 other => other,
             },
             F::Authoring(authoring) => authoring_error(authoring, detail),
-            F::InvalidValue(_) => BindingError::InvalidValue(detail),
+            F::InvalidValue(_) | F::SeedReused { .. } => BindingError::InvalidValue(detail),
             F::Template(_) => BindingError::TemplateViolation(detail),
             F::MissingProperty { .. } => BindingError::MissingProperty(detail),
             F::WrongSetType(_) => BindingError::WrongEntityType(detail),
             F::Unsupported(_) => BindingError::Unsupported(detail),
             F::CatalogUnavailable(_) => BindingError::FeatureDisabled("property-catalog"),
             F::CatalogNotLoaded { .. } => BindingError::CatalogNotLoaded(detail),
+            F::UnitConversion { error, .. } => unit_error(&error, detail),
             // The model's own records: an object without the GlobalId or
             // owner history a new record needs, or a planned transaction
             // whose preflight found a reference the file keeps.
             _ => BindingError::InvalidModel(detail),
+        }
+    }
+
+    /// A number `si` could not convert (#639), by why.
+    fn unit_error(error: &ifc::properties::UnitConversionError, detail: String) -> BindingError {
+        use ifc::properties::{ExactUnitError, UnitConversionError as E};
+        match error {
+            E::DimensionMismatch { .. } | E::Resolve(ExactUnitError::UnitTypeMismatch { .. }) => {
+                BindingError::TypeMismatch(detail)
+            }
+            E::MonetaryUnit { .. }
+            | E::ContextDependentUnit { .. }
+            | E::OffsetUnit { .. }
+            | E::Resolve(
+                ExactUnitError::UnmappedMeasureType { .. } | ExactUnitError::UnsupportedUnit { .. },
+            ) => BindingError::Unsupported(detail),
+            E::Resolve(_) => BindingError::InvalidModel(detail),
+            _ => BindingError::InvalidValue(detail),
         }
     }
 

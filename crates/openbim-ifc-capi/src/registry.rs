@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
 use openbim_ifc_binding_core::{
-    BindingError, IfcModel, ProductCurves, ProductGeometry, ProductMesh,
+    BindingError, IfcModel, ProductCurves, ProductGeometry, ProductLayers, ProductMesh, ToolOutcome,
 };
 
 /// One live model plus the last error raised against it.
@@ -35,10 +35,19 @@ static MESHES: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductMesh>>>>> =
 static CURVES: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductCurves>>>>> =
     LazyLock::new(Default::default);
 
+/// Compiled layer sets (#700), as the mesh sets: immutable, handles from the
+/// same counter.
+static LAYERS: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductLayers>>>>> =
+    LazyLock::new(Default::default);
+
 /// Encoded graph sets (#367), as the mesh sets: immutable, handles from the
 /// same counter.
 static GRAPHS: LazyLock<Mutex<HashMap<u64, Arc<Vec<ProductGeometry>>>>> =
     LazyLock::new(Default::default);
+
+/// What tools did (#801), as the mesh sets: immutable, handles from the same
+/// counter.
+static OUTCOMES: LazyLock<Mutex<HashMap<u64, Arc<ToolOutcome>>>> = LazyLock::new(Default::default);
 
 /// Lock, recovering from poison: a panic is already reported to the caller
 /// as `Panic`, and every mutation here is a single assignment, so the data
@@ -108,6 +117,23 @@ pub(crate) fn remove_curves(handle: u64) -> bool {
     lock(&CURVES).remove(&handle).is_some()
 }
 
+/// Register a compiled layer set, returning its new handle.
+pub(crate) fn insert_layers(layers: Vec<ProductLayers>) -> u64 {
+    let handle = NEXT.fetch_add(1, Ordering::Relaxed);
+    lock(&LAYERS).insert(handle, Arc::new(layers));
+    handle
+}
+
+/// The layer set behind `handle`, if it is live.
+pub(crate) fn layers(handle: u64) -> Option<Arc<Vec<ProductLayers>>> {
+    lock(&LAYERS).get(&handle).cloned()
+}
+
+/// Remove layer set `handle`; `false` if it was not live.
+pub(crate) fn remove_layers(handle: u64) -> bool {
+    lock(&LAYERS).remove(&handle).is_some()
+}
+
 /// Register an encoded graph set, returning its new handle.
 pub(crate) fn insert_graphs(graphs: Vec<ProductGeometry>) -> u64 {
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -123,4 +149,21 @@ pub(crate) fn graphs(handle: u64) -> Option<Arc<Vec<ProductGeometry>>> {
 /// Remove graph set `handle`; `false` if it was not live.
 pub(crate) fn remove_graphs(handle: u64) -> bool {
     lock(&GRAPHS).remove(&handle).is_some()
+}
+
+/// Register what a tool did, returning its new handle.
+pub(crate) fn insert_outcome(outcome: ToolOutcome) -> u64 {
+    let handle = NEXT.fetch_add(1, Ordering::Relaxed);
+    lock(&OUTCOMES).insert(handle, Arc::new(outcome));
+    handle
+}
+
+/// The outcome behind `handle`, if it is live.
+pub(crate) fn outcome(handle: u64) -> Option<Arc<ToolOutcome>> {
+    lock(&OUTCOMES).get(&handle).cloned()
+}
+
+/// Remove outcome `handle`; `false` if it was not live.
+pub(crate) fn remove_outcome(handle: u64) -> bool {
+    lock(&OUTCOMES).remove(&handle).is_some()
 }

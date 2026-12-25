@@ -12,6 +12,135 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Added (#486)
+
+- `add_simple_property_template` and `add_simple_property_template_with_owner_history` with `SimpleTemplateDraft`: an `IfcSimplePropertyTemplate`, refusing `Enumerators` and `Expression` on the template types the standard does not allow them for.
+
+Semver: minor (additive).
+
+### Added (#594)
+
+- `ConversionUnit::symbol`: the symbol to show with a value (`mm`, `m²`, `kPa`, `°C`, `W/(m²·K)`, `ft`), for an `IfcSIUnit`, a named conversion-based unit and an `IfcDerivedUnit` by its elements. `None` where there is no agreed one (gallon, ton) and where a unit's name contradicts its dimensions or its factor (`minute` as a plane angle).
+
+Semver: minor (additive).
+
+### Changed (#685)
+
+- After a lenient read, a unit the project does not declare is refused as `IncompleteModel` instead of `NoProjectUnit` when a skipped record names an id a kept record holds: the skip may have swallowed the record that declares it.
+
+Semver: patch (a stricter verdict on damaged models).
+
+## [0.11.0] - 2026-12-23
+
+### Added (#546)
+
+- `ExactSetKind` (`PropertySet`, `QuantitySet`, `Predefined`, `MaterialProperties`) on `ExactProperty::set_kind` and `ExactPropertySetEntry::kind`, so a caller can tell an `IfcPropertySet` from an `IfcElementQuantity` of the same name.
+- `exact_property_of_kind`, `exact_properties_of_kind_where` and `exact_property_sets_of_kind_where`, and the same methods on `PropertyIndex`: read only the sets of one kind, so a same-named set of another kind can neither answer nor make the answer ambiguous.
+
+### Changed (#546)
+
+- A property set and a quantity set of one name on one source are no longer refused as `DuplicateMatchingSets` before their members are read. `exact_property` answers from the one set that holds the requested property, and still refuses `DuplicateMatchingSets` when both hold it; the enumerations list both sets, each with its kind, and refuse only a selected member both hold. Two sets of one kind and one name on one source are refused as before.
+
+Semver: minor (pre-1.0: additive API on `#[non_exhaustive]` types; a refusal becomes an answer).
+
+## [0.10.7] - 2026-11-09
+
+### Fixed (#630)
+
+- The permissive property and quantity views read an IFC4+ `IfcRelDefinesByProperties.RelatingPropertyDefinition` that is an `IfcPropertySetDefinitionSet` member by member, each as if attached individually, instead of skipping the list. A member absent from the model gives `PropertyAnomaly::MissingDefinition`, and an empty list, a member or a value that is no reference gives `PropertyAnomaly::MalformedAttribute`. The exact API already read the list.
+
+Semver: patch.
+
+### Fixed (#632)
+
+- The permissive property and quantity views report an id in `IfcTypeObject.HasPropertySets` that is absent from the model as the new `PropertyAnomaly::MissingTypeSet { type_object, definition }` instead of skipping it silently. The variant is additive (the enum is `#[non_exhaustive]`). A `HasPropertySets` that is not a list, or whose list is empty or holds a non-reference, gives `PropertyAnomaly::MalformedAttribute`.
+
+Semver: patch.
+
+### Fixed (#631)
+
+- The permissive property and quantity views decide which entities are type objects with the declared release's table instead of IFC4's, so a type object only a later release defines (an IFC4X3 `IfcBearingType`) has its `HasPropertySets` read. A header naming no bundled release still reads through the baseline table.
+
+Semver: patch.
+
+## [0.10.6] - 2026-11-04
+
+### Changed (#684)
+
+- Unit resolution takes its reader-diagnostic classification from `ifc_model::RecordDamage`, shared with `ifc-geometry`; refusals are unchanged.
+
+Semver: patch.
+
+### Changed (#627)
+
+- With ifc-step 0.6.4, which names the id the reader read for a skipped record, unit resolution in a lenient model refuses a skipped record that names a held unit record with `ExactUnitError::DamagedRecord` naming that record, instead of `IncompleteModel` for the whole model. Any other skip naming an id a kept record holds still refuses with `IncompleteModel` when resolution does not read that id, because the skip may have swallowed later records. A skipped record whose id was not read still gives `IncompleteModel`; a skip that swallowed several records names only the first (#668).
+
+Semver: patch.
+
+## [0.10.5] - 2026-11-03
+
+### Changed (#615)
+
+- Unit resolution (`exact_unit`, `exact_project_unit`, `resolve_unit`, `convert_between`, `si_conversion`, `si_to_project`) no longer refuses a model for any reader diagnostic; it refuses only damage it reaches. A record it reads that the reader skipped is `MissingReference`; one the reader reported by id (a duplicate id, or a skipped record while another record holds its id) is the new `ExactUnitError::DamagedRecord`; no `IfcProject` after skipped records is `IncompleteModel`, not `NoProject`. `IncompleteModel` also remains for a diagnostic of a kind it does not classify, a duplicate id the reader could not attribute, and a skipped record without an id (it may have been a damaged duplicate of a unit record). A REAL read without its decimal point and a dangling reference elsewhere no longer refuse. One surviving `IfcProject` is trusted, since every release requires one (`IfcSingleProjectInstance`: IFC2X3_TC1.exp:9563, IFC4.exp:12392, IFC4X3_ADD2.exp:13977); a skipped second project is not detected (#627). Property resolution and `exact_schema` still refuse any diagnostic: a skipped record may have been a relationship.
+
+### Added (#615)
+
+- `ExactUnitError::DamagedRecord { entity, diagnostic }`.
+
+Semver: patch.
+
+## [0.10.4] - 2026-11-03
+
+### Added (#487)
+
+- `si_conversion` and `si_to_project` take an SI value (the coherent unit of the measure's dimensions) into the unit that applies: the explicit unit, else the project unit of the measure's unit type. A project that declares no unit of the type is refused, since IFC states no SI default; `DEGREE_CELSIUS` converts affinely, offset units are refused (#110), and nothing is rounded beyond `UnitConversion::apply`. `ConversionUnit::coherent_si` is the source unit. (#487)
+
+Semver: patch (additive).
+
+## [0.10.3] - 2026-11-03
+
+### Added
+
+- Quantity sets resolved per object, as property sets already were (#578):
+  `quantity_sets_by_object` with `AttachedQuantitySets` (both attachment
+  routes, each set tagged `Attachment::Occurrence` or `Attachment::Type`),
+  and `resolved_quantities`, `quantities_of`, `quantity_value` with
+  `ResolvedQuantitySet` and `ResolvedQuantities`. An occurrence inherits the
+  quantity sets of its type; a same-named occurrence set wins as a whole and
+  the type set is kept as `shadowed`. Property sets and quantity sets are
+  separate namespaces. Units are not resolved by the view: combine a
+  quantity's stated unit with `exact_unit`. Two quantities of one name in a
+  set are reported as `DuplicatePropertyName`, and two same-named quantity
+  sets on one owner as `DuplicateSetName`. `MissingDefinition`, `TypedTwice`
+  and the `IfcRelDefinesByType` anomalies appear in the lists of both the
+  property and the quantity view.
+
+
+### Changed
+
+- `property_sets_by_object` and `quantity_sets_by_object` follow the two
+  attachment routes through one traversal, and
+  `resolved_properties`/`resolved_quantities` share one precedence rule;
+  property answers and anomaly order are unchanged.
+
+## [0.10.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.10.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.10.0] - 2026-10-27
+
 ## [0.9.0] - 2026-10-20
 
 ### Added (#469)
@@ -763,7 +892,17 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-properties-v0.9.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-properties-v0.11.1...HEAD
+[0.11.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.11.1
+[0.11.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.11.0
+[0.10.7]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.7
+[0.10.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.6
+[0.10.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.5
+[0.10.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.4
+[0.10.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.3
+[0.10.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.2
+[0.10.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.1
+[0.10.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.10.0
 [0.9.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.9.0
 [0.8.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.8.1
 [0.8.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-properties-v0.8.0

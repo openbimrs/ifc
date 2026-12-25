@@ -45,7 +45,7 @@
             }
           )
         );
-      # The channel the gate and CI pin (1.88.0), so the flake compiles
+      # The channel the gate and CI pin (1.99.1), so the flake compiles
       # with the same compiler.
       channel = (lib.importTOML ./rust-toolchain.toml).toolchain.channel;
       cli = (lib.importTOML ./crates/openbim-ifc-cli/Cargo.toml).package;
@@ -84,6 +84,9 @@
             doCheck = false;
             meta = {
               inherit (cli) description homepage;
+              # The project is AGPL-3.0-or-later OR LicenseRef-Commercial (and the
+              # bundled catalog CC-BY-ND-4.0); nixpkgs has no entry for the
+              # commercial option, so the meta states the open one.
               license = lib.licenses.agpl3Plus;
               mainProgram = "openbim-ifc";
               platforms = systems;

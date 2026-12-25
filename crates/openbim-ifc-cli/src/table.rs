@@ -40,7 +40,7 @@ fn format(arg: SheetFormatArg) -> SheetFormat {
 }
 
 /// The format `named` gives, else the one `path`'s extension implies.
-fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat> {
+pub(crate) fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat> {
     named.map(format).or_else(|| {
         path.extension()
             .and_then(|extension| extension.to_str())
@@ -48,7 +48,7 @@ fn format_for(named: Option<SheetFormatArg>, path: &Path) -> Option<SheetFormat>
     })
 }
 
-fn format_error(path: &Path, error: SheetFormatError) -> CliError {
+pub(crate) fn format_error(path: &Path, error: SheetFormatError) -> CliError {
     let shown = path.display().to_string();
     match error {
         SheetFormatError::FeatureDisabled(_) | SheetFormatError::TooLarge(_) => {
@@ -138,7 +138,9 @@ pub(crate) fn run_import(args: &ImportTableArgs, out: &mut impl Write) -> CliRes
         Sheet::read(&bytes, table_format).map_err(|error| format_error(&args.table, error))?;
     let mut loaded = input::read(&args.file, args.input.input_layout)?;
     let schema = input::declared_schema(&loaded.model)?;
-    let mut options = SheetOptions::default().with_null(args.null.clone());
+    let mut options = SheetOptions::default()
+        .with_null(args.null.clone())
+        .with_si(args.si);
     if let Some(arg) = args.key {
         options = options.with_key(key(arg));
     }
@@ -149,10 +151,17 @@ pub(crate) fn run_import(args: &ImportTableArgs, out: &mut impl Write) -> CliRes
         selected: None,
         dry_run: args.output.dry_run,
         written: None,
+        si: args.si,
         changes: Vec::new(),
         refusals: Vec::new(),
     };
-    let planned = sheet::plan_import(&SelectorIndex::new(&loaded.model, schema), &table, &options);
+    let seed = ifc::fresh_seed().map_err(|error| CliError::Unsupported(error.to_string()))?;
+    let planned = sheet::plan_import(
+        &SelectorIndex::new(&loaded.model, schema),
+        &table,
+        &options,
+        seed,
+    );
     let plan = match planned {
         Ok(plan) => plan,
         Err(refused) => {

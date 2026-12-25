@@ -1,4 +1,5 @@
 //! `IfcAlignmentHorizontal`/`IfcLinearPlacement` layout resolution and placement.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 // Keeps exercising the deprecated model-wide `station_equations`, which
 // must go on working until it is removed.
 #![allow(deprecated)]
@@ -21,7 +22,7 @@ fn fixture() -> ifc_model::Model {
 fn units() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

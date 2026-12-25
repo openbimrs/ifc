@@ -124,7 +124,7 @@ fn half_space(model: &Model, name: &str) -> EntityId {
 
 /// The lowered boundary node of the wall named `name`.
 fn boundary_node(model: &Model, name: &str) -> GeometryResult<GeometryNode> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let node = lower_half_space_node(&mut session, half_space(model, name), Transform::identity())?;
     let lowered = session.finish(node).expect("session finishes");
@@ -474,7 +474,9 @@ fn each_clipped_wall_compiles_to_its_polyline_twins_volume() {
             .expect("the wall has a body");
         let base = mesh.positions[0];
         mesh.indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
                 a.dot(b.cross(c)) / 6.0
@@ -631,7 +633,9 @@ fn each_arc_bounded_wall_meshes_to_its_closed_form_volume() {
         let base = mesh.positions[0];
         let measured = mesh
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
                 a.dot(b.cross(c)) / 6.0
@@ -656,7 +660,7 @@ fn each_arc_bounded_wall_compiles_exactly_to_its_closed_form_volume() {
     use ifc_geometry::lower::{lower_product_representation, RepresentationPurpose};
 
     let model = parse(&text());
-    let scale = units::resolve(&model);
+    let scale = units::resolve(&model).expect("project units");
     for name in ARC_WALLS {
         let mut session = LoweringSession::new(&model, &scale);
         let root = lower_product_representation(

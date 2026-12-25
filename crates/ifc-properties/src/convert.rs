@@ -9,7 +9,9 @@
 //! the exact, release-bound resolver), or without one from an SI name and
 //! prefix ([`ConversionUnit::si`]), a named conversion-based unit
 //! ([`ConversionUnit::named`], IFC4 Table 673 with exact factors) or text
-//! ([`ConversionUnit::parse`]).
+//! ([`ConversionUnit::parse`]). [`ConversionUnit::coherent_si`] is the
+//! coherent SI unit of given dimensions, the source of a conversion from SI
+//! values.
 //!
 //! [`unit_conversion`] between two units checks that their dimensions are
 //! equal and gives the [`UnitConversion`] that takes a value from one to the
@@ -37,6 +39,7 @@
 
 mod format;
 mod named;
+pub(crate) mod symbol;
 
 use std::fmt;
 use std::sync::Arc;
@@ -46,6 +49,8 @@ use ifc_model::EntityId;
 use crate::exact::ExactUnitError;
 use crate::unit::prefix_exponent;
 use crate::unit::si::{si_decimal_exponent, si_name_dimensions, si_to_base};
+
+use symbol::Symbol;
 
 pub use format::{format_length, LengthFormat};
 pub use named::{named_units, NamedUnit};
@@ -59,6 +64,12 @@ pub struct ConversionUnit {
     /// How the unit was named: `MILLI METRE`, `foot`, or the model entity's
     /// type and name.
     pub name: Arc<str>,
+    /// The symbol to show with a value: `mm`, `m²`, `kPa`, `°C`,
+    /// `W/(m²·K)`, `ft` (#594). `None` when the unit has no agreed one, or a
+    /// conversion-based unit's name contradicts its factor or dimensions;
+    /// show [`Self::name`] then. Not an identity: units of different types
+    /// can share a symbol.
+    pub symbol: Option<Arc<str>>,
     /// Its `IfcUnitEnum` or `IfcDerivedUnitEnum` constant, when it has one.
     pub unit_type: Option<Arc<str>>,
     /// SI dimensional exponents `[L, M, T, I, Θ, N, J]`.
@@ -87,23 +98,25 @@ impl ConversionUnit {
         let upper = name.trim().to_ascii_uppercase().replace("METER", "METRE");
         let dimensions = si_name_dimensions(ifc_schema::SchemaVersion::Ifc4, &upper)
             .ok_or_else(|| UnitConversionError::UnknownUnit { spec: name.into() })?;
+        let spec = prefix;
+        let prefix = prefix.map(|prefix| prefix.trim().to_ascii_uppercase());
+        let prefix = prefix.as_deref();
         let exponent = match prefix {
             None => 0,
             Some(prefix) => {
-                prefix_exponent(&prefix.trim().to_ascii_uppercase()).ok_or_else(|| {
-                    UnitConversionError::UnknownPrefix {
-                        prefix: prefix.into(),
-                    }
+                prefix_exponent(prefix).ok_or_else(|| UnitConversionError::UnknownPrefix {
+                    prefix: spec.unwrap_or(prefix).into(),
                 })?
             }
         };
         let (_, offset) = si_to_base(exponent, &upper);
         let name = match prefix {
-            Some(prefix) => format!("{} {upper}", prefix.trim().to_ascii_uppercase()),
+            Some(prefix) => format!("{prefix} {upper}"),
             None => upper.clone(),
         };
         Ok(Self {
             name: name.into(),
+            symbol: Symbol::si(prefix, &upper).map(|symbol| symbol.text()),
             unit_type: si_unit_type(&upper).map(Into::into),
             dimensions,
             mantissa: 1.0,
@@ -161,10 +174,29 @@ impl ConversionUnit {
     pub(crate) fn from_named(unit: &NamedUnit) -> Self {
         Self {
             name: unit.name.into(),
+            symbol: Symbol::named(unit.name, unit.dimensions, unit.scale())
+                .map(|symbol| symbol.text()),
             unit_type: Some(unit.unit_type.into()),
             dimensions: unit.dimensions,
             mantissa: unit.mantissa,
             decimal_exponent: unit.decimal_exponent,
+            offset: 0.0,
+        }
+    }
+
+    /// The coherent SI unit of `dimensions`: factor 1 into SI base units, no
+    /// offset. A value in it is the SI value itself, so
+    /// [`unit_conversion`] from it takes SI input into any unit of the same
+    /// dimensions.
+    #[must_use]
+    pub fn coherent_si(dimensions: [i32; 7]) -> Self {
+        Self {
+            name: "coherent SI".into(),
+            symbol: None,
+            unit_type: None,
+            dimensions,
+            mantissa: 1.0,
+            decimal_exponent: 0,
             offset: 0.0,
         }
     }
@@ -552,6 +584,26 @@ mod tests {
         // value * 0.001 is not always the correctly rounded quotient.
         assert_ne!(9.0 * 0.001, 0.009);
         assert_eq!(conversion.apply(9.0), 0.009);
+    }
+
+    #[test]
+    fn the_coherent_si_unit_has_factor_one() {
+        let length = ConversionUnit::coherent_si([1, 0, 0, 0, 0, 0, 0]);
+        let to = |from: &ConversionUnit, spec: &str| unit_conversion(from, &parse(spec)).unwrap();
+        assert_eq!(to(&length, "MILLIMETRE").apply(1.234), 1234.0);
+        assert!(to(&length, "METRE").is_identity());
+        let mass = ConversionUnit::coherent_si([0, 1, 0, 0, 0, 0, 0]);
+        assert!(to(&mass, "KILOGRAM").is_identity());
+        assert_eq!(to(&mass, "GRAM").apply(2.5), 2500.0);
+        let kelvin = ConversionUnit::coherent_si([0, 0, 0, 0, 1, 0, 0]);
+        assert_eq!(
+            convert_value(273.15, &kelvin, &parse("DEGREE_CELSIUS")).unwrap(),
+            0.0
+        );
+        assert!(matches!(
+            unit_conversion(&length, &parse("SQUARE_METRE")),
+            Err(UnitConversionError::DimensionMismatch { .. })
+        ));
     }
 
     #[test]

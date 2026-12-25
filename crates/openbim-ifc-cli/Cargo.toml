@@ -1,10 +1,10 @@
 [package]
 name = "openbim-ifc-cli"
-version = "0.4.0"
+version = "0.6.1"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 homepage = "https://openbimrs.github.io/ifc/guide/cli"
 readme = "README.md"
@@ -43,6 +43,13 @@ pkg-fmt = "zip"
 name = "openbim-ifc"
 path = "src/main.rs"
 
+[features]
+default = []
+# `export` (#460): links the reference compile backend, which no default build
+# does (ADR 0004). Without it the command exists and refuses, as the bindings'
+# mesh calls do (ADR 0021).
+mesh = ["openbim-ifc/mesh"]
+
 [dependencies]
 # The facade only, never an `ifc-*` crate (package_architecture.rs pins
 # this). Every bundled release, both codecs, and the domains the commands
@@ -51,23 +58,35 @@ path = "src/main.rs"
 # `export-table` and `import-table` (#474), XLSX included; `property-catalog`
 # checks the `Pset_` and `Qto_` writes of `edit` and `import-table` against
 # the PSD/QTO catalog, which refuses them without it. `cost` and `schedule`
-# are the views of the commands of those names (#472).
+# are the views of the commands of those names (#472). `authoring` is the
+# checked removal behind `convert --include` and `--exclude` (#473), and
+# `doctor` (#734) with the recipes of `patch` (#471).
 openbim-ifc = { workspace = true, features = [
     "step",
     "ifcxml",
     "zip",
     "schema",
     "validate",
+    "validate-express",
     "spatial",
     "properties",
     "property-catalog",
     "cost",
     "schedule",
     "geometry-select",
+    "authoring",
+    "doctor",
     "selector",
     "sheet-xlsx",
+    "cost-sheet",
+    "cobie",
+    "plan-exchange",
 ] }
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+
+[[test]]
+name = "export"
+required-features = ["mesh"]
 
 [dev-dependencies]
 # Parses the JSON and SARIF the binary writes; the binary writes its own.

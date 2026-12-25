@@ -17,6 +17,10 @@
 //!   with no duplicates, and `ReverseIndex` against references walked
 //!   independently of `Value::for_each_ref`.
 //!
+//! From a seeded step on, the reverse index and the GlobalId index the model
+//! keeps once built (#587) are compared after every step with a fresh build
+//! and a scan.
+//!
 //! A refused transaction must leave the model exactly as it was, revision
 //! included.
 //!
@@ -26,6 +30,9 @@
 //! (`insert_lazy`) need a codec source and are out of scope here.
 
 use std::collections::BTreeMap;
+
+#[path = "support/maintained.rs"]
+mod maintained;
 
 use ifc_model::{Edit, Entity, EntityId, Model, Referrer, ReverseIndex, Transaction, Value};
 
@@ -139,6 +146,15 @@ impl Shadow {
         Some(std::mem::replace(&mut entity.attributes[slot], value))
     }
 
+    fn truncate_attributes(&mut self, id: EntityId, len: usize) -> Option<Vec<Value>> {
+        let entity = self.get_mut(id)?;
+        Some(if len < entity.attributes.len() {
+            entity.attributes.split_off(len)
+        } else {
+            Vec::new()
+        })
+    }
+
     fn apply(&mut self, edit: &Edit) {
         match edit {
             Edit::Create { id, entity } => self.insert(*id, entity.clone()),
@@ -174,7 +190,13 @@ fn random_value(rng: &mut Rng, shadow: &Shadow, depth: u32) -> Value {
     };
     match rng.below(if depth == 0 { 7 } else { 5 }) {
         0 => Value::Null,
-        1 => Value::Text(format!("t{}", rng.below(100)).into()),
+        1 => {
+            if rng.chance(50) {
+                maintained::pool_text(rng.below(100))
+            } else {
+                Value::Text(format!("t{}", rng.below(100)).into())
+            }
+        }
         // Mostly references that resolve, so transactions often commit.
         2 | 3 => Value::Ref(existing(rng)),
         4 => Value::Ref(random_id(rng)),
@@ -379,6 +401,9 @@ fn stage_random(rng: &mut Rng, tx: &mut Transaction, shadow: &Shadow) {
             }
         }
     }
+    if rng.chance(30) {
+        tx.truncate(random_id(rng), rng.below(4) as usize);
+    }
 }
 
 #[derive(Debug, Default)]
@@ -402,6 +427,7 @@ fn transaction(rng: &mut Rng, model: &mut Model, shadow: &mut Shadow, tally: &mu
 
     let before = snapshot(model);
     let edits = tx.edits().to_vec();
+    let truncations: Vec<_> = tx.truncations().collect();
     match tx.commit(model) {
         Ok(applied) => {
             assert!(!stale, "{at}: a stale transaction committed");
@@ -412,6 +438,9 @@ fn transaction(rng: &mut Rng, model: &mut Model, shadow: &mut Shadow, tally: &mu
                     created.push(*id);
                 }
                 shadow.apply(edit);
+            }
+            for (id, len) in truncations {
+                shadow.truncate_attributes(id, len);
             }
             assert_eq!(applied.created, created, "{at}: Applied::created");
             assert_eq!(
@@ -443,10 +472,17 @@ fn run(seed: u64, tally: &mut Tally) {
         order: Vec::new(),
         max_id: 0,
     };
+    // Half the seeds ask for the maintained indexes before the first write,
+    // the others partway through, so an index is kept from both starts.
+    let build_at = if seed.is_multiple_of(2) {
+        0
+    } else {
+        1 + rng.below(STEPS as u64) as usize
+    };
 
     for step in 0..STEPS {
         let at = format!("seed {seed:#x} step {step}");
-        match rng.below(10) {
+        match rng.below(12) {
             0 | 1 => {
                 let id = random_id(&mut rng);
                 let entity = random_entity(&mut rng, &shadow);
@@ -462,6 +498,20 @@ fn run(seed: u64, tally: &mut Tally) {
             3 => {
                 let id = random_id(&mut rng);
                 assert_eq!(model.remove(id), shadow.remove(id), "{at}: remove({id})");
+            }
+            11 => {
+                // The same as removing each in turn, absent ids and repeats
+                // included.
+                let ids: Vec<_> = (0..rng.below(6)).map(|_| random_id(&mut rng)).collect();
+                let one_by_one: Vec<_> = ids
+                    .iter()
+                    .filter_map(|id| Some((*id, shadow.remove(*id)?)))
+                    .collect();
+                assert_eq!(
+                    model.remove_many(&ids),
+                    one_by_one,
+                    "{at}: remove_many({ids:?})"
+                );
             }
             4 => {
                 let id = random_id(&mut rng);
@@ -503,9 +553,21 @@ fn run(seed: u64, tally: &mut Tally) {
                     "{at}: set_attributes({id})"
                 );
             }
+            10 => {
+                let id = random_id(&mut rng);
+                let len = rng.below(5) as usize;
+                assert_eq!(
+                    model.truncate_attributes(id, len),
+                    shadow.truncate_attributes(id, len),
+                    "{at}: truncate_attributes({id}, {len})"
+                );
+            }
             _ => transaction(&mut rng, &mut model, &mut shadow, tally, &at),
         }
         check(&model, &shadow, &at);
+        if step >= build_at {
+            maintained::assert_maintained(&model, &at);
+        }
     }
 }
 

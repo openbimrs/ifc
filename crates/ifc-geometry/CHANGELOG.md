@@ -12,6 +12,340 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-25
+
+### Changed
+
+- Needs `axiolid-project` 0.4.1 and `axiolid-overlay` 0.4.10.
+
+Semver: patch.
+
+### Fixed
+
+- `product_measures`: the footprint of a small, finely faceted part was too small or zero, without an error. A bolt of 8 mm across with 60 sides had none.
+
+Semver: patch.
+
+### Changed (#470)
+
+- `measure_product` gives exact volumes and areas for pipes: extruded hollow circles, and swept disks along lines and arcs. Needs `axiolid-mesh-compile` 0.3.67.
+
+Semver: patch.
+
+### Fixed (#470)
+
+- `measure_product` refused bent pipes and handrails, whose triangles seen nearly edge-on the projection rejects (axiolid/kernel#564).
+- Measuring a boolean of several round parts, or of a revolved or swept one, took seconds. Its footprint now states no deviation, as with a sphere; its volume and area keep theirs.
+
+Semver: patch.
+
+### Changed (#470)
+
+- `measure_product` gives exact volumes and areas for CSG primitives, alone and in booleans. The footprint of a boolean with a sphere or a torus states no deviation, because certifying one takes seconds. Needs `axiolid-mesh-compile` 0.3.66.
+
+Semver: patch.
+
+### Fixed (#749)
+
+- A body with an `IfcCenterLineProfileDef` is a closed solid. Its sides faced inwards, and one along a straight line of two points was refused. Needs `axiolid-construct` 0.4.5.
+
+### Added (#749)
+
+- A centre line along an arc, a B-spline or a composite of those, not only along an `IfcPolyline`.
+
+Semver: minor (additive).
+
+### Changed
+
+- The reference backend needs `axiolid-mesh-compile` 0.3.65, which brings `axiolid-brep-boolean` 0.1.22. Before, the exact boolean of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error (axiolid/kernel#137, #121). Of ours only `measure` uses exact booleans; meshes were not affected.
+- `measure` uses an exact volume only when the triangles of the same body allow it, and else gives theirs with its deviation.
+
+Semver: patch.
+
+### Fixed (#763)
+
+- `measure_product` measures a closed face set that holds triangles without area. Requires `axiolid-measure` 0.3.21 and `axiolid-mesh` 0.3.8 (axiolid/kernel#545).
+
+Semver: patch.
+
+### Added (#457)
+
+- `ContextSelector` and `ContextFilter`: the representation contexts to take a product's representation from, best first, by id, `ContextType`, `ContextIdentifier` or `TargetView`, also from text (`#12`, `Model/Body/SKETCH_VIEW`, `*`). `select_representation_in_contexts`, `LoweringSession::with_contexts`, `compile::compile_product_mesh_in_contexts_with` and `compile::measure_product_in_contexts` take one. Without it the choice is as before.
+- `RepresentationContext::resolved_type` and `TargetView::name`.
+
+Semver: minor (additive).
+
+### Added (#470)
+
+- Feature `measure`: `compile::measure_product` gives the volume, surface area, footprint area (seen along world Z) and bounds of a product's Body, gross or net of openings. Volume and area are exact where the exact compiler builds the body, else the mesh's; each `Measured` names its source and certified deviation. A shape the file does not declare a solid is `NoVolume::NotASolid`, which carries what its triangles enclose when they close.
+
+Semver: minor (additive).
+
+### Tests (#453)
+
+- `tests/mapped_operators.rs` pins mapped swept solids under mirroring and non-uniform `IfcCartesianTransformationOperator3D`s: volume, centroid, bounds and a right side out surface against closed forms. They already lowered exactly, through a non-rigid instance.
+
+### Changed
+
+- With `compile`: `axiolid-mesh-compile` 0.3.63, `axiolid-model` 0.3.20, `axiolid-reference` 0.3.23 and, for the reference backend, `axiolid-construct` 0.4.3. The deviation of a body clipped by a triangular bounded half-space is certified within the request again instead of a sound bound of 1.03 m (#739, axiolid/kernel#523). A reversed face's loop is read about the face's normal (axiolid/kernel#531), and faces that close across a collapsed edge or lie between two poles mesh (axiolid/kernel#499, axiolid/kernel#500).
+
+Semver: minor (dependency floors).
+
+### Added (#452)
+
+- Profile boundaries: a whole `IfcCircle` or `IfcEllipse`, a closed `IfcBSplineCurveWithKnots` (rational or not) and an `IfcTrimmedCurve` that closes are the outer or inner curve of an arbitrary profile, and ellipse and B-spline pieces, whole or trimmed, are segments of a composite one. They stay exact curves. A B-spline trimmed by a point alone is refused: its parameter is not stated.
+- `lower_open_profile_node` lowers an `IfcArbitraryOpenProfileDef` along arcs, B-splines and composites, not only an `IfcPolyline`.
+
+Semver: minor (additive).
+
+### Added (#643)
+
+- With `compile`: `compile_instanced_bodies(_with)` meshes each mapped representation once, in its own coordinates, and gives every product its `BodyInstance`s (`IfcMappedItem`, `IfcRepresentationMap`, transform to world), the items that are not mapped and the openings that void it. `InstancedBody::is_shared` says whether the instances alone are the Body.
+- `openings_by_host`: the openings of every voided element in one scan.
+
+Semver: minor (additive).
+
+### Performance (#707)
+
+- `lower_product_layers`, and with it `compile_product_layer_meshes`: a layer of a single `IfcExtrudedAreaSolid` is stated as an extrusion instead of a boolean when the planes run parallel to the profile (a slab, any profile) or along the sweep of a convex straight-edged profile (a wall, mitred ends included). Same parts, volumes and closure, 13 times faster for a four-layer wall (`benchmarks/baseline.md`); the triangulation of a part may differ. Every other Body, and a layer that would be empty or thinner than a micrometre, is cut by booleans as before.
+
+### Fixed (#747)
+
+- `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.
+- `IfcZShapeProfileDef`: `FlangeWidth` is measured over the web, as in the published figure; the section was one web thickness too wide on each side. A flange no wider than the web is `Degenerate`.
+
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshed half its base away from where the file puts it: IFC2X3 TC1 has one corner of the base at `Position`, IFC4 and IFC4X3 the centre of the base, and every release was read as the latter.
+
+### Added (#641)
+
+- `BodyItem::csg`: the tree of an `IfcCsgSolid` or boolean result, or one CSG primitive, as `CsgOperand` (operator, operands, `CsgPrimitive` dimensions in metres, `Position`, swept solids, half spaces), in the item's own frame. Kernel-free and as authored; nothing is evaluated.
+
+### Changed
+
+- `body_description` now reads the operands of a boolean, so a body whose tree is cyclic, dangling, deeper than 64 booleans or has a primitive without a positive dimension is refused, as lowering refuses it.
+
+Semver: minor.
+
+### Added (#456)
+
+- `NetOptions::parent_openings` (`with_parent_openings`): a net body also loses the openings of the elements it is a part of through `IfcRelAggregates`, at every level, so a wall's window is cut from its `IfcBuildingElementPart`s. A convention of implementers, not a rule of IFC, and off by default.
+
+Semver: minor (additive).
+
+### Added (#642, #459)
+
+- `IfcAnnotationFillArea` lowers to a planar surface, its outer boundary less the inner ones, so `compile_product_mesh_for` meshes it with closure `Surface`. 2D boundaries lie in the representation's xy plane; 3D polylines, indexed poly-curves, conics, trims and composites state their own. Boundaries that leave one plane by more than the model's `Precision`, or mix 2D and 3D, are `Degenerate`. `BodyKind::classify` knows the family.
+- `IfcCraneRailAShapeProfileDef` (IFC2X3) is read (`ProfileParameters::CraneRailA`) and lowers to the outline of its published figure, `Radius` rounding the two top edges of the head. `IfcCraneRailFShapeProfileDef` stays refused.
+
+### Added (#710)
+
+- With `compile`: `ProductPolylines::fill_areas`, the boundary polylines of every `IfcAnnotationFillArea` of a representation, also inside an `IfcMappedItem`, to the same chord bound as the curves. `skipped` still lists the representation's own.
+
+Semver: minor (additive; a fill area no longer refuses a mesh).
+
+### Added (#665)
+
+- With `compile`: `compile_product_item_meshes_net_with` / `compile_product_item_meshes_net`, one mesh per leaf item of a Body with every voiding opening subtracted from each, as `ItemNetMeshes { items, openings, taken_as_applied }`. Without openings the items are the gross ones bit for bit. A refusal names the opening, or the item when it is a surface.
+
+### Added (#711, #712)
+
+- With `compile`: `compile_product_mesh_net_with_options` takes `NetOptions`, and `NetMesh::taken_as_applied` lists the openings taken as already applied.
+- `LoweringSession::finish_roots` freezes a graph with several output roots, in order.
+
+Semver: minor (additive).
+
+### Fixed (#694)
+
+- `StartParam`/`EndParam` over an `IfcIndexedPolyCurve` directrix are read in the curve's own parameter, 1 per straight edge and each arc's angle in the plane-angle unit (IFC4 ADD2 TC1, Figure 392), and applied by cutting its segments. They were scaled as lengths. A range past the curve is `Degenerate`. An `IfcPointOnCurve` parameter on an indexed curve with `Segments` is refused as `Unsupported`.
+- A trim parameter of a B-spline curve is a knot value and is no longer scaled by the length unit.
+
+### Fixed (#653)
+
+- `product_bounds` bounds only the positions a mesh's faces use, so points of a shared or padded `IfcCartesianPointList3D` no face names no longer enlarge the box, exact or tessellated.
+
+### Changed (#685)
+
+- After a lenient read, an undeclared length unit is `UnitsIncomplete` instead of `LengthUnitUndeclared` when a skipped record names an id a kept record holds.
+
+Semver: patch.
+
+### Fixed (#714)
+
+- `IfcSurfaceOfRevolution` under a mirroring frame lowers with its axis negated, so `u` keeps running as the file's trims and faces read it. A part of the surface taken by angle was the complementary part before.
+
+### Changed (kernel floors)
+
+- With `compile`: `axiolid-mesh-compile` 0.3.54, `axiolid-model` 0.3.19, `axiolid-reference` 0.3.20 and, for the reference backend, `axiolid-construct` 0.4.1. `IfcAdvancedFace`s on `IfcSurfaceOfRevolution` and `IfcSurfaceOfLinearExtrusion` mesh from their 3D edges, and a face through a sphere pole meshes (both were refused); curved faces meet the requested tolerance where their certified bound exceeded it; an offset run beside a mitre is certified. A region whose rings cross into each other is refused (axiolid/kernel#448). A boolean's bound also covers the mesh's distance to the exact result, and is far too large for some clips whose mesh is right (#739, axiolid/kernel#523).
+
+Semver: minor (kernel floors on a new `axiolid-construct` line).
+
+## [0.34.1] - 2026-11-09
+
+### Changed (#693)
+
+- `compile_sweep_directrix_with` / `compile_sweep_directrix` no longer refuse a ranged directrix that is itself a curve relation (an `IfcTrimmedCurve`, an `IfcIndexedPolyCurve` with `Segments`, an offset curve): `axiolid-mesh-compile` 0.3.44 compiles a trim of a trim (axiolid/kernel#424), reading the range in the basis's parameter. A range outside the directrix, and point or arc-length selectors on a relation (axiolid/kernel#432), stay refused as `CompilationRefused`. Floor `axiolid-mesh-compile` 0.3.44 and `axiolid-predicates` 0.3.5 (correct orient2d, incircle and insphere signs at extreme scales).
+- Kernel 0.3.42 and later: an edge without a p-curve that leaves its B-spline face is refused by name (`Degenerate` inside `CompilationRefused`) instead of as `BudgetExceeded` (axiolid/kernel#320), and a stationed run whose sections may fold is reported unbounded by the fold check (axiolid/kernel#361). Patch-level.
+
+### Changed (#705)
+
+- `layer_set_reference` accepts a layered Body of several `IfcExtrudedAreaSolid` items (an interrupted wall), each optionally clipped, when they share the `Position` orientation, the profile plane and the extrusion direction (origins may slide within the plane; under `AXIS2` only along the wall, not across the layers); an item that disagrees is `Unsupported`, naming it. An empty Body is still `Unsupported`, now "at least one item". Splitting by layers already cut every part of the Body.
+
+### Added (#661)
+
+- `BodyItem::swept_disk` and `SweptDisk`: radius, inner radius, fillet radius, directrix and authored `StartParam`/`EndParam` of `IfcSweptDiskSolid` and `IfcSweptDiskSolidPolygonal`, in the item frame.
+- With `compile`: `compile_sweep_directrix_with` / `compile_sweep_directrix`, the directrix of a swept disk or directrix sweep as a polyline within `tolerance` (StartParam/EndParam applied, certified bound), in the frame the caller passes (a swept-area sweep's `Position` applied first). The `FilletRadius` of an `IfcSweptDiskSolidPolygonal` is not applied. Patch-level on its own.
+
+### Changed (#661)
+
+- A swept disk with a non-positive radius, a bore at least its radius, a half-open range or a non-positive fillet now refuses `body_description`.
+
+Semver: minor.
+
+## [0.34.0] - 2026-11-04
+
+### Added (#455)
+
+- With `lowering`: `lower_product_layers(session, product, &LayerCut, LayerBody)`: one exact part per layer of a stack of parallel planes in the object frame, the Body (gross, or net on request) cut by half-spaces in the product's frame; the outermost layers keep any of the Body beyond the stack, a zero-thick layer has no part. `LayerCut` (with `From<&LayerBoundaries>`), `LayerBody`, `LayeredLowering`. With `compile`: `compile_product_layer_meshes(_with)`, `LayerMeshes`, `LayerMesh`; `GeometryError::LayerNotSplit` names the layer a backend refuses.
+
+Semver: patch (additive).
+
+### Added (#640)
+
+- `BodyItem::local_sweep` and `LocalSweptSolid`/`LocalSweepPath`: a swept-area item's profile, `Position` and path in its own item frame, for every swept-area item.
+
+### Changed (#640)
+
+- `body_description` no longer refuses a swept solid that an `IfcMappedItem` scales or mirrors: its `swept` is `None` and `local_sweep` describes it.
+
+Semver: minor.
+
+### Added (#660)
+
+- With `compile`: `compile_profile_outline_with` (and `compile_profile_outline` with the reference backend), an arbitrary profile's outline whose `IfcArcIndex` segments are chord-sampled by the backend within `tolerance`, authored points kept exactly, each arc reported (`SampledArc`) with its bound (the backend's, plus the snap of its end vertices to the authored points, which must lie within `tolerance`). `profile_outline` stays exact and still refuses arcs.
+
+### Changed (#684)
+
+- `units::resolve`, and every entry point that resolves units through it (`compile_product_mesh_with`, `compile_product_mesh_reported_with`, `compile_product_mesh_net_with`, `compile_product_mesh_for_with`, `compile_product_item_meshes_with`, `product_bounds_with`), refuses a lenient model's damaged or possibly incomplete unit records, as `ifc-properties`' exact unit resolution does. A project, unit assignment, assigned unit, conversion factor, unit component or conversion-based unit `Dimensions` that the reader reported is `GeometryError::UnitRecordDamaged`. An unclassified diagnostic, a skip or duplicate without an id, no `IfcProject` after a skipped record, or a skip naming a held id elsewhere is `GeometryError::UnitsIncomplete`. Before, it resolved whichever record the reader kept, a possible factor of 1000. A REAL without its decimal point, a dangling reference elsewhere and an unrelated skipped record still resolve.
+
+### Added (#684)
+
+- `GeometryError::UnitRecordDamaged { entity, diagnostic }`, `GeometryError::UnitsIncomplete { diagnostics }`.
+
+Semver: patch.
+
+### Fixed (#547)
+
+- `IfcSurfaceOfRevolution` now applies `IfcSweptSurface.Position` to its generatrix and axis, as `IfcSurfaceOfLinearExtrusion` already did. A conforming 2D generatrix placed through `Position` was lowered in the XY plane, with no error. Semver: patch.
+
+### Fixed (#589)
+
+- A trimmed surface (and `IfcPointOnSurface`) now converts `u` and `v` with their own unit instead of one factor for both: a cylinder takes an angle in `u` and a length in `v`, a sphere and a torus angles in both, a plane lengths in both, a B-spline surface stays unscaled, and a surface of revolution takes an angle in `u` and its generatrix's own parameter in `v` (an angle on a circle or ellipse, unscaled on a line or polyline). A basis surface or generatrix curve whose parameter unit is not modelled is refused with `Unsupported` instead of defaulting to a length. Semver: patch.
+
+Semver: patch.
+
+## [0.33.0] - 2026-11-03
+
+### Added (#651)
+
+- `body_description_for(model, units, product, purpose)`, which describes the representation selected for any `RepresentationPurpose`; `body_description` is its `Body` case. A product without that purpose's representation is `Ok(None)`, never another purpose's.
+- `RepresentationPurpose::Reference`, the geometry provided beside the Body for reference, such as an IFC4 Reference View `IfcOpeningElement`'s void.
+- `BodyDescription::{purpose, frame}` and `BodyItem::bounds`, the new `BodyItemBounds`: the exact bounds of a tessellated item's referenced vertices in the representation frame, mappings applied.
+
+### Changed (#651)
+
+- `body_description` now reads a tessellated item's vertex list and indices, so a face set lowering already refuses (index 0 or past the end, dangling or 2D coordinates, TIN void/hole flags) now refuses the description by name.
+
+Semver: minor (new refusals for malformed face sets and TIN voids in `body_description`).
+
+Semver: breaking (0.x minor). No public item is added, removed or changed in
+signature, but `NetLowering::root` and `gross` of a product with a boolean or
+clip in its Body and no opening is now an `Instance` where it was the boolean
+itself.
+
+### Changed (#655)
+
+- `lower_product_net` and `lower_product_net_with` lower a product no
+  opening voids in its own frame when an item of its Body is an
+  `IfcBooleanResult`, an `IfcBooleanClippingResult` or an `IfcCsgSolid`;
+  `gross` and `root` are one `Instance` of its world transform. Other
+  opening-less Bodies are unchanged.
+
+### Fixed
+
+- The turned wall with a flush polygonal clip meshes net without a lid over
+  the slot (`axiolid-mesh-compile` 0.3.31 up to at least 0.3.40 kept one
+  in world coordinates). The gross path is unchanged (#657).
+
+### Added (#656)
+
+- `compile::compile_product_item_meshes` and `compile_product_item_meshes_with`,
+  returning `ItemMesh { item, mapped_by, mesh, closure }`: one world-space
+  gross mesh per leaf item of a product's Body, mapped items expanded, in the
+  order `ColourResolver::item_colours` lists them. Any item that does not
+  lower or compile refuses the call.
+
+Semver: patch (additive).
+
+## [0.32.1] - 2026-11-03
+
+### Added (#455)
+
+- `layer_set_reference`, `LayerSetReference` and `LayerBoundaries`: where an
+  `IfcMaterialLayerSetUsage` measures its layers from, and the exact boundary
+  planes of its stack, in the product's object frame and metres. AXIS2 reads
+  a straight `IfcPolyline` Axis of an `IfcWall` or `IfcWallStandardCase` and
+  needs the extrusion perpendicular to the local y axis; AXIS3 reads the
+  `Position` z of the `IfcExtrudedAreaSolid` of an `IfcSlab`, `IfcPlate` or
+  their standard cases, independent of `ExtrudedDirection`. The body must be
+  one extrusion, optionally clipped by `IfcBooleanClippingResult`. AXIS1,
+  other classes, other bodies and other axis curves are refused as
+  `Unsupported`; a zero-extent axis or an extrusion in the profile plane is
+  `Degenerate`.
+
+## [0.32.0] - 2026-10-28
+
+### Changed (#585)
+
+- Breaking: `units::resolve` returns `GeometryResult<UnitScale>` and refuses
+  a model whose units have no usable scale instead of assuming metres and
+  radians. Four new `GeometryError` variants: `LengthUnitUndeclared` (no
+  project, no `UnitsInContext`, or no `LENGTHUNIT`), `AngleUnitUndeclared`,
+  `UnitUnreadable` and `UnitsAmbiguous` (two projects, or two units of one
+  type).
+- Breaking: `UnitScale::angle_to_radians` is `Option<f64>`; a missing
+  `PLANEANGLEUNIT` is refused only where an angle is read.
+  `UnitScale::angle(entity, value)` returns a `Result`, and the new
+  `UnitScale::radians_per_unit(entity)` is the factor.
+- Breaking: `impl Default for UnitScale` is removed; `UnitScale::SI` is the
+  factors of one, never a fallback for a model's missing units.
+- An `IfcConversionBasedUnit` applies its `UnitComponent`: an inch stated as
+  25.4 millimetres reads as 0.0254 metres, not 25.4. A conversion unit
+  defined through another conversion unit is `Unsupported`.
+- An unknown `IfcSIPrefix`, an `IfcSIUnit` not named `METRE` (length) or
+  `RADIAN` (angle), a context-dependent or offset unit, and a factor that is
+  not a positive finite number are `UnitUnreadable`, not a silent factor of
+  one.
+
+Semver: breaking (0.x minor).
+
+## [0.31.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.31.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.31.0] - 2026-10-27
+
 ## [0.30.1] - 2026-10-20
 
 ### Changed (#525, #528: `axiolid-mesh-compile` 0.3.31)
@@ -2370,7 +2704,16 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.30.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.35.0...HEAD
+[0.35.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.0
+[0.34.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.1
+[0.34.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.0
+[0.33.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.33.0
+[0.32.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.32.1
+[0.32.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.32.0
+[0.31.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.31.2
+[0.31.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.31.1
+[0.31.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.31.0
 [0.30.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.30.1
 [0.30.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.30.0
 [0.29.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.29.0

@@ -46,9 +46,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "axiolid-brep"
-version = "0.3.4"
+version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03fba40122b26393efe7a289669b4c78fc91c91642fd86c0f5f2184fa4e5dba7"
+checksum = "cad90e6a659d7f1ae970f36ebe6302e38cc13ff0f9346bcc7eb85159b4e3b966"
 dependencies = [
  "axiolid-core",
  "axiolid-curve",
@@ -58,9 +58,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-brep-audit"
-version = "0.3.2"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "880b4ad3a4e753c1f964150fccc6cb6bd24f04888862e42685a9921a6a28ef2c"
+checksum = "205dfd5eba45db108c3da5a1111527e03e3c9e06c106118a158af5d22874a9f0"
 dependencies = [
  "axiolid-brep",
  "axiolid-contracts",
@@ -73,26 +73,29 @@ dependencies = [
 
 [[package]]
 name = "axiolid-brep-boolean"
-version = "0.1.11"
+version = "0.1.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c990eb932389a0c71507ce6da710661cd3fbc97283ad5228bc44a6e0e754c79d"
+checksum = "0cd63efe1ea1051da0f40256e3172feb92806b871aebf6d4fd0be93be157bd73"
 dependencies = [
  "axiolid-brep",
+ "axiolid-construct",
+ "axiolid-contracts",
  "axiolid-core",
  "axiolid-curve",
  "axiolid-evaluate",
  "axiolid-exact",
  "axiolid-measure",
  "axiolid-nurbs",
+ "axiolid-profile",
  "axiolid-surface",
  "axiolid-topology",
 ]
 
 [[package]]
 name = "axiolid-construct"
-version = "0.3.20"
+version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6fb65c094f7571ec4041807c64c955289465f6222e15638709521a98ef943e8c"
+checksum = "adecdb2ced76d3eb05ee8607a1746fbe302269e8cf08e083ffcc8d68aefad35f"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-audit",
@@ -117,9 +120,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-contracts"
-version = "0.3.3"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c507f0df4811a1ce191a1d1ce8cb5d0c0e024f3d4b88264e101fe2f097acd9fa"
+checksum = "6ebfe394f0dea47131c90b5957ab15a47616448a3f5e1ab863ecf6fed327c655"
 dependencies = [
  "axiolid-core",
  "axiolid-guarantees",
@@ -128,9 +131,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-core"
-version = "0.3.2"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d84fc33132cc908e42e764b9e84bf4b0dd54ff68247be11675b2db1b8980639f"
+checksum = "95307b3fbb4e33d73bc3c1de078f328242535933ce1f778dfeaed923c3465a56"
 dependencies = [
  "glam 0.29.3",
  "serde",
@@ -138,9 +141,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-curve"
-version = "0.3.9"
+version = "0.3.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08f54307bfbbc19a24467869fa81f1f4f6dd86bc1686e37038c1b4d2a72bb3dd"
+checksum = "398eb6cf74fe4557ded54d7877e88e957e724ad908fc939d6c41b1713193de15"
 dependencies = [
  "axiolid-core",
  "axiolid-linear",
@@ -160,9 +163,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-evaluate"
-version = "0.3.17"
+version = "0.3.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b0bb46cc8b139bb8aab42ef7ae98ea5c2c214a756be85a5344992e813d222fd"
+checksum = "e23028c40c4794a3447a03b0ae90fe32967009f42c4451084369400ebf37caea"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -173,14 +176,27 @@ dependencies = [
 
 [[package]]
 name = "axiolid-exact"
-version = "0.1.2"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80f24e9e7c5d59308b3a08f5505ac7bca71c14d16549b08b29caeb19ddd2d9e5"
+checksum = "ff74bad360849671eae06f69549a05b83f0dec4b43613c96c5699721b35d757a"
 dependencies = [
  "axiolid-core",
  "axiolid-guarantees",
  "num-bigint",
  "num-integer",
+]
+
+[[package]]
+name = "axiolid-exact-arrangement"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00603e666ecd4649ff4455f065e84106e35e245a3c7339f3d3421eed77a0872c"
+dependencies = [
+ "axiolid-contracts",
+ "axiolid-core",
+ "axiolid-exact",
+ "axiolid-predicates",
+ "num-bigint",
 ]
 
 [[package]]
@@ -201,10 +217,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fd6a949aebeea3e50f27a48dd45c6b1fcfb552515317dc861fecce2485f6df4"
 
 [[package]]
-name = "axiolid-linear"
-version = "0.3.2"
+name = "axiolid-heal"
+version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3be5de71d301b242999859c1090501e64fa85f7d2b5021ae35875441b8a3809"
+checksum = "8c67e56b0b46219001f443c2f981693875316b810ee8313ddb8b3d14d53f2ff3"
+dependencies = [
+ "axiolid-core",
+ "axiolid-guarantees",
+ "axiolid-measure",
+ "axiolid-mesh",
+ "axiolid-predicates",
+ "axiolid-spatial",
+ "thiserror",
+]
+
+[[package]]
+name = "axiolid-inspect"
+version = "0.3.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65b5ccde8a95c1220977ab7f40fc787cfb2e1bac18990fc22f389da2918f7103"
+dependencies = [
+ "axiolid-core",
+ "axiolid-exact",
+ "axiolid-guarantees",
+ "axiolid-heal",
+ "axiolid-mesh",
+ "axiolid-predicates",
+ "axiolid-spatial",
+ "thiserror",
+]
+
+[[package]]
+name = "axiolid-linear"
+version = "0.3.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddb109be7e1995138ae443f162260ea51174f757f9c381183920ab89a98346d6"
 dependencies = [
  "axiolid-core",
  "serde",
@@ -212,25 +259,27 @@ dependencies = [
 
 [[package]]
 name = "axiolid-measure"
-version = "0.3.11"
+version = "0.3.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c640ad6419aebe13b2b87702334c73f192bfda181166b1078bc4f867960865e2"
+checksum = "dd8a61d41b080e0f294730a647dc2c88a32666a11c45ff919272837564303d11"
 dependencies = [
  "axiolid-brep",
  "axiolid-core",
  "axiolid-curve",
  "axiolid-evaluate",
+ "axiolid-guarantees",
  "axiolid-mesh",
  "axiolid-overlay",
+ "axiolid-predicates",
  "axiolid-surface",
  "axiolid-topology",
 ]
 
 [[package]]
 name = "axiolid-mesh"
-version = "0.3.3"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e10882d936b137a58a0472e9f707037a7e6ccce5e19d7d171e7eb2d65bd2d5d"
+checksum = "9a9625c2d4b29cecddcad9834f8786c893695942e7b7bf228f4779c527cfad67"
 dependencies = [
  "axiolid-core",
  "serde",
@@ -264,9 +313,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-compile"
-version = "0.3.31"
+version = "0.3.68"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74856783696cbfb155b34001edfa44eed39bb9aee8cfa1a16d10a986976ad513"
+checksum = "16eec7fe45062b4997f95b6c3c6aef26829ad3edbfa951c61318e9e1880de129"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-boolean",
@@ -276,6 +325,7 @@ dependencies = [
  "axiolid-curve",
  "axiolid-exact-compile-contract",
  "axiolid-guarantees",
+ "axiolid-inspect",
  "axiolid-mesh",
  "axiolid-mesh-boolean-contract",
  "axiolid-mesh-compile-contract",
@@ -314,9 +364,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-section-contract"
-version = "0.3.1"
+version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8adbb75a046afe031570835857851026d0edc993869b2200fd5e275b2878f361"
+checksum = "cb4d96a15a6c39cf0bd1aefd50e02a352cf6d4187e77522fd54640c8aae37d61"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -326,9 +376,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-model"
-version = "0.3.14"
+version = "0.3.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19fe92b63755c58d53b2238dcad8ebfa93dc1ad806f73218ad0d412dd5a65bfa"
+checksum = "35b1d53e5ed2df732faa64d6b0333935d3d48ee5724fd215a33656b433603e44"
 dependencies = [
  "axiolid-core",
  "axiolid-curve",
@@ -344,15 +394,15 @@ dependencies = [
 
 [[package]]
 name = "axiolid-numeric"
-version = "0.1.1"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b6f413a64bb106f0c3f5f147ee18473a294c417881dc98b4f76cf152d4afeab"
+checksum = "f410220209e7c5366c6942ac20cd004e4ac6b64144c15845572ed82beea9daf3"
 
 [[package]]
 name = "axiolid-nurbs"
-version = "0.3.6"
+version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3751082d0babe616b3cebdf68968ebf77a3681898b306051e6a535f65ea6dc2a"
+checksum = "142c9e601b95061dcbd8031f4a5e2ddd431e310465e55526ec061dd4d8503998"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -367,22 +417,23 @@ dependencies = [
 
 [[package]]
 name = "axiolid-overlay"
-version = "0.3.19"
+version = "0.4.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d76cce6bb1442633779b80256a89ff8d489d25be00c53361893c276044c2d0d"
+checksum = "3379728167a57038b3fb45fac1903a0285b04b42dfeca0d5d383acb2e0a123f3"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
  "axiolid-exact",
+ "axiolid-exact-arrangement",
  "axiolid-guarantees",
  "i_overlay",
 ]
 
 [[package]]
 name = "axiolid-predicates"
-version = "0.3.3"
+version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23146e46eb4bcf888cc8898df3e0db48bdbce7f4e2a3b9dfa809d2fa8b8deeff"
+checksum = "45093ccd9c212e21730d45a6561637f81a39020d7168af71e537d6134a3e0af0"
 dependencies = [
  "axiolid-core",
  "axiolid-guarantees",
@@ -410,15 +461,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "axiolid-reference"
-version = "0.3.9"
+name = "axiolid-project"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3def0d34074defe0fb1a17218b908db3372fdaf9a4d487dab945815c994aa188"
+checksum = "a819c748f5c03b4996e9bf6ef77a472ee6e107d24b6c33e25392091a8918cef0"
+dependencies = [
+ "axiolid-core",
+ "axiolid-mesh",
+ "axiolid-overlay",
+]
+
+[[package]]
+name = "axiolid-reference"
+version = "0.3.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21121345d18715d1374b60c706286c7234fed8ef878a1662f08a8805c79022b7"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
  "axiolid-curve",
  "axiolid-evaluate",
+ "axiolid-exact",
+ "axiolid-exact-arrangement",
  "axiolid-guarantees",
  "axiolid-measure",
  "axiolid-mesh",
@@ -433,18 +497,18 @@ dependencies = [
 
 [[package]]
 name = "axiolid-spatial"
-version = "0.3.3"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43ffaf93d0312264224e1493f638aec00d972552b369786e72c65007ef0edc6a"
+checksum = "76fc8753f1beeb9190255ab51e392ca1ac066d5af4ddf06ea90780ff1fa4e591"
 dependencies = [
  "axiolid-core",
 ]
 
 [[package]]
 name = "axiolid-surface"
-version = "0.3.3"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f369381aedb51ac5d6b676f60c273173211ecc1fcb4a2956d0c47ce8bab91a6"
+checksum = "38afe16bf41845b2de823b6aee8252238c4b1f70022d542d688ff31e84adc949"
 dependencies = [
  "axiolid-core",
  "axiolid-curve",
@@ -453,9 +517,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-tessellation-contract"
-version = "0.3.1"
+version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7886be949c6c741800df25d9d1ca0f75cfe459a96edefaf88db02a118ba4c66c"
+checksum = "b87e0bf66ab9167d6b53c0f4a142dc044c8df806ab5960f55d30f757ded0875d"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -931,7 +995,7 @@ checksum = "4804bdc1dc124eb7e1aa9e144ecc04096bcf787a10a15fa44af682b51f0f6cce"
 
 [[package]]
 name = "ifc-alignment"
-version = "0.9.0"
+version = "0.12.0"
 dependencies = [
  "axiolid-core",
  "axiolid-curve",
@@ -944,7 +1008,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-approval"
-version = "0.3.0"
+version = "0.5.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -954,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-author"
-version = "0.3.2"
+version = "0.5.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -963,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-classification"
-version = "0.4.0"
+version = "0.5.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -973,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-constraint"
-version = "0.3.0"
+version = "0.5.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -983,7 +1047,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-control"
-version = "0.3.1"
+version = "0.5.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -993,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-cost"
-version = "0.4.0"
+version = "0.5.3"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1003,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-element-type"
-version = "0.3.0"
+version = "0.4.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1012,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-geometry"
-version = "0.30.1"
+version = "0.35.0"
 dependencies = [
  "axiolid-construct",
  "axiolid-contracts",
@@ -1026,8 +1090,11 @@ dependencies = [
  "axiolid-mesh-compile",
  "axiolid-mesh-compile-contract",
  "axiolid-model",
+ "axiolid-overlay",
+ "axiolid-predicates",
  "axiolid-primitive",
  "axiolid-profile",
+ "axiolid-project",
  "axiolid-reference",
  "axiolid-spatial",
  "axiolid-surface",
@@ -1043,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-georef"
-version = "0.7.0"
+version = "0.8.4"
 dependencies = [
  "axiolid-core",
  "ifc-model",
@@ -1053,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-material"
-version = "0.5.0"
+version = "0.6.5"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1063,7 +1130,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-model"
-version = "0.3.1"
+version = "0.4.9"
 dependencies = [
  "ahash",
  "cargo_metadata",
@@ -1074,7 +1141,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-occurrence"
-version = "0.3.0"
+version = "0.4.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1083,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-properties"
-version = "0.9.0"
+version = "0.11.1"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1092,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-resource"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1101,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-schedule"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1110,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-schema"
-version = "0.3.3"
+version = "0.3.7"
 dependencies = [
  "ahash",
  "bincode",
@@ -1120,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-spatial"
-version = "0.5.1"
+version = "0.6.3"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1129,8 +1196,9 @@ dependencies = [
 
 [[package]]
 name = "ifc-step"
-version = "0.5.0"
+version = "0.6.6"
 dependencies = [
+ "ahash",
  "ifc-model",
  "memmap2",
  "openbim-step",
@@ -1140,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-structural"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1149,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-style"
-version = "0.5.1"
+version = "0.7.1"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1159,7 +1227,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-systems"
-version = "0.5.0"
+version = "0.6.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1168,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-tabular"
-version = "0.3.0"
+version = "0.4.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1178,7 +1246,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-template-catalog"
-version = "0.4.0"
+version = "0.4.6"
 dependencies = [
  "bincode",
  "ifc-schema",
@@ -1189,7 +1257,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-validate"
-version = "0.7.0"
+version = "0.8.3"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1198,7 +1266,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-xml"
-version = "0.4.1"
+version = "0.5.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1332,7 +1400,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openbim-ifc"
-version = "0.37.0"
+version = "0.44.0"
 dependencies = [
  "calamine",
  "flate2",
@@ -1363,9 +1431,11 @@ dependencies = [
  "ifc-template-catalog",
  "ifc-validate",
  "ifc-xml",
+ "quick-xml",
  "regex-lite",
  "rust_xlsxwriter",
  "serde_json",
+ "wasm-bindgen",
  "zip",
 ]
 
@@ -1379,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-capi"
-version = "0.1.16"
+version = "0.1.22"
 dependencies = [
  "cbindgen",
  "openbim-ifc",
@@ -1391,7 +1461,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-cli"
-version = "0.4.0"
+version = "0.6.1"
 dependencies = [
  "clap",
  "openbim-ifc",
@@ -1401,11 +1471,11 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-dotnet"
-version = "0.10.0"
+version = "0.14.0"
 
 [[package]]
 name = "openbim-ifc-py"
-version = "0.13.0"
+version = "0.17.0"
 dependencies = [
  "openbim-ifc-binding-core",
  "pyo3",
@@ -1415,7 +1485,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-wasm"
-version = "0.13.0"
+version = "0.17.0"
 dependencies = [
  "js-sys",
  "openbim-ifc-binding-core",
@@ -1424,9 +1494,9 @@ dependencies = [
 
 [[package]]
 name = "openbim-step"
-version = "0.11.0"
+version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5df8132191df291a46d0bdef1ea8a461a7e1183769f49219d92b67051a2ae7a6"
+checksum = "27b2bd5375c2ea4755f4ce12dfe5827f9c644c9a3be275c2178c9f35babd97b0"
 dependencies = [
  "encoding_rs",
  "memchr",
@@ -1434,9 +1504,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "portable-atomic"
@@ -1547,6 +1617,8 @@ version = "0.100.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c44904ffb6c57b148ffcc8ce3011c28bc49b97e1a8343b2d632283cd566e1393"
 dependencies = [
+ "js-sys",
+ "wasm-bindgen",
  "zip",
 ]
 
@@ -1601,9 +1673,9 @@ dependencies = [
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -1611,18 +1683,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2024,9 +2096,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.0.2"
+version = "9.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e2fc56a6707efb066c40aead2409ebb1224e6dde24a074e9fbc78ced500507b"
+checksum = "6e04976da629d3b04204ba8105b396a193af8ad2583b2c79bfb3ab8af580a11e"
 dependencies = [
  "crc32fast",
  "flate2",

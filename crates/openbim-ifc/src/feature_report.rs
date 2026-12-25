@@ -33,6 +33,22 @@ pub fn compiled_features() -> Vec<&'static str> {
     features.push("properties");
     #[cfg(feature = "selector")]
     features.push("selector");
+    #[cfg(feature = "alignment-design")]
+    features.push("alignment-design");
+    #[cfg(feature = "cobie")]
+    features.push("cobie");
+    #[cfg(feature = "cost-sheet")]
+    features.push("cost-sheet");
+    #[cfg(feature = "costing")]
+    features.push("costing");
+    #[cfg(feature = "doctor")]
+    features.push("doctor");
+    #[cfg(feature = "generate")]
+    features.push("generate");
+    #[cfg(feature = "plan-exchange")]
+    features.push("plan-exchange");
+    #[cfg(feature = "recipe")]
+    features.push("recipe");
     #[cfg(feature = "sheet")]
     features.push("sheet");
     #[cfg(feature = "sheet-xlsx")]
@@ -89,6 +105,8 @@ pub fn compiled_features() -> Vec<&'static str> {
     features.push("geometry-wire");
     #[cfg(feature = "mesh")]
     features.push("mesh");
+    #[cfg(feature = "measure")]
+    features.push("measure");
     #[cfg(feature = "georef")]
     features.push("georef");
     #[cfg(feature = "alignment")]

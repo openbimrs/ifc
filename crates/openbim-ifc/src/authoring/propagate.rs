@@ -113,7 +113,12 @@ impl Planner<'_, '_> {
                     .any(|name| self.reference(entity, name) == Some(set))
             });
             if derived {
-                self.leave(relationship, "RelatedObjects", object)?;
+                self.leave(
+                    relationship,
+                    "IFCRELASSOCIATESMATERIAL",
+                    "RelatedObjects",
+                    object,
+                )?;
                 self.remove_owned(&[usage])?;
             }
         }
@@ -523,7 +528,7 @@ impl Planner<'_, '_> {
     /// `RelatingMaterial`.
     fn associations(&self, object: EntityId) -> Vec<(EntityId, EntityId)> {
         self.view
-            .ids_of_type(MATERIAL_RELATIONSHIP)
+            .referrers_of_type(object, MATERIAL_RELATIONSHIP)
             .into_iter()
             .filter_map(|relationship| {
                 let entity = self.view.get(relationship)?;

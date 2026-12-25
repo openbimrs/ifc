@@ -11,7 +11,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.37.0 (2026-10-20) |
+| Latest release | 0.44.0 (2026-12-25) |
 | Registries | [crates.io `openbim-ifc`](https://crates.io/crates/openbim-ifc) |
 | API documentation | [rustdoc](/api/rustdoc/ifc/index.html){target="_self"} · [docs.rs](https://docs.rs/openbim-ifc) |
 | Source | [`crates/openbim-ifc/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc) |
@@ -25,18 +25,24 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | Feature | Default | What it enables |
 | --- | --- | --- |
 | `alignment` |  | [`ifc-alignment`](./ifc-alignment): IFC4x3 linear positioning: alignments, referents, linear placement, spirals. |
+| `alignment-design` |  | Alignments by points of intersection (`ifc::alignment_design`, #490): straights with arcs, transitions and vertical curves become layouts with their segments, and the plan and gradient curves are derived from them; points read back, changed and written again keep the curves other things are placed along. IFC4X3. |
 | `approval` |  | [`ifc-approval`](./ifc-approval): Bounded IFC4 approval resource semantics. |
 | `author` |  | Schema-checked authoring (`authoring`) with every bundled release (`schema`). |
-| `authoring` |  | Schema-checked authoring (`ifc-author`) and the checked authoring batch (`apply_authoring`), against the releases the build names. |
+| `authoring` |  | Schema-checked authoring (`ifc-author`) and the checked authoring batch (`apply_authoring`), against the releases the build names; with `properties`, numbers read in SI (`apply_authoring_with`). |
 | `classification` |  | [`ifc-classification`](./ifc-classification): Classification systems, document references, libraries, external references. |
+| `cobie` |  | COBie 2.4 handover tables (`ifc::cobie`, #477): facilities, floors, spaces, zones, types, components, systems, jobs, documents and attributes as the 15 sheets of the format, as XLSX with `sheet-xlsx`, and a check by the rules of its own checker that names every cell lacking a value. |
 | `codecs` |  | Both codecs: STEP and ifcXML. |
-| `colour` |  | The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal. Kernel-free. |
+| `colour` |  | The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal; and what decides it, a material also while unstyled (`ColourResolver::product_decider`). Kernel-free. |
 | `constraint` |  | [`ifc-constraint`](./ifc-constraint): Bounded IFC4 metric, objective, and constraint relationships. |
 | `control` |  | [`ifc-control`](./ifc-control): Bounded IFC control semantics: permits, project orders, action requests, and performance history. |
 | `cost` |  | [`ifc-cost`](./ifc-cost): Cost semantics as a borrowed view over the IFC model. |
+| `cost-sheet` |  | Cost schedules as tables (`ifc::cost_sheet`, #476): build an `IfcCostSchedule` from CSV, TSV or XLSX with nested items, costs by category and quantities linked to elements by a selector, and write one worked out; what does not carry over is reported. |
+| `costing` |  | Costs computed from what a model states (`ifc::costing`, #489): an item's quantities summed over its own or its elements' quantity sets, applied-value formulas evaluated, unit costs multiplied out, and a resource's work from its productivity. Whatever the standard leaves undefined is refused by name. |
+| `doctor` |  | What is wrong with a valid model beside the others of its project (`ifc::doctor`, #734): stated origins, objects apart, turned or measured from elsewhere, sites and storeys that differ, each with what was measured and the recipes that fix it. From placements and stated values, without geometry. |
 | `domains` |  | Every domain view, plus authoring and spatial traversal. |
 | `element-type` |  | [`ifc-element-type`](./ifc-element-type): Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | `full` |  | Everything: codecs and ifcZIP, schema tables, every domain, catalogues, geometry and meshes, georeferencing and alignment. |
+| `generate` |  | Shapes from parameters (`ifc::generate`, #482): walls between two points and slabs from an outline, with their layer set usage, doors and windows from the lining and panel properties of their type, and railings along a path, each as one checked batch that can be run again. |
 | `geometry` |  | Representation selection plus lowering into the neutral geometry DAG. |
 | `geometry-select` |  | Representation selection only: contexts, plan/body choice, placements and units, with no geometry kernel. |
 | `geometry-wire` |  | Each product's Body as Axiolid's neutral geometry graph (`product_graphs`), exact and in world metres, encodable in Axiolid's versioned wire format (1.0; 1.1 where a station carries a seam-snapping window, 1.2 where a run's sections do, 1.3 where an offset run continues to a basis end the kernel measures, 1.4 where a polygonal bounded half-space clips) as JSON or CBOR (`ifc::geometry::wire`); a typed refusal per product. Computes nothing; adds the lowering and serde. |
@@ -47,14 +53,17 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | `ifc4x2` |  | The schema API with the bundled IFC4X2 FINAL table. |
 | `ifc4x3` |  | The schema API with the bundled IFC4X3 ADD2 table. |
 | `ifcxml` |  | [`ifc-xml`](./ifc-xml): ifcXML (ISO 10303-28) codec for the IFC model. |
-| `js-random` |  | Random `GlobalId`s (`new_guid`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; native targets always have them. |
-| `material` |  | [`ifc-material`](./ifc-material): Material definitions: layer sets, profile sets, constituents, usage. |
+| `js-random` |  | Random `GlobalId`s (`new_guid`) and batch seeds (`fresh_seed`) on `wasm32-unknown-unknown` from the JavaScript host's `crypto.getRandomValues`; without it both refuse there; native targets always have them. |
+| `material` |  | Material views (`ifc-material`): layer sets, profile sets, constituents, usage; together with `geometry-select`, each layered wall's, slab's or plate's material layer bounds in its object frame (`material_layer_bounds`), and with `mesh` its Body split into one mesh per layer (`material_layer_meshes`). |
 | `material-templates` |  | Material views together with the property template catalogue. |
+| `measure` |  | Volume, surface area, footprint area and bounds per product (`product_measures`), gross or net of openings, each measure with its source (exact boundary or triangles) and certified deviation. Opt-in; `mesh` with Axiolid's measurement. |
 | `mesh` |  | Triangle meshes per product (`product_meshes`, `product_meshes_for` a representation purpose, with solid or surface closure) and polylines of curve representations (`product_curves`: Axis, FootPrint, annotation curves, each with a certified chord bound) through `ifc-geometry`'s reference compile backend: positions relative to each product's world placement, its surface colour (`colour`), a typed refusal per product. Opt-in; links an execution provider (ADR 0004, ADR 0012). |
 | `occurrence` |  | [`ifc-occurrence`](./ifc-occurrence): Built element and distribution occurrence classes and their type pairing. |
-| `properties` |  | Property sets, quantities and unit resolution (`ifc-properties`); together with `geometry-select`, door and window operation geometry; together with `spatial`, element properties by spatial container. |
+| `plan-exchange` |  | Construction schedules (`ifc::plan_exchange`, #475) read from and written to Microsoft Project XML and Primavera P6 XML: tasks, links with lags, calendars with exceptions, progress; into and out of `IfcWorkSchedule`, with what does not carry over counted by name. |
+| `properties` |  | Property sets, quantities and unit resolution (`ifc-properties`); together with `geometry-select`, door and window operation geometry; together with `spatial`, element properties by spatial container; together with `style`, a material's cut fill as hatch line families in metres and radians (`material_fill`, `material_fills`, `material_fills_by_context`, `material_fill_for_view`, `fill_area_style`, `FillResolver`). |
 | `property-catalog` |  | The PSD/QTO template catalogue (`ifc-template-catalog`), every edition embedded. |
 | `property-catalog-runtime` |  | The PSD/QTO template catalogue installed at runtime from pinned per-edition snapshot files; nothing embedded. |
+| `recipe` |  | Recipes that change a whole model (`ifc::recipe`, #471): new `GlobalId`s, moving the building or its origin, and resetting the origin of the representation contexts, each as one checked step that reports what it changed. |
 | `resource` |  | [`ifc-resource`](./ifc-resource): Construction resources: labour, equipment, material, crew, subcontract. |
 | `schedule` |  | [`ifc-schedule`](./ifc-schedule): IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage. |
 | `schema` |  | The schema API with every bundled release (IFC2X3, IFC4, IFC4X1, IFC4X2, IFC4X3). |
@@ -103,152 +112,285 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 
 ## Changes
 
-Latest release, 0.37.0 (2026-10-20):
+Latest release, 0.44.0 (2026-12-25):
 
-### Added (#479, copy and append)
+### Fixed (#801)
 
-- `AuthorOp::CopyProduct { product, options }` copies an `IfcProduct` or
-  `IfcTypeObject` with what `RemoveProduct` would remove with it, by the
-  #478 cascade's own reference count, and shares what it would keep. Copied,
-  with new `GlobalId`s: the product; its `ObjectPlacement` (relative to the
-  same parent; `CopyPlacement::Offset` moves it in the parent's frame,
-  `CopyPlacement::At` replaces it); its representation by
-  `CopyRepresentation`'s rules (a type's representation maps with their
-  origins); the property and quantity sets only it is defined by; its
-  material usage; its ports; and, by `CopyProductOptions::openings` and
-  `fillings` (both on), its openings and their fillings, placed relative to
-  the copied placements. Shared, the copy joining the original's
-  relationship: its type assignment, shared property sets, classification,
-  document and library references, groups, layers and, by `container` and
-  `aggregate` (both on), its spatial container and its whole.
-  Relationships that would bind another object (connections, space
-  boundaries, parts, a type's occurrences) are skipped and reported.
-  Entities a `UNIQUE` rule binds (`IfcPropertyEnumeration`,
-  `IfcApplication`) are always shared.
-- `AuthorOp::CopyEntity { entity, policy }`: a deep copy along attributes by
-  an explicit `CopyPolicy` (classes always copied, always shared; other
-  `IfcRoot`s and definitions shared unless asked).
-- `CopyReport` (copied, reused, joined, skipped, regenerated, each original
-  with its copy) in `AuthoringOutcome::copies` and `StagedAuthoring::copies`.
-- `apply_append` and `stage_append` copy entities of another model with
-  their closure: what they reference, their property sets, type, material,
-  classification, openings, fillings and ports, and what attaches to their
-  geometry; relationships to objects not copied are skipped. Equal units,
-  contexts, owner history, materials and styles are reused
-  (`ReuseOptions`); `GlobalIdMode` keeps, merges by identity (joining the
-  target's relationships) or regenerates `GlobalId`s. Attributes move by
-  name between releases.
-- `AuthoringFailure::UnsupportedCopy`, `IncompatibleRelease` (a type,
-  attribute or enumeration constant the target release lacks; never
-  dropped) and `UnitMismatch` (differing length or plane angle units; the
-  message points at unit conversion, #469).
+- `sheet-xlsx` on `wasm32-unknown-unknown`: writing a workbook panicked for want of a clock. It now links `rust_xlsxwriter`'s `wasm` feature there, which needs a JavaScript host.
 
-### Changed (#479)
+Semver: patch.
 
-- The operation options moved from `authoring/op.rs` into their own module
-  under the 800-line cap; every public path is unchanged.
+### Added (#490)
 
-Semver: additive (`AuthorOp`, `AuthoringFailure`, `AuthoringOutcome` and
-`StagedAuthoring` are `#[non_exhaustive]`): minor.
-
-### Added (#461, #511)
-
-- Feature `validate-express`: `ifc::validate::express`, the EXPRESS rule
-  evaluator of `ifc-validate` (every WHERE rule, type rule and global rule
-  of a release, from the `.exp` text the caller supplies). In `full`.
-- `ifc::validate` is a module re-exporting `ifc-validate` whole. With
-  `property-catalog` or `property-catalog-runtime`, its `validate`,
-  `validate_with`, `validate_declared` and `validate_with_options` check
-  `Pset_`/`Qto_` set names against the declared release's catalog
-  (`ReleaseCatalog`): a set the catalog does not define is a
-  `property.reserved_set_name` warning. Without a catalog the names are
-  reported once as unsupported.
-
-Semver: minor.
-
-### Added (#469)
-
-- `convert_length_unit` and `stage_length_unit_conversion`: rescale every
-  length-dimensioned value of a model to a new project length unit (an SI
-  `METRE` with any prefix, or `inch`, `foot`, `yard`, `mile`, `US survey
-  foot`) as one checked transaction. Which values are lengths, areas and
-  volumes comes from the declared release's tables (IFC2X3, IFC4, IFC4X3),
-  through every attribute, aggregate and typed `SELECT` value: geometry,
-  placements, profiles, quantities and property values. Values with a unit
-  of their own keep it. Every `REAL` and `IfcParameterValue` attribute of
-  the three releases is reviewed (a test fails on an unreviewed one):
-  `IfcGeometricRepresentationContext.Precision` rescales, light
-  attenuations rescale inversely, parameter values follow their curve or
-  surface (kept on lines, conics, polylines, B-splines, clothoids and
-  composite curves of those; rescaled on planes and along a cylinder's
-  axis). Georeferencing keeps map coordinates in a `MapUnit` and rescales
-  `Scale`; IFC2X3 `ePSet_MapConversion` likewise. Areas and volumes follow
-  the length unit by default (`LengthUnitOptions`). Refused, each by
-  name, with nothing written (`LengthUnitError::Refused`): parameter
-  values on curves whose parameter space IFC leaves undefined (other
-  spirals, `IfcCurveSegment`, `IfcOffsetCurveByDistances`), p-curves on
-  curved surfaces, `IfcPolynomialCurve` coefficients, texture generator
-  parameters, untyped numbers in a `SELECT`, contexts with their own
-  units. The `LengthUnitReport` lists what was rescaled and kept.
-  Verified over the fixture corpus: a millimetre-metre round trip restores
-  every value, compiled geometry agrees in metres after converting to
-  feet, and validation findings are unchanged.
-
-Semver: minor (additions).
-
-### Added (#472, #474, values by path as text and tables)
-
-- `ifc::selector::value_text` writes a `SelectedValue` as the text of one
-  cell (`TRUE`, the shortest decimal of a real, `#12`, a null text), and
-  `SelectorIndex::plan_text_edits` plans many `TextEdit`s (entity, path,
-  text) as one transaction: each text read as a value of its target's
-  declared type (attributes) or stated type (properties), `IFCLABEL(F90)`
-  naming one where nothing states it; a value already held left alone;
-  every refusal collected as an `EditRefusal` naming its edit. An
-  `EditPlan` lists each `PlannedChange` (target, before, after) and
-  commits as one transaction, refused if the model changed since.
-  `apply_text_edits` plans and commits.
-- `SelectorError::InvalidText` and `SelectorError::ConflictingWrite`
-  (the enum is `#[non_exhaustive]`).
-- `ifc::sheet` (feature `sheet`, implies `selector`): `export` writes
-  entities by value paths as a `Sheet` keyed by `GlobalId` or `id`
-  (`KeyColumn`, `SheetOptions` with a null text); `plan_import` reads a
-  sheet back by key into an `ImportPlan` of `CellChange`s, or every
-  `SheetRefusal` by row and column (header spans, missing, empty,
-  unknown, ambiguous and repeated keys, ragged rows, per-cell write
-  refusals); `import` commits it as one transaction. An unchanged sheet
-  plans no change and commits nothing. `Sheet::read` and `Sheet::write`
-  take CSV (RFC 4180) and TSV with escapes; XLSX with feature
-  `sheet-xlsx`, through `rust_xlsxwriter` 0.100 and `calamine` 0.37 (pure
-  Rust, on the `zip` 9 and `quick-xml` 0.42 already in the tree, no
-  default features), every cell written as text. `full` includes
-  `sheet-xlsx`.
+- Feature `alignment-design`: `alignment_design::create_alignment` writes an alignment from its points of intersection, `read_design` and `update_alignment` change one, and `represent_alignment` derives the geometry of any layouts.
 
 Semver: minor (additive).
 
-### Changed (#512)
+### Added (#482)
 
-- `product_curves` reads a representation that also holds text or a fill
-  area. A dimension `IfcAnnotation` (its lines as `IfcPolyline`s, its
-  value as an `IfcTextLiteralWithExtent`) was refused as a whole; its
-  lines now come back as polylines, and each `IfcTextLiteral`,
-  `IfcTextLiteralWithExtent` and `IfcAnnotationFillArea` of the
-  representation is listed in the new `ProductCurves::skipped` (a
-  `SkippedItem`: the item and its `NonCurveItem` kind), not drawn and not
-  a refusal. Read those items with `ifc_style::StyleView`. Any other item
-  that cannot be lowered still refuses the product.
-- `SkippedItem` and `NonCurveItem` are re-exported from `ifc-geometry`.
+- Feature `generate`: `generate::wall`, `slab`, `door`, `window` and `railing` give an element the shape its parameters describe, with the layer set usage of walls and slabs. Running one again replaces the shape.
 
-Semver: minor. `ProductCurves` is `#[non_exhaustive]` and gains a field;
-products that were refused now return their curves.
+Semver: minor (additive).
 
-### Changed (#467)
+### Added (#471)
 
-- `validate::validate_declared` refuses a file declaring `IFC4X3_TC1` or
-  `IFC4X3_ADD1` as `ValidateError::UnpublishedSchema`, as
-  `ifc_validate::validate_declared` does: a release buildingSMART
-  publishes no EXPRESS for, never validated as IFC4X3 ADD2.
+- `recipe::reset_absolute_coordinates`: shapes written in far-off coordinates get near ones, and a placement that keeps them where they are.
 
-Semver: minor, following `ifc-validate`.
+### Added (#477)
+
+- Feature `cobie`: `cobie::export` writes a model as the 15 sheets of COBie 2.4 from `Contact` to `Attribute`, and `Cobie::check` names what they lack by the rules of the format's own checker, for a design or a construction handover. What the model does not state is `n/a`, never a default.
+- `sheet::write_workbook`: several named sheets as one XLSX workbook.
+
+Semver: minor (additive).
+
+### Added (#466)
+
+- `recipe::migrate` writes a model in IFC2X3, IFC4 or IFC4X3. Every loss, retyped entity and assumed value is a `MigrationFinding`.
+
+Semver: minor (additive).
+
+### Added (#475)
+
+- Feature `plan-exchange`, module `plan_exchange`: a `Plan` read from and written to Microsoft Project XML and Primavera P6 XML, and into and out of an `IfcWorkSchedule`. What does not carry over is counted by name.
+
+Semver: minor (additive).
+
+### Added (#476)
+
+- Feature `cost-sheet`, module `cost_sheet`: `import` builds an `IfcCostSchedule` from a CSV, TSV or XLSX table, with nested items, costs by category and quantities linked to the elements a selector selects, and `export` writes one worked out. Both report what does not carry over.
+
+Semver: minor (additive).
+
+### Added (#489)
+
+- Feature `costing`, module `costing`: `cost_of` works out a cost item from its quantities, or those of the elements it is assigned to, and the formulas, unit bases, dates and categories of its values. `work_of` computes a resource's work from its productivity.
+
+Semver: minor (additive).
+
+### Added (#734)
+
+- Feature `doctor`, module `doctor`: what is wrong with a valid model, on its own or beside a reference model. `Survey::of` measures a model from placements and stated values, `examine` and `compare` give `Diagnosis` values with a stable code, typed measurements and the `Fix`es that fit, and `Fix::apply` runs one as a recipe.
+
+Semver: minor (additive).
+
+### Fixed (#471)
+
+- `apply_append` shares a material layer, profile or constituent with the target only together with its set. An equal layer in a set that was not equal became part of two sets, which IFC forbids.
+
+Semver: patch.
+
+### Added (#471)
+
+- `recipe::extract` keeps chosen elements with what they need, `recipe::split_by_storey` gives a model for each storey, and `recipe::merge` joins a model under the project of another. A merge takes objects of one `GlobalId` for one object, or keeps all apart; it converts lengths and refuses other differing units and different places on the map. Feature `recipe` now implies `authoring`.
+
+Semver: minor (additive).
+
+### Added (#471)
+
+- Feature `recipe`, module `recipe`: changes to a whole model as one checked step each. `regenerate_global_ids` replaces the unusable `GlobalId`s or all of them. `move_model` moves the building, or the origin it is measured from with its map conversion and true north kept in step. `reset_context_origin` clears the contexts' `WorldCoordinateSystem`.
+
+Semver: minor (additive).
+
+### Changed (#491)
+
+- `alignment` links the release tables the build names, as the other domains do, not always all five. It reads IFC4X3 only, so a build that names its releases needs `ifc4x3`.
+
+Semver: minor (breaking for a build with it and without `ifc4x3`).
+
+### Changed (#491)
+
+- `structural` links the release tables the build names, as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with it and no release feature).
+
+### Changed (#491)
+
+- `resource` links the release tables the build names, as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with it and no release feature).
+
+### Changed (#491)
+
+- `approval`, `constraint` and `control` link the release tables the build names, as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with one of them and no release feature).
+
+### Changed (#491)
+
+- `schedule` links the release tables the build names (`ifc4`, or `schema` for all), as the other domains do, not always all five.
+
+Semver: minor (breaking for a build with `schedule` and no release feature).
+
+### Fixed (#763)
+
+- `product_measures` gives the volume of a closed face set that holds triangles without area, as exporters leave along a split edge. It reported none.
+
+Semver: patch.
+
+### Added (#700)
+
+- `product_layer_meshes`: `material_layer_meshes` for many products, each refusal its own.
+
+Semver: minor (additive).
+
+### Added (#708)
+
+- `ModelPatch`, `Model::apply_patch`, `write_patch` and `read_patch`: carry a change to another copy of a model.
+
+### Changed (#535)
+
+- `validate` checks INVERSE cardinality by default, as `ifc-validate` does.
+- `AuthorOp::RemoveProduct` and `RemoveProducts` also remove a group whose last member they remove in IFC2X3, which has no group without members. The report lists it. IFC4 and IFC4X3 keep the empty group.
+- Both also remove the projections and IFC4X3 surface features on a removed element, which stayed behind without one.
+
+Semver: minor (behaviour).
+
+### Added (#486)
+
+- `AuthorOp::Nest` and `AuthorOp::ReorderNesting`: a generic `IfcRelNests`, its parts in order, appended to an existing one when named.
+- `AuthorOp::AddMembers`: more units, layered items or objects in an existing `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns`, checked by the rules of each.
+- `AuthorOp::SurveyPoint`: a survey point as a placed `IfcAnnotation`, `SURVEY` in IFC4X3.
+
+Semver: minor (additive).
+
+### Added (#754)
+
+- `SelectorIndex::plan_text_edits_with` and `TextEditOptions`, and `SheetOptions::si`: numbers of a path edit or an imported sheet read as SI values and converted into the unit that applies to each attribute, property or quantity, in one transaction. `SelectorError::UnitConversion` names a number no unit applies to.
+
+Semver: minor (additive).
+
+### Added (#473)
+
+- `AuthorOp::RemoveProducts`: `RemoveProduct` for many products as one step. It costs the products and what they own; as many single removals copy the storey's containment each time (removing 2,000 of 4,000 products through the CLI: 22 s before, 0.16 s now). A type object may go together with all its occurrences.
+
+Semver: minor (additive).
+
+### Added (#457)
+
+- `product_meshes_in_contexts`, `product_measures_in_contexts` and `ColourResolver::with_contexts`: meshes, measures and colours of the Body in the representation contexts a `ContextSelector` asks for.
+
+Semver: minor (additive).
+
+### Added (#470)
+
+- Feature `measure` (in `full`): `product_measures`, the volume, surface area, footprint area and bounds of each product's Body, gross or net, one typed answer per product.
+
+Semver: minor (additive).
+
+### Added (#485)
+
+- `AuthoringOptions::owner` (`with_owner`): who makes the changes of a batch, with what and when. Every `IfcRoot` it creates without an `OwnerHistory` gets one `ADDED` history for the batch, every one it changes a `MODIFIED` one with the user, the application and the time, keeping its owner and creation date; histories other roots still use are not touched. IFC2X3, which requires an `OwnerHistory`, needs none stated per operation then. Off by default.
+
+### Changed (breaking)
+
+- `AuthoringOptions` is no longer `Copy`: it holds the owner.
+
+Semver: minor (0.x breaking).
+
+### Added (#484)
+
+- `AuthorOp::PlaceProduct`: a product put where a 4x4 matrix says, relative to the world or to its parent placement, written as an orthonormal `IfcAxis2Placement3D` in the project's units (metres in an SI batch). What hangs from its placement follows, or keeps its place in the world with `PlacementChildren::Stay`; openings and other feature elements always follow. A shared placement is left to the products that share it. A matrix that scales, shears or mirrors is `InvalidPlacement`.
+
+### Added (#618, #619)
+
+- `library::contents`: each `IfcProjectLibrary` with its `IfcLibraryInformation`, the definitions it declares, the materials tied to a reference into it and the presentation styles those are drawn with, layer, profile and constituent sets included. A library declared twice, a definition two libraries declare, a reference into another or no library and dangling links are `LibraryAnomaly`s beside the result.
+- `material::create_material_styles` (from `ifc-material`): a material's section, elevation and shading styles in the contexts of their views.
+
+Semver: minor (additive).
+
+### Changed (breaking) (#567)
+
+- Property edits create a `Pset_` or `Qto_` set only when the release's catalog holds one of that name (exactly spelled) and it applies to the object: its entity or a supertype, a type object standing for its occurrences, narrowed to the `PredefinedType` the object or its type states. Otherwise the edit is `PropertyEditFailure::Template`, naming what the set applies to. Sets the object or its type already states stay editable, and a set the catalog lists without any entity is not checked. A set of your own needs a name without the reserved prefix.
+
+Semver: minor (0.x breaking).
+
+### Added (#452)
+
+- Bodies whose profile is bounded by a circle, an ellipse, a B-spline or a trimmed curve, or by a composite with ellipse or B-spline pieces, mesh instead of being refused.
+
+Semver: minor (additive).
+
+### Added (#643)
+
+- `product_instances`: product Bodies as instances of shared meshes, for a viewer that draws a type placed many times once. `sources` are the shared meshes (`f32` positions in the representation's coordinates), `products` their occurrences with an `f64` transform, the colour, the items a product has of its own and its openings.
+
+Semver: minor (additive).
+
+### Performance (#707)
+
+- `material_layer_meshes` of a wall or slab that is one extrusion takes 0.07 ms instead of 0.9 ms; volumes and closure are the same, the triangulation may differ.
+
+### Fixed (#747)
+
+- L, U, C and trapezium sections mesh where the file puts them, centred on the bounding box, no longer half their size away; Z sections have the width the file states. Meshes, net meshes, graphs, layer meshes and curves change for products with these profiles.
+
+### Fixed
+
+- An IFC2X3 `IfcRectangularPyramid` meshes where the file puts it, no longer half its base away.
+
+### Added (#641)
+
+- `CsgOperand` and `CsgPrimitive`, the CSG tree of `BodyItem::csg` in `body_description`.
+
+Semver: minor (additive).
+
+### Added (#569)
+
+- `RemoveProductOptions::material_definitions`: a removed product takes the material definitions only it uses with it, down to the materials, with their profiles, representations and properties. One that anything else names, a library reference included, is kept as `KeepReason::Shared`. Off by default.
+
+Semver: minor (additive).
+
+### Added (#710, #642, #459)
+
+- `ProductCurves::fill_areas`: each `IfcAnnotationFillArea` as `ProductFillArea { item, outer, inner }`, polylines in the product's frame. A refused boundary refuses the product.
+- `product_meshes_for` meshes an `IfcAnnotationFillArea` as a planar surface instead of refusing the product, and the IFC2X3 crane rail section `IfcCraneRailAShapeProfileDef` meshes.
+
+Semver: minor (additive).
+
+### Added (#711)
+
+- `product_meshes_with(model, products, ProductMeshOptions)`: the meshes of `product_meshes` with the representation (`purpose`) and `body: LayerBody` chosen. `LayerBody::Net` subtracts each product's openings; the frame, the `f32` narrowing and the colour are those of the gross mesh. `ProductMesh` gains `openings` and `taken_as_applied`. `LayerBody` is available with `mesh` alone.
+
+### Added (#712)
+
+- With `geometry-wire`: `product_net_graphs(model, products, NetOptions)`, the net Body as a neutral geometry graph whose roots are the gross Body and the Body after each opening, in order.
+
+### Added (#665, #722)
+
+- Through `ifc-geometry` and `ifc-georef`: net meshes per Body item, and `ProjectToMap::project_point`.
+
+Semver: minor (additive).
+
+### Changed (#598, #599, #600, #602)
+
+- Edits of large models cost less. An append finds the entities it may reuse by hash instead of comparing every one of a type (1,000 materials into 100,000: 41 ms instead of 16.5 s), and looks a `GlobalId` that does not parse up in one scan per batch. Property edits use the reverse and `GlobalId` indexes the model keeps. Which entity is reused or refused is unchanged.
+
+Semver: patch.
+
+### Changed (#671)
+
+- `AuthorOp::Remove` refuses with `AuthoringFailure::RelationshipRequired` when a relationship removed with the entity was the last to fill another entity's mandatory inverse, instead of committing an invalid model: a voided wall while its opening stays (`VoidsElements`), or from IFC4 on a wall while its own material layer set usage stays (`AssociatedTo`). Remove the other entity first, or use `RemoveProduct`, which takes both along. `AuthorOp::RemoveRelationship` refuses the same way.
+
+### Fixed (#674)
+
+- SI property edits convert the published properties that state a temperature difference by the unit's factor alone, without the Celsius offset: `CoolingTemperatureDelta` and `HeatingTemperatureDelta` of `Pset_AirSideSystemInformation`, and the accuracy of the fire, heat and temperature sensor sets.
+
+### Changed (#571, #653, #685, #694)
+
+- Through `ifc-author`, `ifc-geometry` and `ifc-properties`: owner-history change actions are checked against the release; `product_bounds` ignores unreferenced points; parameters on indexed poly-curves and B-splines are not scaled as lengths; an undeclared unit in a damaged model may be reported as incomplete.
+
+Semver: minor (a removal that committed an invalid model is refused).
+
+### Changed (kernel floors, #714)
+
+- Geometry through `ifc-geometry`'s raised kernel floors (`axiolid-mesh-compile` 0.3.54): advanced faces on revolved and linearly extruded surfaces and through a sphere pole now mesh.
+
+Semver: follows `ifc-geometry`.
+
+### Added (#721)
+
+- `AuthorOp::RemoveRelationship` removes an `IfcRelationship` with the resources only it uses, by the cascade rules of `RemoveProduct`: a space boundary goes with its `ConnectionGeometry`, a property set with its last relationship. Shared resources, related objects and definitions stay and are reported in the `RemovalReport`; nothing else unreferenced is touched. Another relationship's optional reference to it (`ParentBoundary`, `CorrespondingBoundary`) is unset and that relationship reported as detached.
+
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc/CHANGELOG.md)

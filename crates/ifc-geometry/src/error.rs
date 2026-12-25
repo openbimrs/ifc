@@ -86,6 +86,28 @@ pub enum GeometryError {
         kind: &'static str,
     },
 
+    /// The reader reported a unit record this resolution reads (#684): the
+    /// file defines its id more than once, or a lenient read skipped a record
+    /// with this id while another record holds it. The kept record cannot be
+    /// shown to be the one the file meant.
+    #[error("{entity} is a unit record the reader reported (diagnostic {diagnostic}), so the model's units are not shown")]
+    UnitRecordDamaged {
+        /// The reported record.
+        entity: EntityId,
+        /// Position of the first diagnostic naming it in `Model::diagnostics`.
+        diagnostic: usize,
+    },
+
+    /// The reader's diagnostics may hide a unit record (#684): a diagnostic
+    /// of an unclassified kind, a skipped record or duplicate with no id, no
+    /// `IfcProject` after a skipped record, or a skip naming a held id
+    /// elsewhere.
+    #[error("{diagnostics} reader diagnostics may hide a unit record, so the model's units are not shown")]
+    UnitsIncomplete {
+        /// How many diagnostics the model carries.
+        diagnostics: usize,
+    },
+
     /// A chain exceeded its depth limit without closing.
     #[error("{kind} chain through {entity} exceeded depth {limit}")]
     ChainTooDeep {
@@ -149,6 +171,23 @@ pub enum GeometryError {
         entity: EntityId,
         /// The closure the backend reported: `Surface` or `Unknown`.
         closure: axiolid_mesh_compile_contract::MeshClosure,
+    },
+
+    /// A backend refused to cut one layer out of a product's Body (#455).
+    ///
+    /// Raised only for a layer split, and only when the Body itself compiles:
+    /// a refusal the Body alone would raise stays as it is. `layer` indexes
+    /// the cut's layers, so no part of the stack is dropped or merged into a
+    /// neighbour to hide it.
+    #[error("layer {layer} of {product} could not be split from its Body: {cause}")]
+    LayerNotSplit {
+        /// The layered product.
+        product: EntityId,
+        /// The first layer, as an index of the cut, the backend refused.
+        layer: usize,
+        /// Why it was refused.
+        #[source]
+        cause: Box<GeometryError>,
     },
 
     /// An opening that voids a host could not be subtracted from it (#44).
@@ -577,6 +616,46 @@ pub enum GeometryError {
     #[error("unit resolution failed: {0}")]
     Units(String),
 
+    /// The model declares no length unit, so no coordinate has a scale (#585).
+    #[error("the model declares no length unit (no IfcProject, no UnitsInContext, or no LENGTHUNIT in it), so its coordinates have no scale")]
+    LengthUnitUndeclared {
+        /// The `IfcProject`, when the model has one.
+        project: Option<EntityId>,
+        /// The `IfcUnitAssignment`, when the project names one.
+        assignment: Option<EntityId>,
+    },
+
+    /// A plane angle was read, and the project declares no `PLANEANGLEUNIT`
+    /// (#585).
+    #[error("{entity} holds a plane angle, and the project declares no PLANEANGLEUNIT")]
+    AngleUnitUndeclared {
+        /// The entity whose angle has no unit.
+        entity: EntityId,
+    },
+
+    /// A declared project unit cannot be read as an exact factor (#585).
+    #[error("{unit} ({unit_type}) cannot be read: {detail}")]
+    UnitUnreadable {
+        /// The unit entity.
+        unit: EntityId,
+        /// Its `IfcUnitEnum` value, `LENGTHUNIT` or `PLANEANGLEUNIT`.
+        unit_type: &'static str,
+        /// Why it cannot be read.
+        detail: String,
+    },
+
+    /// Two candidates for one project unit (#585).
+    #[error("{first} and {second} are both the model's {kind}; IFC allows one")]
+    UnitsAmbiguous {
+        /// The first candidate.
+        first: EntityId,
+        /// The second candidate.
+        second: EntityId,
+        /// What there should be one of: `IFCPROJECT`, `LENGTHUNIT` or
+        /// `PLANEANGLEUNIT`.
+        kind: &'static str,
+    },
+
     /// An authored value was rejected before anything was staged (ADR 0011).
     ///
     /// Distinct from [`Self::Degenerate`], which describes an entity that
@@ -616,131 +695,7 @@ pub enum GeometryError {
     },
 }
 
-impl GeometryError {
-    /// The entity this error is about, when there is one.
-    ///
-    /// Lets a caller collect failures per element rather than aborting a whole
-    /// file for one bad wall.
-    pub fn entity(&self) -> Option<EntityId> {
-        match self {
-            Self::MissingEntity { referrer, .. } => Some(*referrer),
-            Self::MissingAttribute { entity, .. }
-            | Self::WrongValueKind { entity, .. }
-            | Self::WrongEntityType { entity, .. }
-            | Self::Unsupported { entity, .. }
-            | Self::CyclicChain { entity, .. }
-            | Self::ChainTooDeep { entity, .. }
-            | Self::AggregateTooLarge { entity, .. }
-            | Self::Degenerate { entity, .. } => Some(*entity),
-            Self::GridAxesParallel { intersection, .. }
-            | Self::GridAxesDoNotIntersect { intersection, .. }
-            | Self::GridAxesInDifferentGrids { intersection, .. } => Some(*intersection),
-            Self::GridAxisWithoutGrid { axis } => Some(*axis),
-            Self::PlacementRelToConflict { placement, .. } => Some(*placement),
-            #[cfg(feature = "compile")]
-            Self::CompilationRefused { entity, .. } => Some(*entity),
-            #[cfg(feature = "compile")]
-            Self::NotASolid { entity, .. } => Some(*entity),
-            #[cfg(feature = "compile")]
-            Self::CachedPlacementMismatch { placement, .. } => Some(*placement),
-            #[cfg(feature = "compile")]
-            Self::SeamSideUnsupported { placement, .. } => Some(*placement),
-            #[cfg(feature = "compile")]
-            Self::CurvePathUnsupported { placement, .. } => Some(*placement),
-            #[cfg(feature = "compile")]
-            Self::PathPieceLengthUnstated { placement, .. }
-            | Self::CurvePathOpenEndUnsupported { placement, .. }
-            | Self::PathPointOffCurve { placement, .. }
-            | Self::PathPointAmbiguous { placement, .. }
-            | Self::CurvePathBoundUnsupported { placement, .. }
-            | Self::PathJointDistancesUnsupported { placement, .. }
-            | Self::PlacementSeamWindowRefused { placement, .. } => Some(*placement),
-            #[cfg(feature = "compile")]
-            Self::StationSeamWindowRefused {
-                product, stations, ..
-            } => Some(stations.first().copied().unwrap_or(*product)),
-            #[cfg(feature = "compile")]
-            Self::RunSeamWindowRefused { product, runs, .. } => {
-                Some(runs.first().copied().unwrap_or(*product))
-            }
-            // The opening is what failed; `host` stays readable on the variant.
-            Self::OpeningNotSubtracted { opening, .. } => Some(*opening),
-            Self::Units(_)
-            | Self::InvalidAuthoredValue { .. }
-            | Self::AuthoringSchemaUnbound { .. }
-            | Self::AuthoringEntityNotInSchema { .. } => None,
-        }
-    }
-
-    /// Is this "valid IFC we do not handle yet" rather than a broken file?
-    ///
-    /// Callers building a viewer usually want to skip and count these, while
-    /// treating genuine corruption differently.
-    pub fn is_unsupported(&self) -> bool {
-        match self {
-            Self::Unsupported { .. } => true,
-            // Valid IFC this evaluator cannot read; one with seam sides can.
-            #[cfg(feature = "compile")]
-            Self::SeamSideUnsupported { .. } => true,
-            // Valid IFC this evaluator cannot read; one with curve paths can.
-            #[cfg(feature = "compile")]
-            Self::CurvePathUnsupported { .. } => true,
-            // Valid IFC whose path needs an execution provider, or an
-            // evaluator with open ends, piece bounds or certified joints
-            // (#427, #436). A trim point off its curve, or one it passes
-            // through twice, is the file failing to name one place.
-            #[cfg(feature = "compile")]
-            Self::PathPieceLengthUnstated { .. }
-            | Self::CurvePathOpenEndUnsupported { .. }
-            | Self::CurvePathBoundUnsupported { .. }
-            | Self::PathJointDistancesUnsupported { .. } => true,
-            // A seam the kernel cannot certify is valid IFC it cannot read;
-            // two seams within precision, or a seam on its edge, is the
-            // file's precision failing to name one place.
-            #[cfg(feature = "compile")]
-            Self::StationSeamWindowRefused { refusal, .. }
-            | Self::PlacementSeamWindowRefused { refusal, .. }
-            | Self::RunSeamWindowRefused { refusal, .. } => matches!(
-                refusal,
-                crate::compile::SeamWindowRefusal::UncertifiedLength
-                    | crate::compile::SeamWindowRefusal::CertificationBudgetExceeded
-            ),
-            // A net refusal is as supported as the reason behind it.
-            Self::OpeningNotSubtracted { cause, .. } => cause.is_unsupported(),
-            _ => false,
-        }
-    }
-}
+mod about;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn errors_name_the_entity_so_failures_are_locatable() {
-        let e = GeometryError::MissingAttribute {
-            entity: EntityId(42),
-            type_name: "IFCEXTRUDEDAREASOLID".into(),
-            attribute: "SweptArea",
-        };
-        assert_eq!(e.entity(), Some(EntityId(42)));
-        assert!(e.to_string().contains("#42"));
-        assert!(e.to_string().contains("SweptArea"));
-    }
-
-    #[test]
-    fn unsupported_is_distinguishable_from_corruption() {
-        let unsupported = GeometryError::Unsupported {
-            entity: EntityId(1),
-            type_name: "IFCSECTIONEDSPINE".into(),
-            detail: "spine interpolation",
-        };
-        let broken = GeometryError::Degenerate {
-            entity: EntityId(1),
-            type_name: "IFCCIRCLE".into(),
-            detail: "zero radius".into(),
-        };
-        assert!(unsupported.is_unsupported());
-        assert!(!broken.is_unsupported());
-    }
-}
+mod tests;

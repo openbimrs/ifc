@@ -15,16 +15,17 @@ use super::{Relationship, RelationshipKind};
 #[derive(Debug)]
 pub struct RelationshipIndex<'m> {
     model: &'m Model,
-    reverse: ReverseIndex,
+    reverse: &'m ReverseIndex,
 }
 
 impl<'m> RelationshipIndex<'m> {
-    /// Build one reverse index over the model snapshot.
+    /// Pair the model with its reverse index, built now if nothing has asked
+    /// for it yet and kept by the model after that (#600).
     #[must_use]
     pub fn build(model: &'m Model) -> Self {
         Self {
             model,
-            reverse: ReverseIndex::build(model),
+            reverse: model.reverse_index(),
         }
     }
 

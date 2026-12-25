@@ -43,7 +43,16 @@ pub fn inverse_cardinality(model: &Model, schema: &Schema, report: &mut Report) 
     if clauses.is_empty() {
         return;
     }
-    let reverse = ReverseIndex::build(model);
+    // A validator reads a model it was lent: it uses the index the model
+    // keeps when there is one, and leaves none behind when there is not.
+    let built;
+    let reverse = match model.reverse_index_if_built() {
+        Some(index) => index,
+        None => {
+            built = ReverseIndex::build(model);
+            &built
+        }
+    };
     let mut is_a: HashMap<(&str, &str), bool> = HashMap::new();
     let mut findings: Vec<(EntityId, Finding)> = Vec::new();
     for (type_name, clauses) in &clauses {

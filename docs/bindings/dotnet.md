@@ -188,6 +188,14 @@ using var fromXml = IfcModel.ParseIfcXml(xml);
   schema its header declares and returns a `ValidationReport`: counts by
   severity, `Conformant`, `Truncated`, and `ValidationFinding`s sorted by
   severity, rule, entity and slot.
+  `ValidateExpress(express, maxFindings)` also evaluates every WHERE, type
+  and global rule of the declared release from `express`, the text of that
+  release's `.exp` file, which you supply (the schemas are CC BY-ND, so none
+  is bundled); `Indeterminate` counts the rules that evaluated to UNKNOWN.
+  The text is parsed on every call. Text that declares another schema than
+  the model's, or disagrees with the release's tables, throws
+  `express-mismatch` (`IfcStatus.ExpressMismatch`); text that does not parse
+  throws `invalid-express` (`IfcStatus.InvalidExpress`).
 - **ifcXML.** `WriteIfcXml()` and `IfcModel.ParseIfcXml(data)` use this
   library's lossless layout; `xsdProfile: "IFC4"` or `"IFC4X3_ADD2"`
   selects the buildingSMART XSD layout, which refuses with `write` what it
@@ -265,6 +273,36 @@ at the call.
   applies, its own or its type's, or null.
 - **Systems.** `Systems()` returns a `SystemsView`: every `IfcSystem`
   with members and served structures, and the `SystemAnomaly`s.
+- **Approvals, constraints and controls.** `Approvals()`, `Constraints()` (metrics and
+  objectives) and `Controls()` (permits, project orders, action requests and
+  performance histories), each with the objects it applies to. They are strict:
+  a record that does not fit its release refuses the call and is named.
+- **Resources.** `Resources()` (crews, labour, equipment, materials, subcontracts)
+  with their nesting, usage and what each is assigned to, and `Inventories()` with
+  what each lists. Strict as the approvals are.
+- **Structural analysis.** `StructuralAnalysis()` returns the analysis models, load
+  and result groups, members, supports and joints with their conditions, and
+  actions and reactions with their loads. Nothing is computed or converted.
+  Strict as the approvals are.
+- **Styles and layers.** `Styles()` returns the presentation layers, styled items
+  and surface, curve, fill and text styles as stated, colours as numbers. What
+  colour a product ends up with, layers and materials included, is on
+  `ProductMeshes`.
+- **The schema.** `EntityInfo(typeName)` gives an entity type's supertypes, subtypes and
+  attributes in the declared release, `TypeInfo(typeName)` the values of an
+  enumeration, the members of a select or what a defined type is.
+  `ReferencedEntities(id)` follows references from one entity to all it needs.
+- **Alignments.** `Alignments()` returns the alignments of an IFC4X3 model with the
+  segments of their horizontal, vertical and cant layouts and their stationing,
+  in metres and radians whatever units the file uses. The design's parameters
+  as stated: no curve is computed.
+- **Schedules.** `Schedule()` returns the work plans and schedules, tasks
+  with their times and nesting, sequences, calendars and events; dates and
+  durations as authored. `WorkingDays(calendar, from, to)` and
+  `OffsetWorkingDays(calendar, date, days)` evaluate an `IfcWorkCalendar`, and
+  `CriticalPath(start, schedule)` gives each task its early and late dates and
+  float. A calendar assigned to a schedule counts only when that schedule is
+  named: without it, a task that has none of its own works every day.
 - **Cost.** `Cost()` returns the `CostSchedule`s and `CostItem`s with
   their `CostValue` trees.
 - **Georeferencing.** `Georeferencing()` returns a `MapConversion` per
@@ -296,6 +334,11 @@ var own = model.PropertySets(3).Single(set => set.Source == "occurrence" && set.
 ```
 
 <!-- /SNIPPET -->
+
+`SetProperties(edits, si: true)` reads every number as an SI value (metre, square metre,
+kilogram, kelvin, radian) and converts it into the unit that applies: the
+property's own, else the project's. A number no unit applies to refuses the
+batch.
 
 `SetProperties(edits)` writes and removes property and quantity values as
 one checked transaction: every `PropertyEdit`, in order, or, when any is
@@ -352,6 +395,31 @@ as does `dryRun`. The
 [cookbook](/cookbook/dotnet#export-a-table-and-import-it-back) has a
 recipe.
 
+## Tools for a whole model
+
+`model.RunTool(name, arguments, data, other)` runs a [tool](/guide/tools) and
+returns a `ToolOutcome`: its `Report` and the `Files` it wrote by name.
+
+<!-- SNIPPET:dotnet-tools -->
+
+```csharp
+var handover = model.RunTool("export-cobie");
+foreach (var note in handover.Report.Notes) // what it still lacks
+{
+    System.Console.WriteLine($"{note.Code}: {note.Message}");
+}
+var workbook = handover.Files["cobie.xlsx"];
+
+model.RunTool("import-costs", data: costs);
+model.RunTool("merge", other: structure);
+var migrated = model.RunTool("migrate", new Dictionary<string, object?> { ["to"] = "ifc4x3" });
+```
+
+<!-- /SNIPPET -->
+
+`data` is the table or schedule an import reads, `other` the model `merge`
+joins or the reference of `doctor`.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):
@@ -389,8 +457,11 @@ record with a `GeometryRefusal` (`Code` `unsupported`, `invalid-model`,
 and `uint[] Indices`. `ProductMesh.Colour` is its `SurfaceColour`
 ([#449](https://github.com/openbimrs/ifc/issues/449)): `Red`, `Green`,
 `Blue` and `Transparency` (null when the file states none, which reads
-as opaque), the `Source` that supplied it, `item`, `layer` or `material`
-in that precedence, `SourceEntity` and `SurfaceStyle`; null when nothing
+as opaque), the `Source` that supplied it, `item`, `layer`, `material` or `materialSet`
+in that precedence, `SourceEntity`, `SurfaceStyle` and `SourceMaterials`
+(for `materialSet`, `SourceEntity` is the set whose materials all state the
+colour and `SourceMaterials` the materials that colour the item, ascending,
+else empty; #603); null when nothing
 colours the product, with `ColourRefusal` (code `ambiguous` for a set of
 several materials or Body items of different colours) when it is not
 resolved. A colour never refuses the mesh. It needs a native library built with the C ABI's
@@ -408,7 +479,7 @@ curve, refusal, skipped items) and `float[] Positions`, every polyline's vertice
 turn, relative to its transform. `representation` is `"Plan"` by default
 (the best drawing curves: `Plan`, then `Annotation`, `FootPrint` and
 `Axis`, preferring one in a `PLAN_VIEW` context), or `"Axis"`,
-`"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"`; another throws
+`"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"`, `"Reference"`; another throws
 `invalid-value`. Each `ProductPolyline` names its slice (`FirstVertex`,
 `VertexCount`), whether it is `Closed`, the IFC `Curve`, and
 `ChordBound`, the certified bound in metres on how far the exact curve
@@ -439,6 +510,36 @@ foreach (var product in model.ProductCurves(null, "Axis"))
 ```
 
 <!-- /SNIPPET -->
+
+`ProductMeshes(ids, "Body", new[] { "/Fine", "*" })` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
+`ProductLayerMeshes(ids, net, referenceOnlyApplied)` splits the Body of each
+layered wall, slab or plate into one mesh per material layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same `mesh`
+feature: a `LayeredProduct` per product, with one `float[] Positions`, one
+`uint[] Indices` and a `ProductLayers` record whose `LayerMesh` records each name
+their range of both, in the order of the `IfcMaterialLayerSet`. An air gap has no
+`Material`, a layer of no thickness an empty range. With `net` the openings are
+left out; one that states only a `Reference` shape refuses the product, unless
+`referenceOnlyApplied` takes the Body to carry it already. A product that cannot
+be split has a typed `Refusal` and, when one layer is why, `RefusedLayer`.
+
+`ProductMeasures(ids, net)` returns what each Body measures
+([#470](https://github.com/openbimrs/ifc/issues/470)): volume, surface area,
+footprint area and world bounds in metres, gross or `net` of openings, from the
+same `mesh` feature. Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `Source` says which, and `Deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`UndeclaredVolume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
 
 `ProductGeometry(ids, encoding)` returns each product's Body as Axiolid's
 neutral geometry graph ([#367](https://github.com/openbimrs/ifc/issues/367)),
@@ -485,9 +586,9 @@ polygonal bounded half-space clips
 `1.4` (axiolid/kernel#297, #301, #303, #321). A reader on `axiolid-model` 0.3.8 or
 older reads a `1.0` payload and refuses `1.1`; one on 0.3.10 or older
 refuses `1.2`, one on 0.3.11 or older `1.3`, one on 0.3.13 or older
-`1.4`. `ProductGraph.Format`
+`1.4`, one on 0.3.17 or older `1.5`. `ProductGraph.Format`
 and `ProductGraph.FormatVersion` name the format and the newest version
-the package writes, `"1.4"`. A major version of the wire format
+the package writes, `"1.5"`. A major version of the wire format
 would be a breaking release of the package (ADR 0021).
 
 ## Creating entities
@@ -533,11 +634,18 @@ from nothing needs a header naming its release first (assign `Header`).
 | `Create` | one entity by `type` and named `attributes` |
 | `Edit` | named `attributes` of `entity`; the whole entity is checked again |
 | `Remove` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
+| `RemoveRelationship` | removes `relationship` and leaves what it relates |
+| `RemoveProducts` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebasePlacements`) or a type still types an object (unless `untypeOccurrences`); `materialDefinitions` takes their materials too |
+| `ReassignClass` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `dropUnmapped`, `removeRelationships`, `movePairs` give it up |
 | `Project` | the model's one `IfcProject` |
 | `Spatial` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
 | `Product` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `typeObject` |
 | `TypeObject` | a type object (`IfcWallType`, ...) |
 | `AssignType`, `Contain`, `Aggregate` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
+| `Nest`, `ReorderNesting` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `AddMembers` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `SurveyPoint` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `PlaceProduct` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `relativeToParent` to its parent placement; what is placed relative to it follows, or with `childrenStay` keeps its place |
 | `Placement` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relativeTo`; `axis` and `refDirection` both or neither |
 | `OwnerHistory` | an `IfcOwnerHistory` with its person, organization and application |
 
@@ -768,6 +876,33 @@ each, and change nothing. The
 [cookbook](/cookbook/dotnet#convert-units-and-the-model-s-length-unit) has a
 recipe.
 
+## Send a change instead of the file
+
+`model.PatchFrom(earlier)` gives the change from `earlier` to `model` as a
+`byte[]`, and `ApplyPatch` turns another copy of `earlier` into `model`: both then
+write the same file ([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that
+is not the version the patch was made from throws `patch-mismatch`
+(`IfcStatus.PatchMismatch`) and stays as it is: send the whole file, or the
+patches between. The patch recognises its base by all of it; `touchedOnly: true`
+states only what it replaces or removes, the header and the number of entities,
+which is cheaper and does not notice a difference elsewhere.
+
+## Undo and redo
+
+History is off until `model.SetHistoryLimit(n)` bounds the undo entries (0
+turns it off and drops what is held); then every method that changes the model
+is one entry, `Author` for its whole batch. `model.History` is a
+`HistoryState` (`Limit`, `Undo`, `Redo`). `model.Undo()` restores the model to
+the state before the last entry, entities under their ids and at their file
+positions, the header included, and returns a `HistoryChange` (`Created`,
+`Removed`, `Modified`, `Header`); `model.Redo()` reverses an undo, and
+`model.ClearHistory()` drops the entries. With nothing to step through, or
+while history is off, they throw `history-empty`
+(`IfcStatus.HistoryEmpty`); after a change made outside the history,
+`history-stale` (`IfcStatus.HistoryStale`), with the model unchanged.
+Undoing a creation frees its id again.
+
+
 ## How it is tested
 
 The package is tested as NuGet installs it: `check-dotnet.py` packs the
@@ -796,39 +931,67 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `byte[] Write()` | Serialize as STEP bytes. |
 | `byte[] WriteIfcXml(string? xsdProfile = null)` | Serialize as ifcXML bytes, in the layout `ParseIfcXml` reads; an XSD-layout write refuses with `write` what the layout cannot carry. |
 | `byte[] WriteIfcZip(string inner = "step", string? xsdProfile = null)` | Serialize as ifcZIP bytes: one Deflate entry holding STEP (`model.ifc`), or with `inner` `ifcxml` ifcXML (`model.ifcXML`) in the layout `xsdProfile` names, as for `WriteIfcXml`; `Parse` reads it back. Refuses with `invalid-value` another `inner`, or a profile with STEP inside. |
+| `byte[] PatchFrom(IfcModel earlier, bool touchedOnly = false)` | The change from `earlier`, an earlier version of this model or any other, to this model (#708), for `ApplyPatch` on another copy of it. |
+| `void ApplyPatch(byte[] patch)` | Turn this copy of the version a patch was made from into the version it leads to: both then write the same file (#708). One undo entry while history is on. |
 | `Header Header { get; set; }` | The STEP file header; assign a changed copy (`with`) to replace it. |
 | `ValidationReport Validate(int? maxFindings = null)` | Validate against the schema the header declares; findings sorted by severity, rule, entity and slot. `maxFindings` caps the report (default 10,000). |
+| `ValidationReport ValidateExpress(string express, int? maxFindings = null)` | Validate with the EXPRESS rules of the declared release, read from `express`, the text of that release's `.exp` file, which the caller supplies (the schemas are CC BY-ND and not bundled). Every WHERE, type and global rule is evaluated; `ValidationReport.Indeterminate` counts the rules that evaluated to UNKNOWN. The text is parsed on every call. Refuses with `express-mismatch` text that declares another schema than the model's or disagrees with the release's tables, and with `invalid-express` text that does not parse. `maxFindings` caps the report (default 10,000). |
 | `IReadOnlyList<UnreachableProduct> UnreachableProducts()` | Products no viewer will draw, with a stable reason, in id order. |
 | `IReadOnlyList<ProductPlacement> ProductPlacements(IReadOnlyList<ulong>? ids = null)` | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, when null, every product with a shape, in id order (#328). |
-| `IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)` | Each product's Body as Axiolid's neutral geometry graph (#367), for `ids` or, when null, every product with a shape, in id order, encoded as `encoding` in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips). |
+| `IReadOnlyList<ProductMeasures> ProductMeasures(IReadOnlyList<ulong>? ids = null, bool net = false)` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or, when null, every product with a shape, in id order; `net` leaves out the openings. |
+| `IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)` | Each product's Body as Axiolid's neutral geometry graph (#367), for `ids` or, when null, every product with a shape, in id order, encoded as `encoding` in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface). |
 | `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids = null)` | Each product's Body as triangles from the reference backend, for `ids` or, when null, every product with a shape, in id order (#328). |
-| `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)` | The surfaces and solids of each product's `representation` as one mesh (#458): `Body` as `ProductMeshes(IReadOnlyList{ulong})`, or `Surface`, `Plan`, `Axis`, `FootPrint`, `Annotation`. |
+| `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)` | The surfaces and solids of each product's `representation` as one mesh (#458): `Body` as `ProductMeshes(IReadOnlyList{ulong})`, or `Surface`, `Plan`, `Axis`, `FootPrint`, `Annotation`, `Reference`. |
+| `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation, IReadOnlyList<string> contexts)` | `ProductMeshes(IReadOnlyList{ulong}, string)` from the representation contexts `contexts` names, best first (#457): `#12`, `ContextType/ContextIdentifier/TargetView` with parts left empty or off (`Model/Body`, `/Fine`), or `*` for any; none is the first Body authored. |
 | `IReadOnlyList<CurvedProduct> ProductCurves(IReadOnlyList<ulong>? ids = null, string representation = "Plan")` | The curves of each product's `representation` as polylines from the reference backend (#458), for `ids` or, when null, every product with a shape, in id order. |
+| `IReadOnlyList<LayeredProduct> ProductLayerMeshes(IReadOnlyList<ulong>? ids = null, bool net = false, bool referenceOnlyApplied = false)` | The Body of each layered wall, slab or plate as one mesh per material layer (#700), for `ids` or, when null, every product with a layer set usage and a shape, in id order. |
 | `IReadOnlyList<PropertySet> PropertySets(ulong id)` | The property sets, quantity sets and predefined property sets of object `id`: its own first, then those its type object holds, an occurrence property overriding an inherited one of the same name. |
 | `IReadOnlyList<ObjectPropertySets> PropertySetsMany(IReadOnlyList<ulong>? ids = null)` | `PropertySets` of each of `ids`, in that order, or, when null, of every object definition (`IfcObjectDefinition` and its subtypes) in file order, in one pass (#358). |
 | `ResolvedUnit ResolveUnit(string measureType, ulong? unit = null)` | The effective unit of a `measureType` value (`IFCAREAMEASURE`): `unit` when given (a property's stated unit), otherwise the project default, resolved exactly to SI. |
 | `IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits)` | Write and remove property and quantity values as one checked transaction: every edit, in order, or none and the model unchanged. |
+| `IReadOnlyList<ulong?> SetProperties(IEnumerable<PropertyEdit> edits, bool si)` | `SetProperties(IEnumerable{PropertyEdit})` with numbers read in SI on request. |
 | `const ulong HandleBase = 4611686018427387904UL { get; }` | The first id of the handle range (2^62): `HandleBase + i` names the entity operation `i` of an `Author` batch produced. |
 | `static ulong Handle(int index) =>` | The handle of the entity operation `index` of an `Author` batch produces, usable wherever a later operation takes an id. |
 | `IReadOnlyList<ulong?> Author(IEnumerable<AuthorOp> ops)` | Apply authoring operations as one checked transaction against the release the header declares: every operation, in order, or none and the model unchanged. |
 | `ulong CreateEntity(string type, IEnumerable<KeyValuePair<string, Value>>? attributes = null)` | Create one entity of `type` from named attributes, checked against the declared release (`Author` with one `AuthorOp.Create`); returns its id. |
 | `void RemoveWithRelationships(ulong id)` | Remove entity `id` with the relationships that reference it, leaving nothing dangling; refused with `still-referenced` while an entity other than a relationship needs it. |
+| `void SetHistoryLimit(int limit)` | Keep at most `limit` undo entries; 0 (the default) turns history off and drops what is held (#465). While it is on, every method that changes the model is one entry (`Author` is one entry for its whole batch). |
+| `HistoryState History { get; }` | The history bound and how many entries each direction holds. |
+| `HistoryChange Undo()` | Restore the model to the state before the last change: entities under their ids and at their file positions, the header included. Undoing a creation frees its id again. A size query or a short buffer applies nothing, so the call is safe to retry. Refused with `history-empty` when there is nothing to undo (also while history is off) and `history-stale` when the model changed outside the history; the model is unchanged then. |
+| `HistoryChange Redo()` | Reverse the last `Undo`. Refused with `history-empty` when there is nothing to redo and `history-stale` as `Undo` is. |
+| `void ClearHistory()` | Drop every undo and redo entry, keeping the limit. |
 | `RemovalReport RemoveProduct(ulong id, bool rebasePlacements = false, bool untypeOccurrences = false, bool dryRun = false)` | Remove product (or type object) `id` with everything it solely owns -- its placement, representation, own property and quantity sets, material usage, openings and ports, and the relationships left without an end -- as one checked transaction, keeping what is shared (a property set another object uses, a type's representation maps). With `dryRun` nothing changes. |
 | `byte[] ExportTable(string query, IEnumerable<string> columns, string format = "csv", string? key = null, string @null = "")` | The entities selector `query` selects as a table (#474): the key column first (`GlobalId`, or `id` with `key`), then one column per value path of `columns` (`Name`, `type.Name`, `Pset_WallCommon.FireRating`), each cell the value the path reads as text. Refuses with `invalid-selector` a query or path that does not parse, `invalid-value` an unknown format or key, and `wrong-entity-type` an entity without a `GlobalId` in a table keyed by it. |
 | `TableImport ImportTable(byte[] data, string format = "csv", string? key = null, string @null = "", bool dryRun = false)` | Apply a table back to the model by its key column (#474), as one checked transaction: every other cell is written by its header's value path, typed by the attribute's declared type or the property's stated one; a cell that reads what the model holds changes nothing, so an exported table imported unchanged is a no-op. Any refusal means nothing was written, as does `dryRun`. |
+| `ToolOutcome RunTool(string name, IReadOnlyDictionary<string, object?>? arguments = null, byte[]? data = null, IfcModel? other = null)` | Run a tool that takes a whole model (#801) by name with named arguments. |
 | `RemovalReport Purge(IEnumerable<string>? classes = null, bool includeRoots = false, bool includeOwnerHistory = false, bool dryRun = false)` | Remove unreferenced entities as one checked transaction. Without `classes`, every resource entity no `IfcRoot` reaches (nor annotates something reached); with them, the entities of those classes (subtypes included) nothing references, an `IfcRoot` only with `includeRoots`. The owner history stays unless `includeOwnerHistory`. |
 | `LengthUnitReport ConvertLengthUnit(string target, bool areaAndVolume = true, bool removeReplacedUnits = true, bool dryRun = false)` | Convert the model's length unit to `target` (#469): an SI `METRE` with any prefix (`MILLIMETRE`, `MILLI METRE`) or `inch`, `foot`, `yard`, `mile`, `US survey foot`. Every length, area and volume value the release declares as one is rescaled, as one checked transaction; values with a unit of their own keep it. With `dryRun` nothing changes. |
 | `double ConvertUnitValue(double value, ulong from, ulong to)` | Convert `value` from unit entity `from` to unit entity `to` of this model (an `IfcSIUnit`, `IfcConversionBasedUnit` or `IfcDerivedUnit`). |
 | `RemovalReport RemoveRepresentation(ulong id, bool dryRun = false)` | Remove shape representation `id` with what only it uses (#481), as one checked transaction: taken off its product definition shape (which goes when left empty), representation map or shape aspects, then removed with its items down to what nothing else uses. Shared items, profiles, points and styles stay. With `dryRun` nothing changes. |
 | `CopyReport CopyProduct(` | Copy product (or type object) `id` with everything it solely owns, as one checked transaction (#479): what `RemoveProduct` would remove with it is copied -- its placement, representation, own property and quantity sets, material usage, ports and, by option, its openings and the doors and windows filling them -- and what it would keep is shared, the copy joining the relationship: its type, shared property sets, classification and, by option, its container and whole. With `dryRun` nothing changes. |
 | `CopyReport Append(IfcModel source, IEnumerable<ulong> ids, GlobalIdMode globalIds = GlobalIdMode.Keep, ReuseKinds reuse = ReuseKinds.All, bool dryRun = false)` | Copy entities `ids` of `source` into this model with what belongs to them, as one checked transaction (#479): what they reference, their property sets, type, material and classification, their openings, fillings and ports, and what attaches to their geometry. Resources equal to this model's are reused (`reuse`); relationships to objects not copied (a spatial container) are skipped and reported. Refused with `unsupported` when the models' length or plane angle units differ, `unsupported-schema` for an entity this model's release cannot hold, `invalid-value` for a kept `GlobalId` this model holds. |
-| `ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)` | Write one value (`SetProperties` with one edit); returns the id of the entity holding it. |
-| `void RemoveProperty(ulong obj, string set, string name)` | Remove one property from `obj`'s own set (`SetProperties` with one edit). |
+| `ulong SetProperty(ulong obj, string set, string name, Value value, string? setType = null)` | Write one value (`SetProperties(IEnumerable{PropertyEdit})` with one edit); returns the id of the entity holding it. |
+| `void RemoveProperty(ulong obj, string set, string name)` | Remove one property from `obj`'s own set (`SetProperties(IEnumerable{PropertyEdit})` with one edit). |
 | `SpatialTree SpatialTree()` | The spatial containment tree: every container with its parent, sub-containers and contained elements. |
 | `IReadOnlyList<Classification> Classifications(ulong id)` | The classifications of object `id`: its own, then its type's. |
 | `MaterialAssignment? Material(ulong id)` | The material association of object `id`, its own or its type's, or null. |
 | `SystemsView Systems()` | Every system with its members and served structures, and the memberships the reader could not honour. |
 | `Cost Cost()` | Every cost schedule and cost item; values as authored, typed. |
+| `Schedule Schedule()` | Every work plan and schedule, task, sequence, calendar and event (#491). |
+| `IReadOnlyList<WorkingDay> WorkingDays(ulong calendar, string from, string to)` | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. |
+| `string OffsetWorkingDays(ulong calendar, string date, long days)` | The `days`-th working day after `date`, before it when negative; throws `out-of-range` when 100 years go by without another one. |
+| `CriticalPath CriticalPath(string start, ulong? schedule = null)` | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task when null, when work can begin on `start` (`YYYY-MM-DD`). |
+| `IReadOnlyList<Approval> Approvals()` | Every approval, in file order. |
+| `IReadOnlyList<Constraint> Constraints()` | Every metric and objective, in id order. |
+| `IReadOnlyList<Control> Controls()` | Every permit, project order, action request and performance history, in id order. |
+| `IReadOnlyList<ConstructionResource> Resources()` | Every construction resource, in file order. |
+| `IReadOnlyList<Inventory> Inventories()` | Every inventory, in file order. |
+| `StructuralAnalysis StructuralAnalysis()` | Every structural analysis model with its groups, members, supports, actions, reactions and loads, as the file states them. |
+| `Styles Styles()` | Every presentation layer, styled item and surface, curve, fill and text style, as the file states them. |
+| `IReadOnlyList<Alignment> Alignments()` | Every alignment, in file order, with its layouts and stationing. |
+| `IReadOnlyList<ulong> ReferencedEntities(ulong id, int? maxDepth = null)` | Every entity that entity `id` references, directly or through others, nearest first and each once, without the entity itself (#491). |
+| `EntityInfo EntityInfo(string typeName)` | Entity type `typeName` (any case) in the declared release: its supertypes, subtypes and attributes. |
+| `TypeInfo TypeInfo(string typeName)` | Type `typeName` (any case) in the declared release: the values of an enumeration, the members of a select, or what a defined type is. |
 | `IReadOnlyList<MapConversion> Georeferencing()` | Every coordinate operation resolved with the project length unit; empty when the model has none. IFC2X3 is read from its `ePSet_MapConversion` and `ePSet_ProjectedCRS` property sets. |
 | `int Count { get; }` | Number of entities. |
 | `string? Schema { get; }` | The first `FILE_SCHEMA` token, e.g. `IFC4`, or null. |

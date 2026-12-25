@@ -102,6 +102,36 @@ pub enum GeorefError {
         /// The unit entity where the walk was abandoned.
         entity: EntityId,
     },
+    /// The reader reported a unit record this resolution reads (#686): the
+    /// file defines its id more than once, or a lenient read skipped a record
+    /// with this id while another record holds it. The kept record cannot be
+    /// shown to be the one the file meant.
+    UnitRecordDamaged {
+        /// The reported record.
+        entity: EntityId,
+        /// Position of the first diagnostic naming it in `Model::diagnostics`.
+        diagnostic: usize,
+    },
+    /// The reader reported a record georeferencing reads other than a unit
+    /// (#690): the CRS, the coordinate operation, its source, or an IFC2X3
+    /// property set or property. The file defines its id more than once, or
+    /// a lenient read skipped a record with this id while another record
+    /// holds it. The kept record cannot be shown to be the one the file
+    /// meant.
+    RecordDamaged {
+        /// The reported record.
+        entity: EntityId,
+        /// Position of the first diagnostic naming it in `Model::diagnostics`.
+        diagnostic: usize,
+    },
+    /// The reader's diagnostics may hide a record georeferencing reads (#686,
+    /// #690): a diagnostic
+    /// of an unclassified kind, a skipped record or duplicate with no id, or
+    /// a skip naming a held id elsewhere.
+    RecordsIncomplete {
+        /// How many diagnostics the model carries.
+        diagnostics: usize,
+    },
     /// The model header declares no `FILE_SCHEMA` token.
     MissingSchema,
     /// The header declares more than one schema, so the profile is ambiguous.
@@ -202,6 +232,20 @@ pub enum GeorefError {
         /// What the property must hold.
         expected: &'static str,
     },
+    /// A map coordinate to carry back into the project is not a number or is
+    /// infinite (#722).
+    NonFiniteCoordinate {
+        /// The coordinate operation.
+        operation: EntityId,
+        /// The coordinate's position: 0 easting, 1 northing, 2 height.
+        axis: usize,
+    },
+    /// The operation has no inverse: it maps the project onto a plane, a line
+    /// or a point, as one with a zero factor does (#722).
+    SingularOperation {
+        /// The coordinate operation.
+        operation: EntityId,
+    },
 }
 
 impl std::fmt::Display for GeorefError {
@@ -244,6 +288,12 @@ impl std::fmt::Display for GeorefError {
             Self::DegenerateAxis { entity } => {
                 write!(f, "{entity} has a zero-length or non-finite map x axis")
             }
+            Self::NonFiniteCoordinate { operation, axis } => {
+                write!(f, "{operation}: map coordinate {axis} is not finite")
+            }
+            Self::SingularOperation { operation } => {
+                write!(f, "{operation} has no inverse: it does not span three dimensions")
+            }
             Self::InvalidScale { entity, value } => {
                 write!(f, "{entity} has invalid map scale {value}")
             }
@@ -253,6 +303,18 @@ impl std::fmt::Display for GeorefError {
             Self::UnitCycle { entity } => {
                 write!(f, "unit conversion chain at {entity} is cyclic or too deep")
             }
+            Self::UnitRecordDamaged { entity, diagnostic } => write!(
+                f,
+                "{entity} is a unit record the reader reported (diagnostic {diagnostic}), so the map unit is not shown"
+            ),
+            Self::RecordDamaged { entity, diagnostic } => write!(
+                f,
+                "{entity} is a record the reader reported (diagnostic {diagnostic}), so the georeferencing is not shown"
+            ),
+            Self::RecordsIncomplete { diagnostics } => write!(
+                f,
+                "{diagnostics} reader diagnostics may hide a record georeferencing reads, so it is not shown"
+            ),
             Self::MissingSchema => {
                 write!(f, "model header declares no FILE_SCHEMA token")
             }

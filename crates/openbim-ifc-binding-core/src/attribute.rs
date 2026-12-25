@@ -51,6 +51,25 @@ pub struct AttributeInfo {
     pub declared_by: String,
 }
 
+impl AttributeInfo {
+    /// The explicit attributes of entity type `type_name`, inherited first.
+    pub(crate) fn of(schema: &ifc::Schema, type_name: &str) -> Result<Vec<Self>, BindingError> {
+        Ok(ifc::attribute_slots(schema, type_name)
+            .map_err(refused)?
+            .into_iter()
+            .map(|slot| AttributeInfo {
+                name: slot.name.to_owned(),
+                index: slot.index,
+                type_name: slot.type_name.to_owned(),
+                optional: slot.optional,
+                aggregate: slot.aggregate,
+                derived: slot.derived,
+                declared_by: slot.declared_by.to_owned(),
+            })
+            .collect())
+    }
+}
+
 impl ToRecord for AttributeInfo {
     fn to_record(&self) -> Record {
         Record::new(
@@ -94,20 +113,7 @@ impl IfcModel {
     /// first, resolved against the declared release.
     pub fn attribute_names(&self, id: u64) -> Result<Vec<AttributeInfo>, BindingError> {
         let schema = self.declared_schema()?;
-        let type_name = &self.entity(id)?.type_name;
-        Ok(ifc::attribute_slots(schema, type_name)
-            .map_err(refused)?
-            .into_iter()
-            .map(|slot| AttributeInfo {
-                name: slot.name.to_owned(),
-                index: slot.index,
-                type_name: slot.type_name.to_owned(),
-                optional: slot.optional,
-                aggregate: slot.aggregate,
-                derived: slot.derived,
-                declared_by: slot.declared_by.to_owned(),
-            })
-            .collect())
+        AttributeInfo::of(schema, &self.entity(id)?.type_name)
     }
 
     /// Attribute `name` (any case) of entity `id`; `null` when the record
@@ -135,8 +141,10 @@ impl IfcModel {
     ) -> Result<Tagged, BindingError> {
         let value = value.into_value()?;
         let schema = self.declared_schema()?;
-        ifc::set_attribute_by_name(&mut self.inner, schema, EntityId(id), name, value)
-            .map(|previous| Tagged::from_value(&previous))
-            .map_err(refused)
+        self.tracked(|this| {
+            ifc::set_attribute_by_name(&mut this.inner, schema, EntityId(id), name, value)
+                .map(|previous| Tagged::from_value(&previous))
+                .map_err(refused)
+        })
     }
 }

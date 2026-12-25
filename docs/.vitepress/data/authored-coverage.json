@@ -2,8 +2,8 @@
   "schema": "IFC4X3_ADD2.exp",
   "concrete": 743,
   "authored": 743,
-  "landed": 740,
-  "renamed": 3,
+  "landed": 741,
+  "renamed": 11,
   "seen_but_unwritable": [],
   "unproven": []
 }

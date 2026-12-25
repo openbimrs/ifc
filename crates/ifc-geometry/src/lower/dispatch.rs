@@ -37,6 +37,7 @@ use crate::lower::csg::{
     lower_swept_disk_node,
 };
 use crate::lower::curve::lower_curve_node;
+use crate::lower::fill_area::lower_annotation_fill_area_node;
 use crate::lower::halfspace::lower_half_space_node;
 use crate::lower::mapped::lower_mapped_item_node;
 use crate::lower::point::{lower_point_on_curve_node, lower_point_on_surface_node};
@@ -100,6 +101,8 @@ pub const IMPLEMENTED: &[&str] = &[
     "IFCADVANCEDFACE",
     "IFCGEOMETRICSET",
     "IFCGEOMETRICCURVESET",
+    // A planar area bounded by curves; a surface (#642).
+    "IFCANNOTATIONFILLAREA",
     // Bare curves/surfaces are valid representation items in Curve2D,
     // Curve3D, SurfaceModel, and plan representations.
     "IFCLINE",
@@ -691,6 +694,7 @@ pub fn lower_representation_item(
             lower_half_space_node(session, id, frame)
         }
         "IFCMAPPEDITEM" => lower_mapped_item_node(session, id, frame),
+        "IFCANNOTATIONFILLAREA" => lower_annotation_fill_area_node(session, id, frame),
         // `IfcCurveSegment` is an IfcSegment, not an IfcCurve, so the
         // inheritance test above does not route it; the curve module lowers
         // it. The IFC4X3 curves themselves route by inheritance (#293).

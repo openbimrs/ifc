@@ -214,6 +214,60 @@ crate directly.
   request, refused per product with typed records;
   [ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes) records
   the decision and why the serialised neutral representation waits.
+- *Amended 2026-10-26 (#538, EXPRESS rules):* each host gains a separate
+  method that validates with the EXPRESS rules of the declared release
+  from `.exp` text the caller supplies (`validate_express`,
+  `validateExpress`, `ValidateExpress`,
+  `openbim_ifc_v0_1_model_validate_express`), parsed on every call with
+  `ExpressRules::parse` against the model's own tables. The text is never
+  bundled: the schemas are CC BY-ND. The existing `validate` signatures are
+  unchanged -- an optional parameter would break the .NET binary and the
+  frozen `v0_1` C symbol -- and there is no handle object and no hidden
+  cache. New codes `express-mismatch` (C 36), for text that declares
+  another schema or disagrees with the tables, and `invalid-express`
+  (C 37), for text that does not parse or names nothing in scope. Reports
+  carry an `indeterminate` count (rules that evaluated to UNKNOWN); the C
+  binding adds `OpenbimIfcExpressValidationSummary` for it, since the
+  `v0_1` summary is frozen. The `validate-express` feature is on by
+  default, so the npm package carries it.
+- *Amended 2026-10-26 (#559, property-edit identity):* the property edit's
+  new sets and relationships derive their name-based `GlobalId` over a
+  per-batch seed too: the seed, the object's `GlobalId`, the set name, the
+  role and a serial, never an entity id. Hosts draw the seed as for
+  authoring: the operating system's on native targets, `Math.random` in the
+  browser. binding-core adds `*_seeded` forms of the property, value and
+  table writes; a `GlobalId` the model holds is refused with
+  `invalid-value`.
+- *Amended 2026-12-24 (#574, the browser's seed):* the npm package draws the
+  seed from `crypto.getRandomValues` through `js-random`, as `newGuid` does,
+  not from `Math.random`, and requires Node 20, the oldest release with a
+  global `crypto`. Node 18 is past its end of life.
+- *Amended 2026-12-24 (#639, SI input):* a property edit batch may state its
+  numbers in SI: `si=True` in Python, `{ si: true }` in JavaScript, an
+  overload in .NET (an optional parameter would break the binary) and a
+  leading `ENUM SI` in the C tape, so no symbol changes. A number no unit
+  applies to is `type-mismatch`, `unsupported` or `invalid-model` by its
+  cause.
+- *Amended 2026-10-27 (#465, undo and redo):* each host exposes the
+  model's history (ADR 0022): `set_history_limit`, `history`, `undo`,
+  `redo` and `clear_history` (`setHistoryLimit`, `SetHistoryLimit` and so
+  on; C `openbim_ifc_v0_1_model_set_history_limit`, `_model_history`,
+  `_model_undo`, `_model_redo`, `_model_clear_history`). History is off by
+  default (limit 0), because recording copies what a change replaces; with
+  a limit, every public mutator of binding-core is one entry, found by a
+  test that scans its source for `&mut self` methods, so a new mutator
+  cannot go unrecorded. New codes `history-empty` (C 38), for an undo or
+  redo with nothing to step through, and `history-stale` (C 39), for a
+  model changed outside the history; a refusal changes nothing. The C
+  `undo` and `redo` follow the removal buffer protocol: a size query or a
+  short buffer peeks and applies nothing. The C ABI becomes 0.1.23, with
+  `OpenbimIfcHistoryState`; no `v0_1` symbol changes.
+- **Patches (#708, #491).** `patch_from` and `apply_patch` (`patchFrom`,
+  `PatchFrom`; C `openbim_ifc_v0_1_model_patch_from`, `_model_apply_patch`)
+  carry a change to another copy of a model, in `ifc-step`'s text form. New
+  code `patch-mismatch` (C 40), for a copy that is not the version the patch
+  was made from; bytes that are no patch are `parse`. No `v0_1` symbol
+  changes.
 
 ## Alternatives considered
 

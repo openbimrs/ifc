@@ -15,7 +15,7 @@
 use std::io::Write;
 
 use ifc::selector::{SelectedValue, SelectorError, SelectorIndex, ValuePath};
-use ifc::{EntityId, Model, ObjectRelationError, ReverseIndex, Schema};
+use ifc::{EntityId, Model, ObjectRelationError, Schema};
 
 use crate::cli::{RelationsArgs, TextFormat};
 use crate::error::{CliError, CliResult, Outcome};
@@ -221,7 +221,7 @@ fn mentions(
     index: &SelectorIndex<'_>,
     id: EntityId,
 ) -> Vec<Mention> {
-    let reverse = ReverseIndex::build(model);
+    let reverse = model.reverse_index();
     let mut out = Vec::new();
     for referrer in reverse.referrers(id) {
         let Some(entity) = model.get(referrer.from) else {

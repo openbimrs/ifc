@@ -4,6 +4,7 @@
 //! curvature depends on the superelevation swing, not only on the endpoint
 //! radii. Expected curvatures here are computed from the spec formula
 //! independently of the implementation.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::authoring::{
     alignment_segment, cant_layout, cant_segment, horizontal_layout, horizontal_segment,
@@ -15,7 +16,7 @@ use ifc_model::{Entity, EntityId, Model, Transaction, Value};
 fn metres() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

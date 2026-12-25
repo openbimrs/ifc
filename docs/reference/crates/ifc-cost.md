@@ -11,7 +11,7 @@ Cost semantics as a borrowed view over the IFC model.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.4.0 (2026-10-03) |
+| Latest release | 0.5.3 (2026-12-25) |
 | Registries | [crates.io `ifc-cost`](https://crates.io/crates/ifc-cost) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `cost` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_cost/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-cost) |
@@ -38,29 +38,12 @@ Cost semantics as a borrowed view over the IFC model.
 
 ## Changes
 
-Latest release, 0.4.0 (2026-10-03):
+Latest release, 0.5.3 (2026-12-25):
 
-### Changed (breaking)
+### Added (#489)
 
-- Release features `ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2` and `ifc4x3`, all
-  default, forward to `ifc-schema`, which this crate now depends on without
-  its default features (#306). Each links one release's table, so a
-  single-release build carries only that table: an IFC4-only browser
-  module with cost shrinks from 1,395,402 to 802,733 bytes. The default
-  build links every release, as before.
-- A release the build leaves out is refused with `UnsupportedSchema`, as
-  an unbundled release already was. A build without default features
-  therefore has to name the releases it reads.
+- `ArithmeticOperator::Modulo`, which IFC4X3 declares. It was read as no operator before. Writing it to another release is refused.
 
-Under 0.x, a minor release.
-
-### Added
-
-- `CostValue::applied_value()`: the `AppliedValue` exactly as authored,
-  typed wrapper and integer payload intact, and
-  `CostValue::unit_basis_component(model)`: the rate basis's
-  `ValueComponent` likewise. `amount()` and `UnitBasis::value` still give
-  the number. For lossless consumers such as the language bindings (#123).
-- Additive: a patch release.
+Semver: minor (a new variant of a non-exhaustive enum).
 
 Full history: [`crates/ifc-cost/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-cost/CHANGELOG.md)

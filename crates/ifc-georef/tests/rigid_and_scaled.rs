@@ -256,3 +256,57 @@ fn ifc4_declares_none_of_the_ifc4x3_operations() {
         );
     }
 }
+
+/// `project_point` undoes `map_point` for every operation this file resolves
+/// and refuses what has no inverse (#722).
+#[test]
+fn a_map_point_comes_back_to_the_project() {
+    let points = [
+        [0.0, 0.0, 0.0],
+        [1.0, 2.0, 3.0],
+        [-125.5, 88.25, -12.0],
+        [5_000.0, -7_500.0, 420.0],
+    ];
+    let conversion = "(#7,#50,500000.,5800000.,100.,0.8,0.6,0.9996";
+    let cases = [
+        // Turned and scaled, IFC4 and IFC4X3.
+        ("IFC4", format!("#80=IFCMAPCONVERSION{conversion});"), 1.0),
+        ("IFC4", format!("#80=IFCMAPCONVERSION{conversion});"), 0.001),
+        (
+            "IFC4X3_ADD2",
+            format!("#80=IFCMAPCONVERSION{conversion});"),
+            0.3048,
+        ),
+        (
+            "IFC4X3_ADD2",
+            format!("#80=IFCMAPCONVERSIONSCALED{conversion},1.0001,0.9998,1.5);"),
+            1.0,
+        ),
+    ];
+    for (release, record, unit) in cases {
+        let model = step(release, &format!("{BASE}{record}\n"));
+        let operation = resolve_project_to_map(&model, OPERATION, unit).expect("resolves");
+        for point in points {
+            let back = operation
+                .project_point(operation.map_point(point))
+                .expect("invertible");
+            for (a, b) in back.iter().zip(point) {
+                assert!(
+                    (a - b).abs() < 1e-8,
+                    "{release} {record}: {back:?} != {point:?}"
+                );
+            }
+        }
+        for (axis, value) in [(0, f64::NAN), (1, f64::INFINITY), (2, f64::NEG_INFINITY)] {
+            let mut map = [500_000.0, 5_800_000.0, 0.0];
+            map[axis] = value;
+            assert_eq!(
+                operation.project_point(map),
+                Err(GeorefError::NonFiniteCoordinate {
+                    operation: OPERATION,
+                    axis,
+                })
+            );
+        }
+    }
+}

@@ -1,5 +1,5 @@
 """Domain records (#123): property sets, the spatial tree, classification,
-materials, systems, cost and georeferencing. All frozen dataclasses.
+materials, systems, cost, schedules and georeferencing. All frozen dataclasses.
 
 Each mirrors one record of the shared binding core, field for field, so
 the JavaScript and C bindings carry the same data under their own names.
@@ -409,6 +409,293 @@ class Cost:
 
 
 @dataclass(frozen=True)
+class WorkControl:
+    """An ``IfcWorkPlan`` or ``IfcWorkSchedule``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identification`` (IFC2X3 ``Identifier``).
+    identification: Optional[str]
+    #: ``Purpose``.
+    purpose: Optional[str]
+    #: ``PredefinedType``, or IFC2X3's ``WorkControlType``.
+    predefined_type: Optional[str]
+    #: ``CreationDate``.
+    creation_date: Optional["Value"]
+    #: ``StartTime``.
+    start_time: Optional["Value"]
+    #: ``FinishTime``.
+    finish_time: Optional["Value"]
+    #: ``Duration``.
+    duration: Optional["Value"]
+    #: ``TotalFloat``.
+    total_float: Optional["Value"]
+    #: Tasks assigned to it (``IfcRelAssignsToControl``), in file order; those
+    #: nested in them are not repeated here.
+    tasks: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class TaskTime:
+    """An ``IfcTaskTime``, or IFC2X3's ``IfcScheduleTimeControl``."""
+
+    #: Its entity id.
+    id: int
+    #: The schedule it belongs to; IFC2X3 only.
+    control: Optional[int]
+    #: ``DurationType``: ``WORKTIME`` or ``ELAPSEDTIME``.
+    duration_type: Optional[str]
+    #: ``ScheduleDuration``.
+    schedule_duration: Optional["Value"]
+    #: ``ScheduleStart``.
+    schedule_start: Optional["Value"]
+    #: ``ScheduleFinish``.
+    schedule_finish: Optional["Value"]
+    #: ``EarlyStart``.
+    early_start: Optional["Value"]
+    #: ``LateFinish``.
+    late_finish: Optional["Value"]
+    #: ``FreeFloat``.
+    free_float: Optional["Value"]
+    #: ``TotalFloat``.
+    total_float: Optional["Value"]
+    #: ``IsCritical``.
+    is_critical: Optional[bool]
+    #: ``ActualDuration``.
+    actual_duration: Optional["Value"]
+    #: ``ActualStart``.
+    actual_start: Optional["Value"]
+    #: ``ActualFinish``.
+    actual_finish: Optional["Value"]
+    #: ``Completion``.
+    completion: Optional[float]
+
+
+@dataclass(frozen=True)
+class ScheduledTask:
+    """An ``IfcTask``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identification`` (IFC2X3 ``TaskId``).
+    identification: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``WorkMethod``.
+    work_method: Optional[str]
+    #: ``IsMilestone``.
+    is_milestone: Optional[bool]
+    #: ``Priority``.
+    priority: Optional[int]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: The task it is nested in (``IfcRelNests``).
+    parent: Optional[int]
+    #: Tasks nested in it, in authored order.
+    children: Tuple[int, ...]
+    #: Its times: at most one in IFC4 and IFC4X3; in IFC2X3 one per schedule that
+    #: times it.
+    times: Tuple[TaskTime, ...]
+
+
+@dataclass(frozen=True)
+class TaskSequence:
+    """An ``IfcRelSequence``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RelatingProcess``.
+    predecessor: int
+    #: ``RelatedProcess``.
+    successor: int
+    #: ``SequenceType``, such as ``FINISH_START``.
+    sequence_type: Optional[str]
+    #: The lag as authored and typed: an ``IFCDURATION``, an ``IFCRATIOMEASURE`` of
+    #: the predecessor's duration, or IFC2X3's ``IFCTIMEMEASURE`` in the project's
+    #: time unit.
+    lag: Optional["Value"]
+    #: The lag's ``DurationType``.
+    lag_type: Optional[str]
+
+
+@dataclass(frozen=True)
+class TimePeriod:
+    """An ``IfcTimePeriod``."""
+
+    #: ``StartTime``.
+    start: Optional[str]
+    #: ``EndTime``.
+    end: Optional[str]
+
+
+@dataclass(frozen=True)
+class RecurrencePattern:
+    """An ``IfcRecurrencePattern``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RecurrenceType``, such as ``WEEKLY``.
+    recurrence_type: Optional[str]
+    #: ``DayComponent``: days of the month.
+    days: Tuple[int, ...]
+    #: ``WeekdayComponent``: 1 Monday to 7 Sunday.
+    weekdays: Tuple[int, ...]
+    #: ``MonthComponent``: 1 to 12.
+    months: Tuple[int, ...]
+    #: ``Position``.
+    position: Optional[int]
+    #: ``Interval``.
+    interval: Optional[int]
+    #: ``Occurrences``.
+    occurrences: Optional[int]
+    #: ``TimePeriods``, each its start and end as authored.
+    time_periods: Tuple[TimePeriod, ...]
+
+
+@dataclass(frozen=True)
+class WorkTime:
+    """An ``IfcWorkTime``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Start`` (IFC4X3 ``StartDate``).
+    start: Optional[str]
+    #: ``Finish`` (IFC4X3 ``FinishDate``).
+    finish: Optional[str]
+    #: ``RecurrencePattern``.
+    recurrence: Optional[RecurrencePattern]
+
+
+@dataclass(frozen=True)
+class WorkCalendar:
+    """An ``IfcWorkCalendar``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``WorkingTimes``.
+    working_times: Tuple[WorkTime, ...]
+    #: ``ExceptionTimes``.
+    exception_times: Tuple[WorkTime, ...]
+
+
+@dataclass(frozen=True)
+class ScheduledEvent:
+    """An ``IfcEvent``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``EventTriggerType``, or the user's own when it is ``USERDEFINED``.
+    trigger: Optional[str]
+    #: ``EventOccurenceTime.ActualDate``.
+    actual: Optional[str]
+    #: ``EarlyDate``.
+    early: Optional[str]
+    #: ``LateDate``.
+    late: Optional[str]
+    #: ``ScheduleDate``.
+    scheduled: Optional[str]
+
+
+@dataclass(frozen=True)
+class Schedule:
+    """What the file states about its schedules."""
+
+    #: ``IfcWorkPlan``s and ``IfcWorkSchedule``s, in id order.
+    controls: Tuple[WorkControl, ...]
+    #: ``IfcTask``s, in file order.
+    tasks: Tuple[ScheduledTask, ...]
+    #: ``IfcRelSequence``s, in file order.
+    sequences: Tuple[TaskSequence, ...]
+    #: ``IfcWorkCalendar``s, in file order; none in IFC2X3.
+    calendars: Tuple[WorkCalendar, ...]
+    #: ``IfcEvent``s, in file order; none in IFC2X3.
+    events: Tuple[ScheduledEvent, ...]
+
+
+@dataclass(frozen=True)
+class WorkingDay:
+    """A day something is worked on, by a calendar."""
+
+    #: ``YYYY-MM-DD``.
+    date: str
+    #: The seconds worked.
+    seconds: float
+    #: The stretches worked, ascending: start and end in seconds since midnight,
+    #: one after the other.
+    periods: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class PlannedTask:
+    """When one task can and must be done; the dates are days worked."""
+
+    #: The ``IfcTask``.
+    task: int
+    #: The calendar it was planned on.
+    calendar: Optional[int]
+    #: The days it takes.
+    duration: int
+    #: The first day it can start.
+    early_start: str
+    #: Its last day when it does.
+    early_finish: str
+    #: The last day it can start without moving the finish.
+    late_start: str
+    #: Its last day when it does.
+    late_finish: str
+    #: The days it can slip without moving the finish.
+    total_float: int
+    #: The same without moving a successor.
+    free_float: int
+    #: Whether it has no total float.
+    is_critical: bool
+
+
+@dataclass(frozen=True)
+class CriticalPath:
+    """The plan of a schedule, in whole days."""
+
+    #: The last day worked.
+    finish: str
+    #: The tasks without subtasks, a predecessor before its successors.
+    tasks: Tuple[PlannedTask, ...]
+
+
+@dataclass(frozen=True)
 class ProjectedCrs:
     """An ``IfcProjectedCRS``."""
 
@@ -611,6 +898,62 @@ class AuthorOp:
         return cls._of("remove", entity=entity)
 
     @classmethod
+    def remove_products(
+        cls,
+        products: Sequence[int],
+        *,
+        rebase_placements: bool = False,
+        untype_occurrences: bool = False,
+        material_definitions: bool = False,
+    ) -> "AuthorOp":
+        """Remove products and type objects with what only they use, as
+        :meth:`IfcModel.remove_product` does each, in one step. Refused where a
+        placement that stays is relative to one (unless ``rebase_placements``)
+        or a type still types an object (unless ``untype_occurrences``);
+        ``material_definitions`` takes materials only they use too."""
+        return cls._of(
+            "remove_products",
+            products=list(products),
+            rebase_placements=rebase_placements,
+            untype_occurrences=untype_occurrences,
+            material_definitions=material_definitions,
+        )
+
+    @classmethod
+    def remove_relationship(cls, relationship: int) -> "AuthorOp":
+        """Remove one ``IfcRelationship`` and leave what it relates; another
+        relationship's optional reference to it is unset."""
+        return cls._of("remove_relationship", relationship=relationship)
+
+    @classmethod
+    def reassign_class(
+        cls,
+        entity: int,
+        type_name: str,
+        *,
+        attributes: Optional[Mapping[str, Value]] = None,
+        drop_unmapped: bool = False,
+        remove_relationships: bool = False,
+        move_pairs: bool = False,
+    ) -> "AuthorOp":
+        """Turn an ``IfcObject`` or a type object into class ``type_name``,
+        keeping its id, its ``GlobalId``, its relationships and the
+        attributes both classes declare; ``attributes`` are set over those.
+        Refused when an attribute (unless ``drop_unmapped``) or a
+        relationship (unless ``remove_relationships``) would be lost, or its
+        type object no longer fits (unless ``move_pairs``, which reassigns
+        that too)."""
+        return cls._of(
+            "reassign_class",
+            type=type_name,
+            entity=entity,
+            attributes=attributes,
+            drop_unmapped=True if drop_unmapped else None,
+            remove_relationships=True if remove_relationships else None,
+            move_pairs=True if move_pairs else None,
+        )
+
+    @classmethod
     def project(
         cls,
         attributes: Optional[Mapping[str, Value]] = None,
@@ -693,6 +1036,11 @@ class AuthorOp:
         """``IfcRelDefinesByType``; an object already typed is refused
         unless ``replace``.
 
+        When the type already has an ``IfcRelDefinesByType`` the objects
+        join its ``RelatedObjects`` and the produced id is that
+        relationship's; ``owner_history`` applies only to a relationship
+        that is created (#534).
+
         With ``map_representations`` the type's ``RepresentationMaps`` are
         mapped onto each object (``IfcMappedItem`` through
         ``mapping_target`` or an identity operator); with
@@ -751,6 +1099,83 @@ class AuthorOp:
             parts=list(parts),
             owner_history=owner_history,
             replace=replace,
+        )
+
+    @classmethod
+    def nest(
+        cls,
+        parent: int,
+        parts: Sequence[int],
+        *,
+        into: Optional[int] = None,
+        owner_history: Optional[int] = None,
+        replace: bool = False,
+    ) -> "AuthorOp":
+        """``IfcRelNests``, its parts in this order; appended to the
+        relationship ``into`` when given. A part nested elsewhere is refused
+        unless ``replace``, which moves it."""
+        return cls._of(
+            "nest",
+            parent=parent,
+            parts=list(parts),
+            into=into,
+            owner_history=owner_history,
+            replace=replace,
+        )
+
+    @classmethod
+    def reorder_nesting(cls, relationship: int, parts: Sequence[int]) -> "AuthorOp":
+        """Give an ``IfcRelNests`` exactly the parts it has in another order."""
+        return cls._of("reorder_nesting", relationship=relationship, parts=list(parts))
+
+    @classmethod
+    def add_members(cls, to: int, members: Sequence[int]) -> "AuthorOp":
+        """Add units, layered items or objects to an existing
+        ``IfcUnitAssignment``, ``IfcPresentationLayerAssignment`` or
+        ``IfcRelAssigns``; one it holds already is skipped."""
+        return cls._of("add_members", to=to, members=list(members))
+
+    @classmethod
+    def survey_point(
+        cls,
+        context: int,
+        location: Sequence[float],
+        *,
+        relative_to: Optional[int] = None,
+        attributes: Optional[Mapping[str, Value]] = None,
+        owner_history: Optional[int] = None,
+    ) -> "AuthorOp":
+        """A survey point: an ``IfcAnnotation`` at ``location``, in the model's
+        length unit, shown as one point; ``SURVEY`` in IFC4X3."""
+        return cls._of(
+            "survey_point",
+            context=context,
+            location=list(location),
+            relative_to=relative_to,
+            attributes=attributes,
+            owner_history=owner_history,
+        )
+
+    @classmethod
+    def place_product(
+        cls,
+        product: int,
+        matrix: Sequence[float],
+        *,
+        frame: str = "world",
+        children: str = "follow",
+    ) -> "AuthorOp":
+        """Put a product where a rigid, column-major 4x4 ``matrix`` says. It is
+        laid out as :attr:`ProductPlacement.transform`, but its origin is in the
+        model's length unit, not in metres. ``frame`` is ``"world"`` or
+        ``"parent"``, the placement it is relative to; the placements relative
+        to it ``"follow"`` or ``"stay"`` (``children``)."""
+        return cls._of(
+            "place_product",
+            product=product,
+            matrix=list(matrix),
+            frame=frame,
+            children=children,
         )
 
     @classmethod
@@ -962,6 +1387,30 @@ class RemovalReport:
 
 
 @dataclass(frozen=True)
+class HistoryState:
+    """How much history :meth:`IfcModel.history` reports: the bound on undo
+    entries (``limit``, 0 while history is off) and the entries
+    :meth:`IfcModel.undo` (``undo``) and :meth:`IfcModel.redo` (``redo``)
+    can step through."""
+
+    limit: int
+    undo: int
+    redo: int
+
+
+@dataclass(frozen=True)
+class HistoryChange:
+    """What :meth:`IfcModel.undo` or :meth:`IfcModel.redo` restored:
+    entities ``created`` (absent before, present after), ``removed`` and
+    ``modified``, and whether the file ``header`` changed."""
+
+    created: Tuple[int, ...]
+    removed: Tuple[int, ...]
+    modified: Tuple[int, ...]
+    header: bool
+
+
+@dataclass(frozen=True)
 class CopiedEntity:
     """An original and its copy (or, in :attr:`CopyReport.reused`, the
     target entity used for it)."""
@@ -1105,6 +1554,849 @@ class TableImport:
     refusals: Tuple[TableRefusal, ...]
 
 
+@dataclass(frozen=True)
+class ToolChange:
+    """Entities :meth:`IfcModel.run_tool` changed in one way (#801);
+    ``what`` is that way in words that stay the same."""
+
+    what: str
+    entities: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ToolNote:
+    """Something :meth:`IfcModel.run_tool` found or could not carry over.
+
+    ``code`` is a short name for its kind that stays the same. ``fixes``
+    names how ``doctor`` can fix it, each to pass as ``fix``.
+    """
+
+    code: str
+    entities: Tuple[int, ...]
+    message: str
+    fixes: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ToolValue:
+    """A number ``cost`` or ``work`` of :meth:`IfcModel.run_tool` worked out;
+    ``None`` when the model does not say."""
+
+    name: str
+    entity: Optional[int]
+    amount: Optional[float]
+
+
+@dataclass(frozen=True)
+class ToolReport:
+    """What :meth:`IfcModel.run_tool` did.
+
+    ``applied`` says whether the model was changed, ``entity`` is the schedule
+    an import made, and ``files`` names the files written.
+    """
+
+    tool: str
+    applied: bool
+    entity: Optional[int]
+    changes: Tuple[ToolChange, ...]
+    notes: Tuple[ToolNote, ...]
+    values: Tuple[ToolValue, ...]
+    files: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Approval:
+    """An ``IfcApproval``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Identifier``.
+    identifier: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``TimeOfApproval``: ISO 8601 text, or in IFC2X3 a reference to a date
+    #: record.
+    time_of_approval: Optional["Value"]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``Level``.
+    level: Optional[str]
+    #: ``Qualifier``.
+    qualifier: Optional[str]
+    #: ``RequestingApproval``: the actor who asked.
+    requesting_approval: Optional[int]
+    #: ``GivingApproval``: the actor who agrees.
+    giving_approval: Optional[int]
+    #: Objects it applies to (``IfcRelAssociatesApproval``), in file order.
+    objects: Tuple[int, ...]
+    #: Resources it applies to (``IfcResourceApprovalRelationship``), in file
+    #: order.
+    resources: Tuple[int, ...]
+    #: Approvals related to it (``IfcApprovalRelationship``), in file order.
+    related_approvals: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """An ``IfcMetric`` or ``IfcObjective``."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case: ``IFCMETRIC`` or ``IFCOBJECTIVE``.
+    type_name: str
+    #: ``Name``.
+    name: str
+    #: ``Description``.
+    description: Optional[str]
+    #: ``ConstraintGrade``, such as ``HARD``.
+    grade: str
+    #: ``UserDefinedGrade``.
+    user_defined_grade: Optional[str]
+    #: ``ConstraintSource``.
+    source: Optional[str]
+    #: ``CreatingActor``.
+    creating_actor: Optional[int]
+    #: ``CreationTime``: ISO 8601 text, or in IFC2X3 a reference to a date record.
+    creation_time: Optional["Value"]
+    #: A metric's ``Benchmark``, such as ``LESSTHANOREQUALTO``.
+    benchmark: Optional[str]
+    #: A metric's ``ValueSource``.
+    value_source: Optional[str]
+    #: A metric's ``DataValue``, typed, or a reference to a table or value.
+    data_value: Optional["Value"]
+    #: A metric's ``ReferencePath``: the ``IfcReference`` to what it measures.
+    reference_path: Optional[int]
+    #: An objective's ``ObjectiveQualifier``, such as ``CODECOMPLIANCE``.
+    qualifier: Optional[str]
+    #: An objective's ``UserDefinedQualifier``.
+    user_defined_qualifier: Optional[str]
+    #: An objective's ``LogicalAggregator``: how its benchmarks combine.
+    logical_aggregator: Optional[str]
+    #: An objective's ``BenchmarkValues``, in authored order.
+    benchmark_values: Tuple[int, ...]
+    #: Objects it applies to (``IfcRelAssociatesConstraint``), in file order.
+    objects: Tuple[int, ...]
+    #: Resources it applies to (``IfcResourceConstraintRelationship``), in file
+    #: order.
+    resources: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Control:
+    """An ``IfcPermit``, ``IfcProjectOrder``, ``IfcActionRequest`` or
+    ``IfcPerformanceHistory``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``ObjectType``.
+    object_type: Optional[str]
+    #: ``Identification``, or the IFC2X3 ``PermitID``, ``RequestID`` or ``ID``.
+    identification: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: ``Status``.
+    status: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: A performance history's ``LifeCyclePhase``.
+    life_cycle_phase: Optional[str]
+    #: Objects it governs (``IfcRelAssignsToControl``), in file order.
+    objects: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ResourceTime:
+    """An ``IfcResourceTime``. Dates and durations are ISO 8601 text, usages a
+    ratio: 2 is two of it at once."""
+
+    #: Its entity id.
+    id: int
+    #: ``ScheduleWork``.
+    schedule_work: Optional[str]
+    #: ``ScheduleUsage``.
+    schedule_usage: Optional[float]
+    #: ``ScheduleStart``.
+    schedule_start: Optional[str]
+    #: ``ScheduleFinish``.
+    schedule_finish: Optional[str]
+    #: ``LevelingDelay``.
+    leveling_delay: Optional[str]
+    #: ``IsOverAllocated``.
+    is_over_allocated: Optional[bool]
+    #: ``ActualWork``.
+    actual_work: Optional[str]
+    #: ``ActualUsage``.
+    actual_usage: Optional[float]
+    #: ``RemainingWork``.
+    remaining_work: Optional[str]
+    #: ``RemainingUsage``.
+    remaining_usage: Optional[float]
+    #: ``Completion``.
+    completion: Optional[float]
+
+
+@dataclass(frozen=True)
+class ConstructionResource:
+    """An ``IfcConstructionResource``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case, such as ``IFCLABORRESOURCE``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Identification`` (IFC2X3 ``ResourceIdentifier``).
+    identification: Optional[str]
+    #: ``LongDescription``.
+    long_description: Optional[str]
+    #: ``PredefinedType``.
+    predefined_type: Optional[str]
+    #: The resource it is nested in (``IfcRelNests``), such as its crew.
+    parent: Optional[int]
+    #: Resources nested in it, in authored order.
+    children: Tuple[int, ...]
+    #: ``Usage``.
+    usage: Optional[ResourceTime]
+    #: ``BaseCosts``: ``IfcAppliedValue``s.
+    base_costs: Tuple[int, ...]
+    #: ``BaseQuantity``: an ``IfcPhysicalQuantity``, in IFC2X3 an
+    #: ``IfcMeasureWithUnit``.
+    base_quantity: Optional[int]
+    #: What it is assigned to (``IfcRelAssignsToResource``), such as the tasks it
+    #: works on, in file order.
+    objects: Tuple[int, ...]
+    #: IFC2X3 ``ResourceGroup``.
+    resource_group: Optional[str]
+    #: IFC2X3 ``ResourceConsumption``.
+    resource_consumption: Optional[str]
+    #: IFC2X3 ``SkillSet`` of labour.
+    skill_set: Optional[str]
+    #: IFC2X3 ``Suppliers`` of a material.
+    suppliers: Tuple[int, ...]
+    #: IFC2X3 ``UsageRatio`` of a material.
+    usage_ratio: Optional[float]
+    #: IFC2X3 ``SubContractor`` of a subcontract.
+    sub_contractor: Optional[int]
+    #: IFC2X3 ``JobDescription`` of a subcontract.
+    job_description: Optional[str]
+
+
+@dataclass(frozen=True)
+class Inventory:
+    """An ``IfcInventory``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Description``.
+    description: Optional[str]
+    #: ``PredefinedType`` (IFC2X3 ``InventoryType``).
+    predefined_type: Optional[str]
+    #: ``Jurisdiction``: the actor who owns it.
+    jurisdiction: Optional[int]
+    #: ``ResponsiblePersons``.
+    responsible_persons: Tuple[int, ...]
+    #: ``LastUpdateDate``: text, or in IFC2X3 a reference to an
+    #: ``IfcCalendarDate``.
+    last_update_date: Optional["Value"]
+    #: ``CurrentValue``: an ``IfcCostValue``.
+    current_value: Optional[int]
+    #: ``OriginalValue``: an ``IfcCostValue``.
+    original_value: Optional[int]
+    #: What it lists (``IfcRelAssignsToGroup``), in file order.
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class AnalysisModel:
+    """An ``IfcStructuralAnalysisModel``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``ObjectType``.
+    object_type: Optional[str]
+    #: ``PredefinedType``, such as ``LOADING_3D``.
+    predefined_type: str
+    #: ``OrientationOf2DPlane``.
+    orientation_of_2d_plane: Optional[int]
+    #: ``LoadedBy``: its load groups.
+    loaded_by: Tuple[int, ...]
+    #: ``HasResults``: its result groups.
+    result_groups: Tuple[int, ...]
+    #: ``SharedPlacement``; not in IFC2X3.
+    shared_placement: Optional[int]
+    #: The members and connections grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class LoadGroup:
+    """An ``IfcStructuralLoadGroup`` or ``IfcStructuralLoadCase``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``PredefinedType``, such as ``LOAD_CASE``.
+    predefined_type: str
+    #: ``ActionType``, such as ``PERMANENT_G``.
+    action_type: str
+    #: ``ActionSource``, such as ``SNOW_S``.
+    action_source: str
+    #: ``Coefficient``.
+    coefficient: Optional[float]
+    #: ``Purpose``.
+    purpose: Optional[str]
+    #: The actions or load groups grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ResultGroup:
+    """An ``IfcStructuralResultGroup``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: ``TheoryType``, such as ``FIRST_ORDER_THEORY``.
+    theory_type: str
+    #: ``ResultForLoadGroup``.
+    result_for_load_group: Optional[int]
+    #: ``IsLinear``.
+    is_linear: bool
+    #: The reactions grouped in it (``IfcRelAssignsToGroup``).
+    items: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StructuralMember:
+    """An ``IfcStructuralCurveMember`` or ``IfcStructuralSurfaceMember``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``PredefinedType``, such as ``RIGID_JOINED_MEMBER`` or ``SHELL``.
+    predefined_type: str
+    #: A curve member's ``Axis``, the direction of its local z; not in IFC2X3.
+    axis: Optional[int]
+    #: A surface member's ``Thickness``.
+    thickness: Optional[float]
+
+
+@dataclass(frozen=True)
+class BoundaryCondition:
+    """An ``IfcBoundaryCondition``. A stiffness is a real, or from IFC4 on a
+    boolean: true is rigid, false is free."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case: at a node, along an edge or on a face.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Stiffness against moving along X.
+    translational_x: Optional["Value"]
+    #: Along Y.
+    translational_y: Optional["Value"]
+    #: Along Z.
+    translational_z: Optional["Value"]
+    #: Stiffness against turning about X; none on a face.
+    rotational_x: Optional["Value"]
+    #: About Y.
+    rotational_y: Optional["Value"]
+    #: About Z.
+    rotational_z: Optional["Value"]
+    #: ``WarpingStiffness`` of an ``IfcBoundaryNodeConditionWarping``.
+    warping: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class StructuralConnection:
+    """An ``IfcStructuralPointConnection``, ``IfcStructuralCurveConnection`` or
+    ``IfcStructuralSurfaceConnection``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: ``AppliedCondition``: how it is supported.
+    applied_condition: Optional[BoundaryCondition]
+
+
+@dataclass(frozen=True)
+class MemberConnection:
+    """An ``IfcRelConnectsStructuralMember``."""
+
+    #: Its entity id.
+    id: int
+    #: ``RelatingStructuralMember``.
+    member: int
+    #: ``RelatedStructuralConnection``.
+    connection: int
+    #: ``AppliedCondition``: how the member is held at the connection, such as a
+    #: hinge.
+    applied_condition: Optional[BoundaryCondition]
+    #: ``AdditionalConditions``: an ``IfcStructuralConnectionCondition``.
+    additional_conditions: Optional[int]
+    #: ``SupportedLength``.
+    supported_length: Optional[float]
+    #: ``ConditionCoordinateSystem``.
+    coordinate_system: Optional[int]
+
+
+@dataclass(frozen=True)
+class StructuralActivity:
+    """An ``IfcStructuralAction`` or ``IfcStructuralReaction``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: Its entity type, upper-case, such as ``IFCSTRUCTURALPOINTACTION``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Whether it is a reaction, not an action.
+    is_reaction: bool
+    #: The member, connection or element it acts on
+    #: (``IfcRelConnectsStructuralActivity``).
+    target: Optional[int]
+    #: ``AppliedLoad``: one of the loads.
+    load: int
+    #: ``GlobalOrLocal``: ``GLOBAL_COORDS`` or ``LOCAL_COORDS``.
+    coordinate_system: str
+    #: ``PredefinedType``, such as ``CONST``; not of a point activity.
+    predefined_type: Optional[str]
+    #: An action's ``DestabilizingLoad``.
+    destabilizing_load: Optional[bool]
+    #: ``ProjectedOrTrue``, such as ``TRUE_LENGTH``.
+    projected_or_true: Optional[str]
+    #: IFC2X3 ``CausedBy``: the reaction that causes the action.
+    caused_by: Optional[int]
+
+
+@dataclass(frozen=True)
+class LoadComponent:
+    """One number of a load."""
+
+    #: The attribute, such as ``ForceZ``.
+    name: str
+    #: Its value.
+    value: float
+
+
+@dataclass(frozen=True)
+class LoadLocation:
+    """Where one load of a configuration acts."""
+
+    #: One length along a curve, or two on a surface.
+    coordinates: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class StructuralLoad:
+    """An ``IfcStructuralLoad``."""
+
+    #: Its entity id.
+    id: int
+    #: Its entity type, upper-case, such as ``IFCSTRUCTURALLOADSINGLEFORCE``.
+    type_name: str
+    #: ``Name``.
+    name: Optional[str]
+    #: Its stated numbers, in the order of its attributes; an unset one is not
+    #: listed.
+    components: Tuple[LoadComponent, ...]
+    #: The loads of an ``IfcStructuralLoadConfiguration``, in order.
+    values: Tuple[int, ...]
+    #: Where each of ``values`` acts, when stated.
+    locations: Tuple[LoadLocation, ...]
+
+
+@dataclass(frozen=True)
+class StructuralAnalysis:
+    """Everything the file states for structural analysis, each list in file
+    order."""
+
+    #: ``IfcStructuralAnalysisModel``s.
+    models: Tuple[AnalysisModel, ...]
+    #: ``IfcStructuralLoadGroup``s, load cases included.
+    load_groups: Tuple[LoadGroup, ...]
+    #: ``IfcStructuralResultGroup``s.
+    result_groups: Tuple[ResultGroup, ...]
+    #: ``IfcStructuralMember``s.
+    members: Tuple[StructuralMember, ...]
+    #: ``IfcStructuralConnection``s: supports and joints.
+    connections: Tuple[StructuralConnection, ...]
+    #: ``IfcRelConnectsStructuralMember``s: which connection holds which member.
+    member_connections: Tuple[MemberConnection, ...]
+    #: ``IfcStructuralActivity``s: actions and reactions.
+    activities: Tuple[StructuralActivity, ...]
+    #: ``IfcStructuralLoad``s, which the activities name.
+    loads: Tuple[StructuralLoad, ...]
+
+
+@dataclass(frozen=True)
+class PresentationLayer:
+    """An ``IfcPresentationLayerAssignment``, with or without a style."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: str
+    #: ``Description``.
+    description: Optional[str]
+    #: ``Identifier``.
+    identifier: Optional[str]
+    #: ``AssignedItems``: representations and representation items.
+    items: Tuple[int, ...]
+    #: ``LayerOn``; only of an ``IfcPresentationLayerWithStyle``, as the next
+    #: three.
+    is_on: Optional[bool]
+    #: ``LayerFrozen``.
+    is_frozen: Optional[bool]
+    #: ``LayerBlocked``.
+    is_blocked: Optional[bool]
+    #: ``LayerStyles``.
+    styles: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StyledItem:
+    """An ``IfcStyledItem``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: The ``IfcRepresentationItem`` it styles; none when it styles a material.
+    item: Optional[int]
+    #: Its styles, those of an ``IfcPresentationStyleAssignment`` in its place.
+    styles: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class StyleColour:
+    """An ``IfcColour``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``: of a predefined colour, such as ``red``, what it is.
+    name: Optional[str]
+    #: Red, green and blue, 0 to 1; empty for a colour the file only names, such as
+    #: ``by layer``.
+    rgb: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class ColourOrFactor:
+    """An ``IfcColourOrFactor``: one of the two."""
+
+    #: A colour of its own.
+    colour: Optional[StyleColour]
+    #: A factor of the surface colour.
+    factor: Optional[float]
+
+
+@dataclass(frozen=True)
+class SurfaceRendering:
+    """The reflectance data of an ``IfcSurfaceStyleRendering``."""
+
+    #: Its entity id.
+    id: int
+    #: ``ReflectanceMethod``, such as ``PHONG``.
+    reflectance_method: str
+    #: ``DiffuseColour``.
+    diffuse: Optional[ColourOrFactor]
+    #: ``TransmissionColour``.
+    transmission: Optional[ColourOrFactor]
+    #: ``DiffuseTransmissionColour``.
+    diffuse_transmission: Optional[ColourOrFactor]
+    #: ``ReflectionColour``.
+    reflection: Optional[ColourOrFactor]
+    #: ``SpecularColour``.
+    specular: Optional[ColourOrFactor]
+    #: ``SpecularHighlight``: an exponent or a roughness, typed.
+    specular_highlight: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class SurfaceStyle:
+    """An ``IfcSurfaceStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``Side``: ``POSITIVE``, ``NEGATIVE`` or ``BOTH``.
+    side: str
+    #: ``SurfaceColour`` of its shading or rendering.
+    colour: Optional[StyleColour]
+    #: ``Transparency``: 0 opaque, 1 clear.
+    transparency: Optional[float]
+    #: Its ``IfcSurfaceStyleRendering``.
+    rendering: Optional[SurfaceRendering]
+    #: ``IfcSurfaceTexture``s of its ``IfcSurfaceStyleWithTextures``.
+    textures: Tuple[int, ...]
+    #: ``Styles``: every element, those above and lighting, refraction or an
+    #: external style.
+    elements: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class CurveStyle:
+    """An ``IfcCurveStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``CurveColour``.
+    colour: Optional[StyleColour]
+    #: ``CurveWidth``, typed, or a reference to a measure with a unit.
+    width: Optional["Value"]
+    #: ``CurveFont``: a reference to a font, its scaling or a predefined one.
+    font: Optional["Value"]
+    #: ``ModelOrDraughting``; not in IFC2X3.
+    model_or_draughting: Optional[bool]
+
+
+@dataclass(frozen=True)
+class FillStyle:
+    """An ``IfcFillAreaStyle``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: The solid colour among its fills.
+    colour: Optional[StyleColour]
+    #: ``FillStyles``: every fill, the colour and hatchings, tiles or external
+    #: ones.
+    fills: Tuple[int, ...]
+    #: ``ModelOrDraughting`` (IFC4X3 ``ModelorDraughting``); not in IFC2X3.
+    model_or_draughting: Optional[bool]
+
+
+@dataclass(frozen=True)
+class TextStyle:
+    """An ``IfcTextStyle`` with its ``IfcTextStyleFontModel``."""
+
+    #: Its entity id.
+    id: int
+    #: ``Name``.
+    name: Optional[str]
+    #: ``TextFontStyle``: the font it names.
+    font: int
+    #: ``FontFamily``: the names to try, in order; empty for an external font.
+    font_family: Tuple[str, ...]
+    #: ``FontStyle``, such as ``italic``.
+    font_style: Optional[str]
+    #: ``FontVariant``, such as ``small-caps``.
+    font_variant: Optional[str]
+    #: ``FontWeight``, such as ``700``.
+    font_weight: Optional[str]
+    #: ``FontSize``, typed.
+    font_size: Optional["Value"]
+
+
+@dataclass(frozen=True)
+class Styles:
+    """Every style and layer the file states, each list in file order."""
+
+    #: ``IfcPresentationLayerAssignment``s.
+    layers: Tuple[PresentationLayer, ...]
+    #: ``IfcStyledItem``s.
+    styled_items: Tuple[StyledItem, ...]
+    #: ``IfcSurfaceStyle``s.
+    surface_styles: Tuple[SurfaceStyle, ...]
+    #: ``IfcCurveStyle``s.
+    curve_styles: Tuple[CurveStyle, ...]
+    #: ``IfcFillAreaStyle``s.
+    fill_styles: Tuple[FillStyle, ...]
+    #: ``IfcTextStyle``s.
+    text_styles: Tuple[TextStyle, ...]
+
+
+@dataclass(frozen=True)
+class HorizontalSegment:
+    """An ``IfcAlignmentHorizontalSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``LINE``, ``CIRCULARARC`` or ``CLOTHOID``.
+    predefined_type: str
+    #: ``StartPoint``: x and y, metres.
+    start_point: Tuple[float, ...]
+    #: ``StartDirection``, radians from the x axis.
+    start_direction: float
+    #: ``StartRadiusOfCurvature``, metres; 0 is straight, positive turns left.
+    start_radius: float
+    #: ``EndRadiusOfCurvature``.
+    end_radius: float
+    #: ``SegmentLength``, metres.
+    length: float
+    #: ``GravityCenterLineHeight`` of a Viennese bend, metres.
+    gravity_center_line_height: Optional[float]
+
+
+@dataclass(frozen=True)
+class VerticalSegment:
+    """An ``IfcAlignmentVerticalSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``CONSTANTGRADIENT`` or ``PARABOLICARC``.
+    predefined_type: str
+    #: ``StartDistAlong``, metres along the horizontal layout.
+    start_distance: float
+    #: ``HorizontalLength``, metres.
+    length: float
+    #: ``StartHeight``, metres.
+    start_height: float
+    #: ``StartGradient``: 0.02 rises 2 %.
+    start_gradient: float
+    #: ``EndGradient``.
+    end_gradient: float
+    #: ``RadiusOfCurvature`` of an arc, metres.
+    radius_of_curvature: Optional[float]
+
+
+@dataclass(frozen=True)
+class CantSegment:
+    """An ``IfcAlignmentCantSegment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``PredefinedType``, such as ``CONSTANTCANT`` or ``LINEARTRANSITION``.
+    predefined_type: str
+    #: ``StartDistAlong``, metres along the horizontal layout.
+    start_distance: float
+    #: ``HorizontalLength``, metres.
+    length: float
+    #: ``StartCantLeft``, metres.
+    start_cant_left: float
+    #: ``EndCantLeft``; unset when the cant stays.
+    end_cant_left: Optional[float]
+    #: ``StartCantRight``, metres.
+    start_cant_right: float
+    #: ``EndCantRight``; unset when the cant stays.
+    end_cant_right: Optional[float]
+
+
+@dataclass(frozen=True)
+class AlignmentStation:
+    """An ``IfcReferent`` with a ``Pset_Stationing``."""
+
+    #: The ``IfcReferent``.
+    referent: int
+    #: Where it is, metres along the alignment.
+    distance: float
+    #: ``Station``: what is counted from here on, metres.
+    station: float
+    #: ``IncomingStation``: what was counted up to here, at a station equation.
+    incoming_station: Optional[float]
+    #: ``HasIncreasingStation``; true when it is not stated.
+    is_increasing: bool
+
+
+@dataclass(frozen=True)
+class Alignment:
+    """An ``IfcAlignment``."""
+
+    #: Its entity id.
+    id: int
+    #: ``GlobalId``.
+    global_id: Optional[str]
+    #: ``Name``.
+    name: Optional[str]
+    #: The alignment it is a part of (``IfcRelAggregates``).
+    parent: Optional[int]
+    #: Alignments that are part of it, such as one per track.
+    children: Tuple[int, ...]
+    #: The ``IfcAlignmentHorizontal`` that governs it: its own, or for a child
+    #: without one its parent's.
+    horizontal_layout: Optional[int]
+    #: The segments of its own horizontal layout, in order; the last has no length.
+    horizontal: Tuple[HorizontalSegment, ...]
+    #: The segments of its vertical layout.
+    vertical: Tuple[VerticalSegment, ...]
+    #: The segments of its cant layout.
+    cant: Tuple[CantSegment, ...]
+    #: ``RailHeadDistance`` of the cant layout, metres.
+    rail_head_distance: Optional[float]
+    #: Its stationing: where which station applies, ascending.
+    stations: Tuple[AlignmentStation, ...]
+    #: Products it positions (``IfcRelPositions``), referents included.
+    positioned: Tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class EntityInfo:
+    """An entity type, as the declared release defines it."""
+
+    #: The declared name, in the schema's spelling.
+    name: str
+    #: Whether it is ``ABSTRACT``: no file has an instance of exactly this type.
+    is_abstract: bool
+    #: Its supertypes, nearest first.
+    supertypes: Tuple[str, ...]
+    #: Its direct subtypes.
+    subtypes: Tuple[str, ...]
+    #: Its explicit attributes in slot order, inherited first.
+    attributes: Tuple[AttributeInfo, ...]
+    #: Its ``INVERSE`` attributes, inherited first.
+    inverse_attributes: Tuple[InverseAttributeInfo, ...]
+
+
+@dataclass(frozen=True)
+class TypeInfo:
+    """A type that is not an entity, as the declared release defines it."""
+
+    #: The declared name, in the schema's spelling.
+    name: str
+    #: ``ENUMERATION``, ``SELECT`` or ``DEFINED``.
+    kind: str
+    #: The values of an enumeration, or the types a select names.
+    items: Tuple[str, ...]
+    #: What a defined type is, such as ``REAL`` or ``IfcLengthMeasure``.
+    definition: Optional[str]
+
+
 _RECORDS = {
     cls.__name__: cls
     for cls in (
@@ -1138,6 +2430,54 @@ _RECORDS = {
         CostSchedule,
         CostAnomaly,
         Cost,
+        EntityInfo,
+        TypeInfo,
+        HorizontalSegment,
+        VerticalSegment,
+        CantSegment,
+        AlignmentStation,
+        Alignment,
+        PresentationLayer,
+        StyledItem,
+        StyleColour,
+        ColourOrFactor,
+        SurfaceRendering,
+        SurfaceStyle,
+        CurveStyle,
+        FillStyle,
+        TextStyle,
+        Styles,
+        AnalysisModel,
+        LoadGroup,
+        ResultGroup,
+        StructuralMember,
+        BoundaryCondition,
+        StructuralConnection,
+        MemberConnection,
+        StructuralActivity,
+        LoadComponent,
+        LoadLocation,
+        StructuralLoad,
+        StructuralAnalysis,
+        ResourceTime,
+        ConstructionResource,
+        Inventory,
+        Approval,
+        Constraint,
+        Control,
+        WorkControl,
+        TaskTime,
+        ScheduledTask,
+        TaskSequence,
+        TimePeriod,
+        RecurrencePattern,
+        WorkTime,
+        WorkCalendar,
+        ScheduledEvent,
+        Schedule,
+        WorkingDay,
+        PlannedTask,
+        CriticalPath,
         ProjectedCrs,
         LengthUnit,
         MapConversion,
@@ -1149,6 +2489,8 @@ _RECORDS = {
         RemovedEntity,
         KeptEntity,
         RemovalReport,
+        HistoryState,
+        HistoryChange,
         CopiedEntity,
         CopyReport,
         ConvertedValues,
@@ -1156,6 +2498,10 @@ _RECORDS = {
         LengthUnitReport,
         TableChange,
         TableRefusal,
+        ToolChange,
+        ToolNote,
+        ToolReport,
+        ToolValue,
         TableImport,
     )
 }

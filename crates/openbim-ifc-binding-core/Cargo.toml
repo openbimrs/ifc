@@ -2,9 +2,9 @@
 name = "openbim-ifc-binding-core"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 description = "Host-independent core shared by the openbim-ifc language bindings (WebAssembly, C ABI, Python)."
 keywords = ["ifc", "bim", "ffi", "bindings", "openbim"]
@@ -51,10 +51,11 @@ required-features = ["properties"]
 # capabilities it ships (see openbim-ifc-wasm).
 default = [
     "ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3",
-    "ifcxml", "zip", "validate", "unreachable",
+    "ifcxml", "zip", "validate", "validate-express", "unreachable",
     "properties", "properties-write", "property-catalog",
-    "spatial", "classification", "material", "systems", "cost", "georef",
+    "spatial", "classification", "material", "systems", "cost", "schedule", "alignments", "styles", "structural", "resources", "governance", "georef",
     "author", "placements", "sheet-xlsx",
+    "recipes", "doctor", "costing", "cost-sheet", "plan-exchange", "cobie",
 ]
 ifc2x3 = ["openbim-ifc/ifc2x3"]
 ifc4 = ["openbim-ifc/ifc4"]
@@ -73,6 +74,10 @@ zip = ["openbim-ifc/zip"]
 # Schema validation, against the tables of the releases enabled above
 # (#306).
 validate = ["openbim-ifc/validate"]
+# Validation with EXPRESS rules (#538): `validate_express` evaluates every
+# WHERE, type and global rule of the declared release from the `.exp` text
+# the host supplies. The schemas are CC BY-ND, so no text is bundled.
+validate-express = ["validate", "openbim-ifc/validate-express"]
 # The viewer reachability lint: spatial containment plus representation
 # contexts, with no geometry kernel. Classifies containers from the
 # enabled releases' tables (#306).
@@ -109,6 +114,19 @@ material = ["openbim-ifc/material"]
 systems = ["openbim-ifc/systems"]
 # Cost schedules, items and values.
 cost = ["openbim-ifc/cost"]
+# Work schedules, tasks, sequences, calendars and events, with working days
+# and the critical path (#491).
+schedule = ["openbim-ifc/schedule"]
+# Alignments, in metres by the project unit `geometry-select` resolves (#491).
+alignments = ["openbim-ifc/alignment", "openbim-ifc/geometry-select"]
+# Presentation styles and layers (#491).
+styles = ["openbim-ifc/style", "openbim-ifc/schema-api"]
+# Structural analysis models (#491).
+structural = ["openbim-ifc/structural"]
+# Construction resources and inventories (#491).
+resources = ["openbim-ifc/resource"]
+# Approvals, constraints, and permits, orders and requests (#491).
+governance = ["openbim-ifc/approval", "openbim-ifc/constraint", "openbim-ifc/control"]
 # Schema-checked entity creation (#330): entities by type and named
 # attributes, the spatial, product, type and placement builders, and
 # removal with relationships, as one checked batch. Checks against the
@@ -126,18 +144,32 @@ graph = ["placements", "openbim-ifc/geometry-wire"]
 # reference compile backend. Opt-in in every host and never default: it
 # links an execution provider (ADR 0004, ADR 0012): +2.1 MB (+0.76 MB
 # gzip) to the default browser build.
-mesh = ["placements", "openbim-ifc/mesh"]
-# Random `GlobalId`s (`new_guid`, #463) on `wasm32-unknown-unknown` from
-# the JavaScript host's `crypto.getRandomValues` (the facade's
-# `js-random`). Natively they are always available and this changes
-# nothing; a WebAssembly build without it refuses `new_guid` with
-# `unsupported`. The JavaScript binding turns it on.
+mesh = ["placements", "openbim-ifc/mesh", "openbim-ifc/measure"]
+# Random `GlobalId`s (`new_guid`, #463) and batch seeds (#573) on
+# `wasm32-unknown-unknown` from the JavaScript host's
+# `crypto.getRandomValues` (the facade's `js-random`). Natively they are
+# always available and this changes nothing; a WebAssembly build without it
+# refuses `new_guid` and every unseeded write with `unsupported`. The
+# JavaScript binding turns it on.
 js-random = ["openbim-ifc/js-random"]
 # XLSX tables (#474): `export_table` and `import_table` read and write
 # workbooks through the pure-Rust `rust_xlsxwriter` and `calamine` crates.
 # Native hosts carry it; the browser package leaves it out, and XLSX there
 # refuses with `feature-disabled` while CSV and TSV work.
 sheet-xlsx = ["openbim-ifc/sheet-xlsx"]
+# The tools of `run_tool` (#801), each a facade feature of that name.
+# Changes to a whole model.
+recipes = ["openbim-ifc/recipe", "openbim-ifc/selector"]
+# What is wrong with a valid model, and its fixes.
+doctor = ["openbim-ifc/doctor"]
+# Costs from quantities, work from productivity.
+costing = ["openbim-ifc/costing"]
+# Cost schedules as tables.
+cost-sheet = ["costing", "openbim-ifc/cost-sheet"]
+# Work schedules from and to Microsoft Project and Primavera P6.
+plan-exchange = ["openbim-ifc/plan-exchange"]
+# COBie 2.4 handover sheets.
+cobie = ["openbim-ifc/cobie"]
 # Map conversions and projected CRSs. The project length unit that scales
 # them is resolved by the property domain, so this implies `properties`.
 georef = ["properties", "openbim-ifc/georef"]

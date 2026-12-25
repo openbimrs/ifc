@@ -1,6 +1,7 @@
 // The #244 surface: lenient reads, the header, validation, ifcXML and the
 // reachability lint, as smoke.c's `capabilities()` checks them.
 
+using System;
 using System.Linq;
 using Xunit;
 
@@ -76,6 +77,49 @@ public class CapabilityTests
     }
 
     [Fact]
+    public void ExpressValidationRefusesTextThatDoesNotFitTheModel()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.File));
+        var mismatch = Assert.Throws<IfcException>(() => model.ValidateExpress("SCHEMA IFC2X3; END_SCHEMA;"));
+        Assert.Equal("express-mismatch", mismatch.Code);
+        Assert.Equal(IfcStatus.ExpressMismatch, mismatch.Status);
+        var invalid = Assert.Throws<IfcException>(() => model.ValidateExpress("SCHEMA IFC4; ENTITY ; END_SCHEMA;"));
+        Assert.Equal("invalid-express", invalid.Code);
+        Assert.Equal(IfcStatus.InvalidExpress, invalid.Status);
+        Assert.Equal("invalid-express", Assert.Throws<IfcException>(() => model.ValidateExpress("")).Code);
+        Assert.Throws<ArgumentOutOfRangeException>(() => model.ValidateExpress("x", maxFindings: 0));
+        Assert.Equal(0, model.Validate().Indeterminate);
+    }
+
+    [Fact]
+    public void UndoAndRedoRestoreTheExactFileOnceALimitIsSet()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.File));
+        Assert.Equal(new HistoryState(0, 0, 0), model.History);
+        Assert.Equal("history-empty", Assert.Throws<IfcException>(() => model.Undo()).Code);
+
+        model.SetHistoryLimit(4);
+        var before = model.Write();
+        model.RemoveWithRelationships(2);
+        var after = model.Write();
+        Assert.NotEqual(before, after);
+        Assert.Equal(new HistoryState(4, 1, 0), model.History);
+
+        var undone = model.Undo();
+        Assert.Equal(new ulong[] { 2 }, undone.Created);
+        Assert.Equal(before, model.Write());
+        Assert.Equal(new HistoryState(4, 0, 1), model.History);
+        Assert.Equal(new ulong[] { 2 }, model.Redo().Removed);
+        Assert.Equal(after, model.Write());
+        var empty = Assert.Throws<IfcException>(() => model.Redo());
+        Assert.Equal(IfcStatus.HistoryEmpty, empty.Status);
+
+        model.ClearHistory();
+        Assert.Equal(new HistoryState(4, 0, 0), model.History);
+        Assert.Throws<ArgumentOutOfRangeException>(() => model.SetHistoryLimit(-1));
+    }
+
+    [Fact]
     public void IfcXmlRoundTripsAndRefusesAnUnknownProfile()
     {
         using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.File));
@@ -112,5 +156,32 @@ public class CapabilityTests
     {
         using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.File));
         Assert.Empty(model.UnreachableProducts());
+    }
+
+    /// <summary>A change reaches another copy as a patch (#708).</summary>
+    [Fact]
+    public void PatchesCarryAChangeToAnotherCopy()
+    {
+        var data = Fixtures.Bytes(Fixtures.CascadeIfc4);
+        using var before = IfcModel.Parse(data);
+        using var model = IfcModel.Parse(data);
+        using var copy = IfcModel.Parse(data);
+        model.RemoveWithRelationships(173);
+        var patch = model.PatchFrom(before);
+        copy.ApplyPatch(patch);
+        Assert.Equal(model.Write(), copy.Write());
+        Assert.NotEqual(model.Write(), before.Write());
+
+        // The change is in it already.
+        var written = copy.Write();
+        var mismatch = Assert.Throws<IfcException>(() => copy.ApplyPatch(patch));
+        Assert.Equal("patch-mismatch", mismatch.Code);
+        Assert.Equal(IfcStatus.PatchMismatch, mismatch.Status);
+        var touched = model.PatchFrom(before, touchedOnly: true);
+        Assert.Equal("patch-mismatch", Assert.Throws<IfcException>(() => copy.ApplyPatch(touched)).Code);
+        Assert.Equal("parse", Assert.Throws<IfcException>(() => copy.ApplyPatch(new byte[] { 1, 2 })).Code);
+        Assert.Equal(written, copy.Write());
+        copy.ApplyPatch(copy.PatchFrom(copy));
+        Assert.Equal(written, copy.Write());
     }
 }

@@ -33,10 +33,16 @@ view of `openbim-ifc`; if a binding needs more, the facade grows first.
 
 | Feature | Default | Enables |
 | --- | --- | --- |
+| `alignments` | yes | `openbim-ifc/alignment`, `openbim-ifc/geometry-select` |
 | `author` | yes | `openbim-ifc/authoring` |
 | `classification` | yes | `openbim-ifc/classification` |
+| `cobie` | yes | `openbim-ifc/cobie` |
 | `cost` | yes | `openbim-ifc/cost` |
+| `cost-sheet` | yes | `costing`, `openbim-ifc/cost-sheet` |
+| `costing` | yes | `openbim-ifc/costing` |
+| `doctor` | yes | `openbim-ifc/doctor` |
 | `georef` | yes | `properties`, `openbim-ifc/georef` |
+| `governance` | yes | `openbim-ifc/approval`, `openbim-ifc/constraint`, `openbim-ifc/control` |
 | `graph` |  | `placements`, `openbim-ifc/geometry-wire` |
 | `ifc2x3` | yes | `openbim-ifc/ifc2x3` |
 | `ifc4` | yes | `openbim-ifc/ifc4` |
@@ -46,17 +52,24 @@ view of `openbim-ifc`; if a binding needs more, the facade grows first.
 | `ifcxml` | yes | `openbim-ifc/ifcxml` |
 | `js-random` |  | `openbim-ifc/js-random` |
 | `material` | yes | `openbim-ifc/material` |
-| `mesh` |  | `placements`, `openbim-ifc/mesh` |
+| `mesh` |  | `placements`, `openbim-ifc/mesh`, `openbim-ifc/measure` |
 | `placements` | yes | `openbim-ifc/geometry-select` |
+| `plan-exchange` | yes | `openbim-ifc/plan-exchange` |
 | `properties` | yes | `openbim-ifc/properties` |
 | `properties-write` | yes | `properties` |
 | `property-catalog` | yes | `properties-write`, `openbim-ifc/property-catalog` |
 | `property-catalog-runtime` |  | `properties-write`, `openbim-ifc/property-catalog-runtime` |
+| `recipes` | yes | `openbim-ifc/recipe`, `openbim-ifc/selector` |
+| `resources` | yes | `openbim-ifc/resource` |
+| `schedule` | yes | `openbim-ifc/schedule` |
 | `sheet-xlsx` | yes | `openbim-ifc/sheet-xlsx` |
 | `spatial` | yes | `openbim-ifc/spatial` |
+| `structural` | yes | `openbim-ifc/structural` |
+| `styles` | yes | `openbim-ifc/style`, `openbim-ifc/schema-api` |
 | `systems` | yes | `openbim-ifc/systems` |
 | `unreachable` | yes | `openbim-ifc/spatial`, `openbim-ifc/geometry-select` |
 | `validate` | yes | `openbim-ifc/validate` |
+| `validate-express` | yes | `validate`, `openbim-ifc/validate-express` |
 | `zip` | yes | `openbim-ifc/zip` |
 
 ## Depends on

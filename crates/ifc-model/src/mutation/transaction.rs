@@ -32,6 +32,14 @@
 //! right, and is the reason "delete a storey and re-parent its walls" is a
 //! single atomic edit rather than a sequence with a broken middle.
 //!
+//! # Undo
+//!
+//! [`Transaction::commit_reversible`] also returns an [`Inverse`] that
+//! restores the model exactly. The inverse is recorded by the model's own
+//! primitive writes, not derived from the staged edits, so file order,
+//! type-index order and the next free id come back too. See
+//! [`Inverse`] and [`History`](crate::History).
+//!
 //! ```
 //! use ifc_model::{Entity, Model, Transaction, Value};
 //!
@@ -55,12 +63,16 @@
 //! assert!(tx.commit(&mut model).is_ok());
 //! ```
 
+use std::collections::BTreeMap;
+
 use ahash::{AHashMap, AHashSet};
 
 use crate::entity::Entity;
+use crate::header::Header;
 use crate::index::ReverseIndex;
 use crate::model::Model;
 use crate::mutation::conflict::Conflict;
+use crate::mutation::inverse::Inverse;
 use crate::value::{EntityId, Value};
 
 /// One staged change.
@@ -111,6 +123,12 @@ pub struct Transaction {
     revision: u64,
     next_id: u64,
     edits: Vec<Edit>,
+    /// A header replacement. Not an [`Edit`] variant: `Edit` is matched
+    /// exhaustively downstream.
+    header: Option<Header>,
+    /// Record shortenings, applied after the edits and before the header.
+    /// Not an [`Edit`] variant either, for the same reason as `header`.
+    truncations: BTreeMap<EntityId, usize>,
 }
 
 impl Transaction {
@@ -121,6 +139,8 @@ impl Transaction {
             revision: model.revision(),
             next_id: model.next_id().0,
             edits: Vec::new(),
+            header: None,
+            truncations: BTreeMap::new(),
         }
     }
 
@@ -130,7 +150,8 @@ impl Transaction {
         self.revision
     }
 
-    /// The staged edits, in the order they were added.
+    /// The staged edits, in the order they were added. Truncations are not
+    /// edits: see [`Transaction::truncations`].
     #[must_use]
     pub fn edits(&self) -> &[Edit] {
         &self.edits
@@ -139,10 +160,10 @@ impl Transaction {
     /// Whether anything is staged.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.edits.is_empty()
+        self.edits.is_empty() && self.header.is_none() && self.truncations.is_empty()
     }
 
-    /// Number of staged edits.
+    /// Number of staged edits; truncations and the header are not counted.
     #[must_use]
     pub fn len(&self) -> usize {
         self.edits.len()
@@ -199,6 +220,37 @@ impl Transaction {
     pub fn remove(&mut self, id: EntityId) -> &mut Self {
         self.edits.push(Edit::Remove { id });
         self
+    }
+
+    /// Stage a replacement of the file header, applied after the edits.
+    pub fn set_header(&mut self, header: Header) -> &mut Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Stage shortening `id`'s record to its first `len` attributes, applied
+    /// after every edit and before the header. Staging `id` again replaces
+    /// the length.
+    ///
+    /// The record may be one the batch creates. A `len` at or past the
+    /// record's length at that point drops nothing. A [`Edit::SetAttribute`]
+    /// at a slot of `len` or more is refused
+    /// ([`Conflict::WriteBeyondTruncation`]); references held only in dropped
+    /// slots do not keep a removed entity alive.
+    pub fn truncate(&mut self, id: EntityId, len: usize) -> &mut Self {
+        self.truncations.insert(id, len);
+        self
+    }
+
+    /// The staged truncations as `(id, len)`, in ascending id.
+    pub fn truncations(&self) -> impl Iterator<Item = (EntityId, usize)> + '_ {
+        self.truncations.iter().map(|(id, len)| (*id, *len))
+    }
+
+    /// The staged header replacement, if any.
+    #[must_use]
+    pub fn header(&self) -> Option<&Header> {
+        self.header.as_ref()
     }
 
     /// Check every edit without touching the model.
@@ -261,7 +313,12 @@ impl Transaction {
                             id: *id,
                         });
                     }
+                    let kept = self.truncations.get(id).copied().unwrap_or(usize::MAX);
                     for (slot, attribute) in entity.attributes.iter().enumerate() {
+                        // A dropped slot is never stored.
+                        if slot >= kept {
+                            break;
+                        }
                         // A slot overwritten later in the same batch is not
                         // what will be stored, so checking it would reject a
                         // batch that is actually coherent.
@@ -278,6 +335,17 @@ impl Transaction {
                             id: *id,
                         });
                         continue;
+                    }
+                    if let Some(&len) = self.truncations.get(id) {
+                        if *slot >= len {
+                            conflicts.push(Conflict::WriteBeyondTruncation {
+                                edit: index,
+                                id: *id,
+                                slot: *slot,
+                                len,
+                            });
+                            continue;
+                        }
                     }
                     // Only the winning write for a slot is checked; an earlier
                     // superseded one never reaches the model.
@@ -313,9 +381,22 @@ impl Transaction {
         //
         // Built once for the whole batch rather than per removal: the index is
         // a single scan, and a batch deleting a hundred entities would
-        // otherwise rescan the model a hundred times.
+        // otherwise rescan the model a hundred times. A model that already
+        // keeps its index is not scanned at all.
         if self.edits.iter().any(|e| matches!(e, Edit::Remove { .. })) {
-            let index = ReverseIndex::build(model);
+            // The model's own index when something built it: no scan. Otherwise
+            // deliberately one-shot (#600): a commit alone does not make the
+            // model keep an index and pay for it on every later write. A
+            // caller that commits many removals asks for
+            // `Model::reverse_index` once.
+            let temporary;
+            let index = match model.reverse_index_if_built() {
+                Some(index) => index,
+                None => {
+                    temporary = ReverseIndex::build(model);
+                    &temporary
+                }
+            };
             // Staging the same removal twice is one problem, not two: report
             // it against the first occurrence only.
             let mut reported: AHashSet<EntityId> = AHashSet::new();
@@ -327,6 +408,14 @@ impl Transaction {
                 for referrer in index.referrers(*id) {
                     // A referrer that is itself going away cannot dangle.
                     if removed.contains(&referrer.from) {
+                        continue;
+                    }
+                    // A slot the referrer's truncation drops holds nothing.
+                    if self
+                        .truncations
+                        .get(&referrer.from)
+                        .is_some_and(|len| referrer.slot >= *len)
+                    {
                         continue;
                     }
                     // A slot being rewritten in this batch is governed by the
@@ -344,6 +433,13 @@ impl Transaction {
                         slot: referrer.slot,
                     });
                 }
+            }
+        }
+
+        // --- a truncation needs a record to shorten ----------------------
+        for id in self.truncations.keys() {
+            if !exists(*id) {
+                conflicts.push(Conflict::TruncationMissingTarget { id: *id });
             }
         }
 
@@ -366,7 +462,8 @@ impl Transaction {
             revision: 0,
         };
 
-        for edit in self.edits {
+        let mut edits = self.edits.into_iter().peekable();
+        while let Some(edit) = edits.next() {
             match edit {
                 Edit::Create { id, entity } => {
                     model.insert(id, entity);
@@ -379,16 +476,38 @@ impl Transaction {
                 Edit::Retype { id, type_name } => {
                     model.retype(id, type_name);
                 }
+                // A run of removals is one pass over the model (#601).
                 Edit::Remove { id } => {
-                    if let Some(entity) = model.remove(id) {
-                        applied.removed.push((id, entity));
+                    let mut ids = vec![id];
+                    while let Some(Edit::Remove { id }) =
+                        edits.next_if(|next| matches!(next, Edit::Remove { .. }))
+                    {
+                        ids.push(id);
                     }
+                    applied.removed.extend(model.remove_many(&ids));
                 }
             }
         }
 
+        // Preflight proved every target exists.
+        for (id, len) in self.truncations {
+            model.truncate_attributes(id, len);
+        }
+
+        if let Some(header) = self.header {
+            *model.header_mut() = header;
+        }
+
         applied.revision = model.revision();
         Ok(applied)
+    }
+
+    /// [`Transaction::commit`], also returning the [`Inverse`] that restores
+    /// the model exactly. A refused commit changes nothing and returns the
+    /// conflicts only.
+    pub fn commit_reversible(self, model: &mut Model) -> Result<(Applied, Inverse), Vec<Conflict>> {
+        let (result, inverse) = Inverse::record(model, |model| self.commit(model));
+        result.map(|applied| (applied, inverse))
     }
 }
 

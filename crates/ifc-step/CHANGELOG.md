@@ -12,6 +12,112 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-25
+
+### Added (#708)
+
+- `write_patch` and `read_patch`: a stable text form of an `ifc_model::ModelPatch`, one line per instance followed by the new records as a STEP file.
+
+Semver: minor (additive).
+
+## [0.6.5] - 2026-11-09
+
+### Fixed (#668)
+
+- Moved to `openbim-step` 0.11.4. A lenient read's recovery now stops before
+  the next `#id =`, so a record missing its `;` no longer swallows the
+  record after it: that record is kept, and a conflicting duplicate id among
+  them is reported as a `DuplicateId` diagnostic. Unit resolution therefore
+  refuses it as damaged instead of trusting it or calling the model
+  incomplete.
+
+### Fixed (#626)
+
+- Two records sharing one instance id are reported on every read, not only
+  under `check_references(true)`. A strict read now refuses the file with
+  `StepError::DuplicateId` (`ModelError::DuplicateId` through the codec),
+  naming the id and, in `StepError`, the later record's offset (public through
+  `Index::scan`; `ModelError` carries the id alone): this is a
+  behaviour change, a strict read of such a file used to succeed silently with
+  the later record. `Index::scan` refuses such a file too. A lenient read keeps the later record, as it does under
+  `check_references(true)`, and reports a `DuplicateId` diagnostic carrying
+  the instance, span, position and excerpt. `StepReader::check` refuses the
+  same files. Detection happens on insert, with no second pass over a
+  duplicate-free file. `SyntaxLocation::of_step_error` locates the error.
+  Semver: patch (behaviour change: a strict read of a file with duplicate ids
+  now fails).
+
+## [0.6.4] - 2026-11-04
+
+### Changed (#627)
+
+- Require `openbim-step` 0.11.3. A skipped record's diagnostic names the id
+  the substrate read (`Diagnostic::instance`) instead of reading it from the
+  record's bytes. It now names that id also when a record that was read holds
+  it (a damaged duplicate, or the rest of a record cut at a `;`), where it
+  named none before. A skip that swallowed several records still names only
+  the first (openbimrs/step#20, #668).
+  A diagnostic may therefore name an id a kept record also holds; a
+  consumer must not treat such a diagnostic as harmless.
+
+Semver: patch
+
+## [0.6.3] - 2026-11-03
+
+### Added (#614)
+
+- A read's diagnostics carry their kind, the instance at fault, the record
+  holding a dangling reference, their line and column and a quote of up to
+  120 characters of the bytes they cover.
+
+Semver: patch (additive)
+
+### Added (#616)
+
+- `StepReader::try_read_owned` and `StepCodec::try_read_owned`: on failure
+  the input comes back uncopied in a `ReadFailure` with the error.
+  `SyntaxLocation`: line, column and a quote of at most 120 characters of the
+  offending line (`ReadFailure::location`, `SyntaxLocation::locate`).
+  `StepReader::check(bytes)`: whether `read_bytes` would succeed, and its
+  error, without building a model.
+
+Semver: patch (additive)
+
+### Fixed (#616)
+
+- A strict read refusing a record the IFC model cannot represent reports that
+  record's byte offset instead of 0. `StepError` implements `Clone`.
+
+Semver: patch
+
+### Fixed (#617)
+
+- After a read, `Model::next_id` is above every id the file declared, skipped
+  records included, and every id it references, so a new entity never takes
+  the id of a dangling reference or a skipped record. Applies to strict
+  reads too. `u64::MAX` is no instance id: a strict read refuses it, a
+  lenient read skips the record.
+
+Semver: patch
+
+## [0.6.2] - 2026-10-28
+
+### Changed
+
+- Require `openbim-step` 0.11.2, the dual-licensed release
+  (`AGPL-3.0-or-later OR LicenseRef-Commercial`) (#583).
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.6.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.6.0] - 2026-10-27
+
 ## [0.5.0] - 2026-10-03
 
 ### Changed (breaking)
@@ -111,7 +217,14 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-step-v0.5.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-step-v0.6.6...HEAD
+[0.6.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.6
+[0.6.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.5
+[0.6.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.4
+[0.6.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.3
+[0.6.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.2
+[0.6.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.1
+[0.6.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.0
 [0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.5.0
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.4.0
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.3.0

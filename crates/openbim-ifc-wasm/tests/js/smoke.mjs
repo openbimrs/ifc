@@ -6,9 +6,10 @@
 //
 // Usage: IFC_WASM_PKG=<package-dir> node --test smoke.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const pkg = path.resolve(process.env.IFC_WASM_PKG ?? "pkg");
@@ -504,6 +505,100 @@ test("the spatial tree, systems, cost and georeferencing cross as records", () =
   assert.deepEqual(map.translation, [1, 2, 0.01]);
 });
 
+test("approvals, constraints and controls cross as records (#491)", () => {
+  const model = openFixture("synthetic-governance/governance_ifc4.ifc");
+  const [concept, facade] = model.approvals();
+  assert.deepEqual(concept.objects, [10n, 11n]);
+  assert.deepEqual(concept.timeOfApproval, { kind: "text", value: "2027-02-01T09:00:00" });
+  assert.equal(facade.level, undefined);
+  const [width, , quality] = model.constraints();
+  assert.equal(width.dataValue.type, "IFCPOSITIVELENGTHMEASURE");
+  assert.deepEqual(quality.benchmarkValues, [31n, 30n]);
+  const [permit, order] = model.controls();
+  assert.equal(permit.identification, "P-7");
+  assert.deepEqual(order.objects, [11n, 10n]);
+});
+
+test("resources and inventories cross as records (#491)", () => {
+  const model = openFixture("synthetic-resources/resources_ifc4.ifc");
+  const [crew, mason, mixer] = model.resources();
+  assert.deepEqual([crew.children, crew.objects], [[22n, 21n], [10n]]);
+  assert.deepEqual([mason.parent, mason.usage.scheduleWork], [20n, "PT64H"]);
+  assert.equal(mixer.usage, undefined);
+  const [furniture] = model.inventories();
+  assert.deepEqual(furniture.items, [11n]);
+});
+
+test("structural analysis crosses as one record (#491)", () => {
+  const found = openFixture("synthetic-structural/structural_ifc4.ifc").structuralAnalysis();
+  const [model] = found.models;
+  assert.deepEqual(model.items, [20n, 21n, 22n, 23n]);
+  assert.ok("orientationOf2dPlane" in model, Object.keys(model).join());
+  const [pin, spring] = found.connections.map((c) => c.appliedCondition);
+  assert.deepEqual(pin.translationalZ, { kind: "bool", value: true });
+  assert.equal(pin.rotationalY, undefined);
+  assert.deepEqual(spring.translationalZ, { kind: "real", value: 5000000 });
+  const [snow, crane, reaction] = found.activities;
+  assert.deepEqual([snow.target, reaction.isReaction], [20n, true]);
+  const load = (id) => found.loads.find((l) => l.id === id);
+  assert.deepEqual(load(snow.load).components, [{ name: "LinearForceZ", value: -1500 }]);
+  assert.deepEqual(load(crane.load).locations.map((at) => at.coordinates), [[1], [3.5]]);
+});
+
+test("styles and layers cross as one record (#491)", () => {
+  const styles = openFixture("synthetic-styles/styles_ifc4.ifc").styles();
+  assert.deepEqual(styles.styledItems[0].styles, [22n, 30n]);
+  const [glass] = styles.surfaceStyles;
+  assert.deepEqual([glass.colour.rgb, glass.transparency], [[0.5, 0.75, 1], 0.6]);
+  assert.equal(glass.rendering.diffuse.factor, 0.8);
+  assert.equal(glass.rendering.reflection, undefined);
+  assert.equal(styles.curveStyles[0].colour.name, "red");
+  assert.deepEqual(styles.textStyles[0].fontFamily, ["Arial", "sans-serif"]);
+  assert.deepEqual(styles.layers.map((layer) => layer.isOn), [undefined, true]);
+});
+
+test("alignments cross as records in metres and radians (#491)", () => {
+  const [railway, track] = openFixture("synthetic-alignments/alignments_ifc4x3.ifc").alignments();
+  const [line, curve] = railway.horizontal;
+  assert.deepEqual([line.predefinedType, curve.startPoint], ["LINE", [0, 100]]);
+  assert.ok(Math.abs(line.startDirection - Math.PI / 2) < 1e-12);
+  assert.ok(Math.abs(railway.railHeadDistance - 1.5) < 1e-12);
+  assert.equal(railway.stations[0].incomingStation, undefined);
+  assert.deepEqual([track.parent, track.horizontalLayout, track.horizontal], [20n, 30n, []]);
+});
+
+test("schedules, working days and the critical path (#491)", () => {
+  const file = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../../../test/fixtures/synthetic-schedule/schedule_ifc4.ifc",
+  );
+  const bytes = readFileSync(file);
+  const log = [];
+  const console = { log: (...args) => log.push(args) };
+  // docs:snippet js-schedule
+  const model = IfcModel.parse(bytes);
+  const schedule = model.schedule();
+  const names = new Map(schedule.tasks.map((task) => [task.id, task.name]));
+  const plan = model.criticalPath("2027-01-04", schedule.controls[0].id);
+  for (const task of plan.tasks) {
+    console.log(names.get(task.task), task.earlyStart, task.earlyFinish, task.isCritical);
+  }
+  const calendar = schedule.calendars[0].id;
+  console.log(model.offsetWorkingDays(calendar, "2027-01-05", 1));
+  // docs:end
+  assert.deepEqual(log[0].length, 4);
+  assert.ok(log.some((row) => row.join() === "Excavate,2027-01-04,2027-01-11,true"));
+  assert.deepEqual(log.at(-1), ["2027-01-07"]);
+  assert.equal(plan.finish, "2027-01-20");
+  const { times } = schedule.tasks.find((task) => task.id === 20n);
+  assert.deepEqual(times[0].scheduleDuration, { kind: "text", value: "P5D" });
+  assert.equal(times[0].earlyStart, undefined);
+  assert.equal(model.workingDays(calendar, "2027-01-04", "2027-01-11").length, 5);
+  assert.equal(model.criticalPath("2027-01-04").tasks.length, plan.tasks.length);
+  throwsCode(() => model.criticalPath("soon"), "invalid-value");
+  throwsCode(() => model.offsetWorkingDays(calendar, "2027-01-04", -5), "out-of-range");
+});
+
 test("classification and material read through the type object", () => {
   const bytes = new TextEncoder().encode(CLASSIFIED);
   const log = [];
@@ -635,6 +730,23 @@ test("property sets are written as one checked transaction", async () => {
   const id = model.setProperty(31n, "Custom", "Note", label("x"));
   assert.equal(model.typeOf(id), "IFCPROPERTYSINGLEVALUE");
   model.removeProperty(31n, "Custom", "Note");
+
+  // SI input (#639), with the project's length unit in millimetres.
+  model.setAttribute(6n, 2, { kind: "enum", value: "MILLI" });
+  const length = (value) => ({ kind: "typed", type: "IFCLENGTHMEASURE", value: { kind: "real", value } });
+  model.setProperties([{ object: 30n, set: "Custom", name: "Reach", value: length(0.25) }], { si: true });
+  model.setProperty(30n, "Custom", "Height", length(3), undefined, { si: true });
+  const custom = model.propertySets(30n).find((set) => set.name === "Custom");
+  assert.deepEqual(Object.fromEntries(custom.properties.map((p) => [p.name, p.value])), {
+    Reach: length(250),
+    Height: length(3000),
+  });
+  throwsCode(
+    () => model.setProperties([{ object: 30n, set: "Custom", name: "X", value: length(1) }], { si: 1 }),
+    "invalid-value",
+  );
+  model.removeProperty(30n, "Custom", "Reach");
+  model.removeProperty(30n, "Custom", "Height");
 
   // Every refusal has its code and leaves the model unchanged.
   const before = model.write();
@@ -1293,6 +1405,69 @@ test("shape representations: assemble, assign, copy, unassign and remove", () =>
     const shape = model.attributeByName(20n, "Representation").id;
     assert.deepEqual(model.attributeByName(shape, "Representations"), { kind: "list", items: [ref(swap.ids[0])] }, name);
 
+    if (model.schema === "IFC4") {
+      // Another class for the wall (#637): its IfcWallType types no proxy.
+      const reassign = (options) => ({
+        op: "reassignClass",
+        entity: 20n,
+        type: "IfcBuildingElementProxy",
+        attributes: { PredefinedType: { kind: "enum", value: "NOTDEFINED" } },
+        ...options,
+      });
+      const other = IfcModel.parse(model.write());
+      throwsCode(() => other.author([reassign({})]), "invalid-model");
+      const fills = other.idsOfType("IfcRelFillsElement")[0];
+      const done = other.author([
+        reassign({ removeRelationships: true }),
+        { op: "removeRelationship", relationship: fills },
+      ]);
+      assert.equal(done.ids[0], 20n);
+      assert.equal(other.typeOf(20n), "IFCBUILDINGELEMENTPROXY");
+      assert.ok(done.removed.includes(fills));
+    }
+
+    if (model.schema === "IFC4") {
+      // Nesting, members, a survey point, placing and removing many (#491).
+      const other = IfcModel.parse(model.write());
+      const task = (name) => ({
+        op: "create",
+        type: "IfcTask",
+        attributes: { Name: { kind: "text", value: name }, IsMilestone: { kind: "bool", value: false } },
+      });
+      // A quarter turn about Z at (10, 20, 3); the file is in metres.
+      const matrix = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 3, 1];
+      const context = other.idsOfType("IfcGeometricRepresentationContext")[0];
+      const { ids } = other.author([
+        task("Whole"),
+        task("A"),
+        task("B"),
+        { op: "nest", parent: h(0), parts: [h(1)] },
+        { op: "nest", parent: h(0), parts: [h(2)], into: h(3) },
+        { op: "reorderNesting", relationship: h(3), parts: [h(2), h(1)] },
+        { op: "surveyPoint", context, location: [1, 2, 3], attributes: { Name: { kind: "text", value: "P1" } } },
+        { op: "placeProduct", product: 40n, matrix },
+      ]);
+      assert.deepEqual(
+        other.attributeByName(ids[3], "RelatedObjects"),
+        { kind: "list", items: [ref(ids[2]), ref(ids[1])] },
+      );
+      assert.equal(other.typeOf(ids[6]), "IFCANNOTATION");
+      const { transform } = other.productPlacements([40n])[0];
+      transform.forEach((value, i) => assert.ok(Math.abs(value - matrix[i]) < 1e-9));
+      throwsCode(() => other.author([{ op: "placeProduct", product: 40n, matrix: matrix.slice(4) }]), "invalid-value");
+      const units = other.idsOfType("IfcUnitAssignment")[0];
+      const second = {
+        op: "create",
+        type: "IfcSIUnit",
+        attributes: { UnitType: { kind: "enum", value: "TIMEUNIT" }, Name: { kind: "enum", value: "SECOND" } },
+      };
+      assert.equal(other.author([second, { op: "addMembers", to: units, members: [h(0)] }]).ids[1], units);
+      const remove = { op: "removeProducts", products: [20n, 40n] };
+      throwsCode(() => other.author([remove]), "still-referenced");
+      const { removed } = other.author([{ ...remove, rebasePlacements: true }]);
+      assert.ok(removed.includes(20n) && removed.includes(40n));
+    }
+
     // The door type's map is still mapped by the door.
     throwsCode(() => model.removeRepresentation(114n), "still-referenced");
     const before = model.size;
@@ -1368,4 +1543,96 @@ test("exportTable and importTable round-trip, plan, apply and refuse as data", (
     // The npm package leaves the XLSX reader and writer out.
     throwsCode(() => model.exportTable("IfcWall", [], { format: "xlsx" }), "feature-disabled");
   }
+});
+
+// --- validation with EXPRESS rules (#538) ------------------------------------
+
+const LOOP_FILE = FILE.replace(
+  "#5=IFCWALL",
+  "#7=IFCCARTESIANPOINT((0.,0.,0.));\n#8=IFCCARTESIANPOINT((1.,0.));\n" +
+    "#9=IFCCARTESIANPOINT((1.,1.,0.));\n#10=IFCPOLYLOOP((#7,#8,#9));\n#5=IFCWALL",
+);
+
+test("EXPRESS text that does not fit the model is refused with its own codes", () => {
+  const model = parse();
+  throwsCode(() => model.validateExpress("SCHEMA IFC2X3; END_SCHEMA;"), "express-mismatch");
+  throwsCode(() => model.validateExpress("SCHEMA IFC4; END_SCHEMA;"), "express-mismatch");
+  throwsCode(() => model.validateExpress("SCHEMA IFC4; ENTITY ; END_SCHEMA;"), "invalid-express");
+  assert.equal(model.validate().indeterminate, 0);
+});
+
+test("the supplied EXPRESS rules decide what a plain validation leaves unsupported", () => {
+  // references/ifc-spec is CC BY-ND and never committed: skip without it,
+  // fail when the gate requires it.
+  const spec = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../../../references/ifc-spec/ifc4-add2-tc1/IFC4.exp",
+  );
+  if (!existsSync(spec)) {
+    assert.ok(!process.env.IFC_SPEC_REQUIRED, `IFC_SPEC_REQUIRED is set but ${spec} was not found`);
+    return;
+  }
+  const model = IfcModel.parse(new TextEncoder().encode(LOOP_FILE));
+  const rule = "IfcPolyLoop.AllPointsSameDim";
+  const severity = (report) => report.findings.find((f) => f.rule === rule)?.severity;
+  assert.equal(severity(model.validate()), "unsupported");
+  const report = model.validateExpress(readFileSync(spec, "utf8"));
+  assert.equal(severity(report), "error");
+  assert.equal(report.conformant, false);
+  assert.equal(typeof report.indeterminate, "number");
+});
+
+// --- undo and redo (#465) ----------------------------------------------------
+
+test("undo and redo restore the exact file, once a limit is set", () => {
+  const model = parse();
+  assert.deepEqual(model.history(), { limit: 0, undo: 0, redo: 0 });
+  model.remove(2n);
+  throwsCode(() => model.undo(), "history-empty");
+
+  for (const bad of [-1, 1.5, NaN, Infinity, 2 ** 53]) {
+    throwsCode(() => model.setHistoryLimit(bad), "invalid-value");
+  }
+  assert.equal(model.history().limit, 0);
+
+  const fresh = parse();
+  fresh.setHistoryLimit(4);
+  const before = fresh.write();
+  fresh.remove(2n);
+  const after = fresh.write();
+  assert.notDeepEqual(after, before);
+  assert.deepEqual(fresh.history(), { limit: 4, undo: 1, redo: 0 });
+
+  assert.deepEqual(fresh.undo(), { created: [2n], removed: [], modified: [], header: false });
+  assert.deepEqual(fresh.write(), before);
+  assert.deepEqual(fresh.history(), { limit: 4, undo: 0, redo: 1 });
+  assert.deepEqual(fresh.redo().removed, [2n]);
+  assert.deepEqual(fresh.write(), after);
+  throwsCode(() => fresh.redo(), "history-empty");
+
+  fresh.clearHistory();
+  assert.deepEqual(fresh.history(), { limit: 4, undo: 0, redo: 0 });
+});
+
+test("a change reaches another copy as a patch (#708)", () => {
+  // docs:snippet js-patch
+  const before = IfcModel.parse(bytes);
+  const model = IfcModel.parse(bytes);
+  model.remove(2n);
+  const patch = model.patchFrom(before); // Uint8Array: send this, not the file
+
+  const copy = IfcModel.parse(bytes); // the receiver's
+  copy.applyPatch(patch); // copy.write() equals model.write() now
+  // docs:end
+  assert.ok(patch instanceof Uint8Array);
+  assert.deepEqual(copy.write(), model.write());
+  assert.equal(before.size, model.size + 1, "the base is left alone");
+
+  const other = parse();
+  other.remove(3n);
+  const written = other.write();
+  throwsCode(() => other.applyPatch(patch), "patch-mismatch");
+  throwsCode(() => other.applyPatch(model.patchFrom(before, true)), "patch-mismatch");
+  throwsCode(() => other.applyPatch(new TextEncoder().encode("noise")), "parse");
+  assert.deepEqual(other.write(), written);
 });

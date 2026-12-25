@@ -7,6 +7,7 @@
 //! with a required `IfcRoot.OwnerHistory`. IFC4 ADD2 TC1 and IFC4X3 ADD2
 //! declare nine (eight for the performance history), `OwnerHistory`
 //! optional.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_control::{
     assign_to_control, assign_to_control_with_owner_history, create_control,

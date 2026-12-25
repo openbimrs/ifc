@@ -1,5 +1,6 @@
 //! Staged-transaction coverage: authoring drafts across the member/connection/
 //! action/relationship graph and reading the result back through the view.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 mod support;
 

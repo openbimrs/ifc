@@ -7,6 +7,7 @@
 //! passes them. A file is what a consumer actually receives, so this
 //! test drives the full path: author, write STEP text, reparse from
 //! those bytes, then lower the reparsed model.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::authoring::{
     alignment_segment, horizontal_layout, horizontal_segment, vertical_layout, vertical_segment,
@@ -20,7 +21,7 @@ use ifc_step::StepCodec;
 fn metres() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

@@ -8,6 +8,191 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-25
+
+### Added (#801)
+
+- `openbim_ifc_v0_1_model_run_tool` and `openbim_ifc_v0_1_tool_outcome_report`, `_file` and `_destroy`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_entity_info`, `openbim_ifc_v0_1_model_type_info` and `openbim_ifc_v0_1_entity_referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_resources` and `_model_inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_approvals`, `_model_constraints` and `_model_controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `openbim_ifc_v0_1_model_schedule`, `_model_working_days`, `_model_offset_working_days` and `_model_critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
+
+- `openbim_ifc_v0_1_model_patch_from` and `openbim_ifc_v0_1_model_apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `openbim_ifc_v0_1_model_product_layer_meshes` and the `openbim_ifc_v0_1_layers_*` calls: one mesh per material layer of a wall, slab or plate, gross or net of openings. Feature `mesh`.
+
+Semver: minor (additive; no `v0_1` symbol changed).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `openbim_ifc_v0_1_model_product_meshes_in`: meshes from named representation contexts. No `v0_1` symbol changed.
+
+### Added (#470)
+
+- `openbim_ifc_v0_1_model_product_measures` and `OPENBIM_IFC_MEASURE_NET` (feature `mesh`): volume, areas and bounds per product. No `v0_1` symbol changed.
+
+### Added (#637, #639, #721)
+
+- The authoring tape carries `REASSIGN_CLASS` and `REMOVE_RELATIONSHIP`.
+- The tape of `openbim_ifc_v0_1_model_set_properties` may start with a bare `ENUM SI`: its numbers are then SI values. No symbol changed.
+
+Semver: minor (additive).
+
+## [0.1.21] - 2026-11-09
+
+### Changed (wire format 1.5)
+
+- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+
+### Added (#603)
+
+- The `SurfaceColour` record's source can be `materialSet`, its source entity then the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)), and it carries a new last child, `source materials`, a `LIST` of `REF`: the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct), else empty. The record has 8 children; the earlier seven keep their positions.
+- ABI version 0.1.24; no `v0_1` symbol changed.
+
+Semver: additive, released on the 0.1 line.
+
+### Changed (#651)
+
+- `representation` accepts `Reference`, the void geometry of an IFC4 Reference View opening.
+
+Semver: patch (additive).
+
+### Changed (#614)
+
+- A diagnostic string with a position reads "warning at line L, column C
+  (bytes a..b): ...".
+
+Semver: patch (Display text changes)
+
+### Fixed (#617)
+
+- The first id handed out after a read is above every declared and
+  referenced id, so a new entity never takes the id of a dangling reference
+  or a skipped record.
+
+Semver: patch
+
+## [0.1.20] - 2026-10-28
+
+### Changed (#585)
+
+- A model without a declared, readable length unit now refuses each
+  product's placement or geometry with `invalid-model` instead of placing it
+  in metres.
+
+Semver: patch (behaviour fix; no signature changes).
+
+## [0.1.19] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.1.18] - 2026-10-28
+
+### Changed
+
+- Licence: `(AGPL-3.0-or-later OR LicenseRef-Commercial) AND CC-BY-ND-4.0` (was `AGPL-3.0-or-later`; the embedded or shipped catalog stays `CC-BY-ND-4.0`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.1.17] - 2026-10-27
+
+### Fixed (#465)
+
+- `openbim_ifc_v0_1_model_undo`, `_redo`, `_remove_product`, `_purge`,
+  `_remove_representation`, `_copy_product` and `_append` check their output
+  pointers before they change the model: a null `out_*_required`, or a null
+  buffer with a non-zero capacity, answers `NULL_POINTER` with the model
+  unchanged, where the change used to be applied first and a retry applied it
+  twice.
+
+### Added (#465, undo and redo)
+
+- `openbim_ifc_v0_1_model_set_history_limit`, `_model_history` (new
+  `OpenbimIfcHistoryState`), `_model_undo`, `_model_redo` and
+  `_model_clear_history`. History is off until a limit is set; then every
+  mutating export is one undo entry. `undo` and `redo` answer with a
+  `HistoryChange` tape; a size query or a short buffer applies nothing.
+- Statuses `HISTORY_EMPTY` (38, `history-empty`) and `HISTORY_STALE` (39,
+  `history-stale`).
+- ABI version 0.1.23; no `v0_1` symbol changed.
+
+Semver: additive, released on the 0.1 line.
+
+### Changed (#559)
+
+- `openbim_ifc_v0_1_model_set_properties`, `_set_property`, `_remove_property`, `openbim_ifc_v0_1_entity_set_value`, `openbim_ifc_v0_1_model_import_table`: draw a seed per call for the `GlobalId`s of the sets and
+  relationships they create; one the model already holds is refused with
+  `invalid-value`.
+
+Semver: patch, on the 0.1 line (no symbol changed).
+
+### Added (#538, EXPRESS rules)
+
+- `openbim_ifc_v0_1_model_validate_express(model, express, express_len,
+  max_findings, &summary, ...)` validates with the EXPRESS rules of the
+  declared release from the UTF-8 `.exp` text the caller supplies, with the
+  findings tape of `_model_validate`. A size query parses and validates.
+  New `OpenbimIfcExpressValidationSummary` (the counts plus `indeterminate`);
+  `OpenbimIfcValidationSummary` and `_model_validate` are unchanged.
+- Statuses `EXPRESS_MISMATCH` (36, `express-mismatch`) and `INVALID_EXPRESS`
+  (37, `invalid-express`).
+- ABI version 0.1.22; no `v0_1` symbol changed.
+
+Semver: additive, released on the 0.1 line.
+
 ## [0.1.16] - 2026-10-20
 
 ### Added (#479, copy and append)

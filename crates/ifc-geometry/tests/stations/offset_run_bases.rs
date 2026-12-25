@@ -289,7 +289,6 @@ mod kernel {
     use axiolid_curve_evaluate_contract::{CurveEvaluator, CurveMeasure};
     use axiolid_evaluate::ReferenceCurveEvaluator;
     use axiolid_mesh_compile::station::{curve_path, resolve};
-    use axiolid_mesh_compile::DeviationBound;
     use ifc_geometry::compile::{self, compile_product_mesh, SeamWindowRefusal, Tolerance};
     use ifc_geometry::constraint::placement::derive::{
         basis_curve_path, derive_linear_placement_transform,
@@ -308,12 +307,11 @@ mod kernel {
     /// which `axiolid-evaluate` 0.3.15 certifies (axiolid/kernel#307). It
     /// is a closed solid of 2 m2 x 5 m by Pappus, within the deck's surface
     /// area times the 1 mm tolerance. Its deviation from the exact solid is
-    /// not certified. Since `axiolid-mesh-compile` 0.3.28 the frame law
-    /// along the ellipse's offset, read by quadrature, is bounded
-    /// (axiolid/kernel#316); what stays unbounded is the cell beside the
-    /// mitre the deck's widening law makes at station 2, a 0.8 degree
-    /// corner on a curved piece (`MITRED_SECTIONS`, axiolid/kernel#335).
-    /// The mesh and its volume are unchanged.
+    /// certified within the request since `axiolid-mesh-compile` 0.3.45
+    /// bounds the cells beside the mitre the deck's widening law makes at
+    /// station 2, a 0.8 degree corner on a curved piece
+    /// (axiolid/kernel#335), and 0.3.47 decides folds of stationed sections
+    /// exactly (axiolid/kernel#406).
     #[test]
     fn the_ring_deck_compiles_through_the_kernel() {
         let model = bases();
@@ -342,29 +340,15 @@ mod kernel {
             )
             .unwrap_or_else(|e| panic!("compiles with a report: {e:?}"));
         assert_eq!(outcome.mesh.positions, mesh.positions, "the same mesh");
-        assert_eq!(report.bound, None, "{report:?}");
-        assert!(
-            report.unbounded().any(|c| matches!(
-                c.bound,
-                DeviationBound::Unbounded(reason)
-                    if reason.contains("a cell beside a mitred seam on a curved piece")
-            )),
-            "{report:?}"
-        );
-        assert!(
-            !report.unbounded().any(|c| matches!(
-                c.bound,
-                DeviationBound::Unbounded(reason)
-                    if reason.contains("frame law along this basis has no certified derivative bounds")
-            )),
-            "the frame law is certified (axiolid/kernel#316): {report:?}"
-        );
+        assert!(report.meets_requested(), "{report:?}");
     }
 
     fn signed_volume(mesh: &axiolid_mesh::TriMesh) -> f64 {
         let base = mesh.positions[0];
         mesh.indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
                 a.dot(b.cross(c)) / 6.0
@@ -453,7 +437,7 @@ mod kernel {
     #[test]
     fn the_ring_reads_as_the_compilers_path() {
         let model = bases();
-        let scale = units::resolve(&model);
+        let scale = units::resolve(&model).expect("project units");
         let evaluator = ReferenceCurveEvaluator::default();
         let ours = basis_curve_path(&model, &scale, EntityId(390), EntityId(369), &evaluator)
             .expect("the ring's path");
@@ -476,7 +460,7 @@ mod kernel {
         model: &Model,
         axes: u64,
     ) -> Result<axiolid_mesh_compile::station::ResolvedStation, axiolid_contracts::GeomError> {
-        let scale = units::resolve(model);
+        let scale = units::resolve(model).expect("project units");
         let mut session = LoweringSession::new(model, &scale);
         let root =
             lower_axis2_placement_linear_node(&mut session, EntityId(axes), Transform::identity())
@@ -495,7 +479,7 @@ mod kernel {
     #[test]
     fn linear_placements_on_the_ring_derive_as_the_kernel_resolves_them() {
         let model = bases();
-        let scale = units::resolve(&model);
+        let scale = units::resolve(&model).expect("project units");
         let evaluator = ReferenceCurveEvaluator::default();
         let close = |a: [f64; 3], b: Vec3, what: &str| {
             let off = (a[0] - b.x)
@@ -529,7 +513,13 @@ mod kernel {
     #[test]
     fn a_certification_past_the_panel_budget_is_refused_by_name() {
         let (n, dx, amplitude) = (40_usize, 0.1_f64, 0.5_f64);
-        let side = |i: usize| if i % 2 == 0 { amplitude } else { -amplitude };
+        let side = |i: usize| {
+            if i.is_multiple_of(2) {
+                amplitude
+            } else {
+                -amplitude
+            }
+        };
         let mut records = String::new();
         let mut points = Vec::new();
         let mut polygon = 0.0;
@@ -574,7 +564,7 @@ mod kernel {
             polygon + 1.0
         );
         let model = super::super::common::step(&records, false);
-        let scale = units::resolve(&model);
+        let scale = units::resolve(&model).expect("project units");
         let evaluator = ReferenceCurveEvaluator::default();
         let error = derive_linear_placement_transform(&model, &scale, EntityId(43), &evaluator)
             .expect_err("refused");

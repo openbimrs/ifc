@@ -17,8 +17,12 @@ from openbim_ifc import (
     GEOMETRY_FORMAT_VERSION,
     IfcError,
     IfcModel,
+    LayerMesh,
+    Measured,
     ProductCurves,
     ProductGeometry,
+    ProductLayers,
+    ProductMeasures,
     ProductMesh,
     ProductPlacement,
     ProductPolyline,
@@ -42,6 +46,25 @@ GABLE = os.path.join(
     os.path.dirname(__file__),
     "..", "..", "..", "..", "test", "fixtures", "synthetic-compile", "gable_wall_polygonal_clip_ifc4.ifc",
 )
+# Layered walls and slabs (#455); CavityWall (#36) is 5 m x 2.8 m, and
+# OPENING voids it by 1 m x 2.1 m.
+LAYERS = os.path.join(
+    os.path.dirname(__file__),
+    "..", "..", "..", "..", "test", "fixtures", "synthetic-layers", "material_layers.ifc",
+)
+OPENING = """#1000=IFCOPENINGELEMENT('2YvctVUKr0kugbFTf53O01',$,'Opening',$,$,#1001,#1004,$,.OPENING.);
+#1001=IFCLOCALPLACEMENT(#34,#1002);
+#1002=IFCAXIS2PLACEMENT3D(#1003,$,$);
+#1003=IFCCARTESIANPOINT((1500.,0.,0.));
+#1004=IFCPRODUCTDEFINITIONSHAPE($,$,(#1005));
+#1005=IFCSHAPEREPRESENTATION(#7,'Body','SweptSolid',(#1006));
+#1006=IFCEXTRUDEDAREASOLID(#1007,#1008,#1010,2100.);
+#1007=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1000.,500.);
+#1008=IFCAXIS2PLACEMENT3D(#1009,$,$);
+#1009=IFCCARTESIANPOINT((0.,0.,0.));
+#1010=IFCDIRECTION((0.,0.,1.));
+#1011=IFCRELVOIDSELEMENT('3YvctVUKr0kugbFTf53O02',$,$,$,#36,#1000);
+"""
 # One cube per colour source (#449).
 COLOURS = os.path.join(
     os.path.dirname(__file__),
@@ -55,6 +78,18 @@ GRAPH = MESH
 def model() -> IfcModel:
     with open(FIXTURE, "rb") as handle:
         return IfcModel.parse(handle.read())
+
+
+def _volume(product: ProductLayers, layer: LayerMesh) -> float:
+    total = 0.0
+    p = product.positions
+    span = product.indices[layer.first_index : layer.first_index + layer.index_count]
+    for k in range(0, len(span), 3):
+        a, b, c = (p[3 * i : 3 * i + 3] for i in span[k : k + 3])
+        total += a[0] * (b[1] * c[2] - b[2] * c[1])
+        total -= a[1] * (b[0] * c[2] - b[2] * c[0])
+        total += a[2] * (b[0] * c[1] - b[1] * c[0])
+    return total / 6.0
 
 
 class PlacementTests(unittest.TestCase):
@@ -186,7 +221,7 @@ class GraphTests(unittest.TestCase):
         envelope = json.loads(wall.payload)
         self.assertEqual(envelope["format"], GEOMETRY_FORMAT)
         self.assertEqual(envelope["version"], "1.0")
-        self.assertEqual((GEOMETRY_FORMAT, GEOMETRY_FORMAT_VERSION), ("axiolid-geometry-graph", "1.4"))
+        self.assertEqual((GEOMETRY_FORMAT, GEOMETRY_FORMAT_VERSION), ("axiolid-geometry-graph", "1.5"))
         nodes = envelope["graph"]["nodes"]
         self.assertEqual(envelope["graph"]["roots"], [len(nodes) - 1])
         self.assertEqual(list(nodes[-1]), ["Instance"])
@@ -217,7 +252,7 @@ class GraphTests(unittest.TestCase):
     @unittest.skipUnless(GRAPH, "needs a wheel built with --features graph")
     def test_a_polygonal_bounded_clip_is_labelled_wire_format_1_4(self) -> None:
         # A half-space bounded along its Position's Z (#515,
-        # axiolid/kernel#321): the newest version the wheel writes.
+        # axiolid/kernel#321): a wall without a ruled surface keeps the lowest version it needs.
         with open(GABLE, "rb") as handle:
             m = IfcModel.parse(handle.read())
         (wall,) = m.product_geometry([9031])
@@ -225,7 +260,7 @@ class GraphTests(unittest.TestCase):
         assert isinstance(wall.payload, str)
         self.assertEqual(json.loads(wall.payload)["version"], "1.4")
         self.assertIn('"BoundedHalfSpaceAlongZ"', wall.payload)
-        self.assertEqual(GEOMETRY_FORMAT_VERSION, "1.4")
+        self.assertEqual(GEOMETRY_FORMAT_VERSION, "1.5")
 
     @unittest.skipUnless(GRAPH, "needs a wheel built with --features graph")
     def test_the_cbor_payload_decodes_to_the_json_envelope(self) -> None:
@@ -276,10 +311,90 @@ class MeshTests(unittest.TestCase):
         extent = [max(wall.positions[axis::3]) for axis in range(3)]
         for got, want in zip(extent, (2.0, 0.1, 2.8)):
             self.assertAlmostEqual(got, want, places=4)
+        # By context (#457): the fixture's Body, and none of a type it lacks.
+        (same,) = model.product_meshes([36], contexts=["Plan", "Model"])
+        self.assertEqual(same, wall)
+        (none,) = model.product_meshes([36], contexts=["Plan"])
+        self.assertEqual((len(none.indices), none.refusal), (0, None))
+        with self.assertRaises(IfcError) as raised:
+            model.product_meshes([36], contexts=["/"])
+        self.assertEqual(raised.exception.code, "invalid-value")
         self.assertEqual(wall.transform, model.product_placements([36])[0].transform)
         # The binding fixture states no style and no material.
         self.assertIsNone(wall.colour)
         self.assertIsNone(wall.colour_refusal)
+
+    @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
+    def test_measures_are_opt_in(self) -> None:
+        with self.assertRaises(IfcError) as raised:
+            model().product_measures()
+        self.assertEqual(raised.exception.code, "feature-disabled")
+
+    @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
+    def test_measures_are_metres_with_their_source(self) -> None:
+        printed = []
+        print = printed.append  # noqa: A001
+        path = FIXTURE
+        # docs:snippet py-geometry-measures
+        model = openbim_ifc.open(path)
+        for product in model.product_measures():
+            if product.volume is None:
+                continue  # no solid, or refused
+            # source: "exact" from the boundary itself, or "tessellated" with
+            # the certified deviation of its triangles in metres.
+            print(f"#{product.id} {product.volume.value:.3f} m³ {product.volume.source}")
+        # Less the openings that void it.
+        (wall,) = model.product_measures([36], net=True)
+        print(f"{wall.footprint_area.value:.3f} m² seen from above")
+        # docs:end
+        self.assertEqual(printed[0], "#36 2.240 m³ exact")
+        self.assertEqual(printed[-1], "0.800 m² seen from above")
+        self.assertIsInstance(wall, ProductMeasures)
+        self.assertIsInstance(wall.volume, Measured)
+        self.assertEqual((wall.openings, wall.refusal, wall.undeclared_volume), ((), None, None))
+        assert wall.bounds_min is not None and wall.bounds_max is not None
+        self.assertAlmostEqual(wall.bounds_max[2] - wall.bounds_min[2], 2.8, places=6)
+
+    @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
+    def test_layers_are_opt_in(self) -> None:
+        with self.assertRaises(IfcError) as raised:
+            model().product_layer_meshes()
+        self.assertEqual(raised.exception.code, "feature-disabled")
+
+    @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
+    def test_a_layered_wall_has_a_range_per_material_layer(self) -> None:
+        printed = []
+        print = printed.append  # noqa: A001
+        path = LAYERS
+        # docs:snippet py-geometry-layers
+        model = openbim_ifc.open(path)
+        for product in model.product_layer_meshes():
+            if product.refusal is not None:
+                continue  # refusal.code; refused_layer when one layer is why
+            for layer in product.layers:
+                # This layer's triangles, as indices into product.positions.
+                end = layer.first_index + layer.index_count
+                triangles = product.indices[layer.first_index : end]
+                print((product.id, layer.material, layer.thickness, len(triangles) // 3))
+        # docs:end
+        wall = [row[1:3] for row in printed if row[0] == 36]
+        self.assertEqual([m for m, _ in wall], [10, 12, None, 10])
+        for (_, thickness), expected in zip(wall, (0.115, 0.1, 0.04, 0.115)):
+            self.assertAlmostEqual(thickness, expected)
+
+        with open(LAYERS, encoding="utf-8") as file:
+            text = file.read().replace("ENDSEC;\nEND-ISO", OPENING + "ENDSEC;\nEND-ISO")
+        voided = IfcModel.parse(text.encode())
+        for net, area in ((False, 14.0), (True, 14.0 - 2.1)):
+            (product,) = voided.product_layer_meshes([36], net=net)
+            self.assertIsInstance(product, ProductLayers)
+            self.assertEqual(product.openings, (1000,) if net else ())
+            for layer in product.layers:
+                self.assertIsInstance(layer, LayerMesh)
+                self.assertAlmostEqual(_volume(product, layer), area * layer.thickness, places=4)
+        with self.assertRaises(IfcError) as raised:
+            voided.product_layer_meshes(reference_only_applied=True)
+        self.assertEqual(raised.exception.code, "invalid-value")
 
     @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
     def test_curves_are_opt_in(self) -> None:
@@ -335,6 +450,27 @@ class MeshTests(unittest.TestCase):
             self.assertEqual((len(mesh.indices), mesh.refusal), (0, None))
 
     @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
+    def test_a_material_set_that_agrees_on_a_colour_names_its_materials(self) -> None:
+        with open(COLOURS, "rb") as handle:
+            text = handle.read().decode()
+        twin = (
+            "#900=IFCMATERIAL('Red twin',$,$);\n"
+            "#901=IFCSTYLEDITEM($,(#27),$);\n"
+            "#902=IFCSTYLEDREPRESENTATION(#6,'Style','Material',(#901));\n"
+            "#903=IFCMATERIALDEFINITIONREPRESENTATION($,$,(#902),#900);\n"
+        )
+        text = text.replace(
+            "#127=IFCMATERIALLAYER(#31,", "#127=IFCMATERIALLAYER(#900,"
+        ).replace("ENDSEC;\nEND-ISO", twin + "ENDSEC;\nEND-ISO")
+        material, multi = IfcModel.parse(text.encode()).product_meshes([58, 125])
+        self.assertEqual(material.colour.source, "material")
+        self.assertEqual(material.colour.source_materials, ())
+        self.assertEqual(multi.colour.source, "materialSet")
+        self.assertEqual(len(multi.colour.source_materials), 2)
+        hash(multi.colour)
+        self.assertIsNone(multi.colour_refusal)
+
+    @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
     def test_meshes_carry_the_item_layer_or_material_colour(self) -> None:
         with open(COLOURS, "rb") as handle:
             coloured = IfcModel.parse(handle.read())
@@ -347,6 +483,7 @@ class MeshTests(unittest.TestCase):
         )
         self.assertEqual(material.colour.transparency, 0.25)
         self.assertEqual(material.colour.source, "material")
+        self.assertEqual(material.colour.source_materials, ())
         self.assertIsNone(material.colour_refusal)
         self.assertEqual(item.colour.source, "item")
         self.assertEqual(item.colour.blue, 0.9)

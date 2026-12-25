@@ -102,7 +102,9 @@ pub use ast::{
     Comparison, Facet, FacetKind, FacetList, Key, Keyword, Literal, Operator, PathKey, Pattern,
     Selector, ValuePath,
 };
-pub use batch::{apply_text_edits, EditPlan, EditRefusal, PlannedChange, TextEdit};
+pub use batch::{
+    apply_text_edits, EditPlan, EditRefusal, PlannedChange, TextEdit, TextEditOptions,
+};
 pub use error::{ParseError, ParseErrorKind, SelectorError};
 pub use index::SelectorIndex;
 pub use set::{set_value, SetTarget};

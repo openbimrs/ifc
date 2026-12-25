@@ -8,6 +8,7 @@
 use ifc_model::value::Value;
 use ifc_model::{EntityId, Model};
 
+use crate::crs::damage::Damage;
 use crate::error::{GeorefError, GeorefResult};
 use crate::slot::{conversion_based_unit, measure_with_unit, si_unit};
 
@@ -50,16 +51,26 @@ const PLANE_ANGLE: Kind = Kind {
     si_name: "RADIAN",
 };
 
-pub(crate) fn resolve_length_unit(model: &Model, id: EntityId) -> GeorefResult<LengthUnit> {
-    let (name, metres_per_unit) = resolve(model, id, LENGTH, &mut Vec::new())?;
+/// Reduce a length unit against the entry point's `damage`. The caller
+/// settles the damage once its whole reading is done.
+pub(crate) fn resolve_length_unit(
+    model: &Model,
+    id: EntityId,
+    damage: &Damage,
+) -> GeorefResult<LengthUnit> {
+    let (name, metres_per_unit) = resolve(model, id, LENGTH, &mut Vec::new(), damage)?;
     Ok(LengthUnit {
         name,
         metres_per_unit,
     })
 }
 
-pub(crate) fn resolve_angle_unit(model: &Model, id: EntityId) -> GeorefResult<AngleUnit> {
-    let (name, radians_per_unit) = resolve(model, id, PLANE_ANGLE, &mut Vec::new())?;
+pub(crate) fn resolve_angle_unit(
+    model: &Model,
+    id: EntityId,
+    damage: &Damage,
+) -> GeorefResult<AngleUnit> {
+    let (name, radians_per_unit) = resolve(model, id, PLANE_ANGLE, &mut Vec::new(), damage)?;
     Ok(AngleUnit {
         name,
         radians_per_unit,
@@ -72,10 +83,12 @@ fn resolve(
     id: EntityId,
     kind: Kind,
     chain: &mut Vec<EntityId>,
+    damage: &Damage,
 ) -> GeorefResult<(String, f64)> {
     if chain.len() >= 16 || chain.contains(&id) {
         return Err(GeorefError::UnitCycle { entity: id });
     }
+    damage.check_unit(id)?;
     chain.push(id);
     let entity = model.get(id).ok_or(GeorefError::MissingEntity {
         referrer: id,
@@ -142,6 +155,7 @@ fn resolve(
                     index: conversion_based_unit::CONVERSION_FACTOR,
                     name: "ConversionFactor",
                 })?;
+            damage.check_unit(factor_ref)?;
             let factor_entity = model.get(factor_ref).ok_or(GeorefError::MissingEntity {
                 referrer: id,
                 missing: factor_ref,
@@ -168,7 +182,7 @@ fn resolve(
                     index: measure_with_unit::UNIT_COMPONENT,
                     name: "UnitComponent",
                 })?;
-            let (_, base) = resolve(model, base_ref, kind, chain)?;
+            let (_, base) = resolve(model, base_ref, kind, chain, damage)?;
             (name, value * base)
         }
         actual => {

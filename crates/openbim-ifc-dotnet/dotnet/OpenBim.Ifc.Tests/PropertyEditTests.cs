@@ -33,6 +33,20 @@ public class PropertyEditTests
     }
 
     [Fact]
+    public void SiNumbersAreConvertedIntoTheUnitThatApplies()
+    {
+        // A project in millimetres (#639).
+        const string units = "DATA;\n#90=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#91=IFCUNITASSIGNMENT((#90));\n"
+            + "#92=IFCPROJECT('4ZvctVUKr0kugbFTf53O9L',$,'P',$,$,$,$,$,#91);\n";
+        using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.Domain.Replace("DATA;\n", units)));
+        static Value Length(double value) => new Value.Typed("IFCLENGTHMEASURE", new Value.Real(value));
+        var holders = model.SetProperties(new[] { new PropertyEdit(3, "Custom", "Reach", Length(0.25)) }, si: true);
+        Assert.Single(holders);
+        var custom = model.PropertySets(3).Single(set => set.Name == "Custom");
+        Assert.Equal(Length(250.0), custom.Properties.Single().Value);
+    }
+
+    [Fact]
     public void ARefusedBatchLeavesTheModelUnchanged()
     {
         using var model = IfcModel.Parse(Fixtures.Bytes(Fixtures.Domain));

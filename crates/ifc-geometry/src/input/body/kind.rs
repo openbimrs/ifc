@@ -112,6 +112,7 @@ const FAMILIES: &[(&str, BodyKind)] = &[
     ("IFCADVANCEDFACE", BodyKind::Face),
     ("IFCGEOMETRICSET", BodyKind::GeometricSet),
     ("IFCGEOMETRICCURVESET", BodyKind::GeometricSet),
+    ("IFCANNOTATIONFILLAREA", BodyKind::Surface),
     ("IFCPOINTONCURVE", BodyKind::Point),
     ("IFCPOINTONSURFACE", BodyKind::Point),
     // IFC4X3 stations (#307).

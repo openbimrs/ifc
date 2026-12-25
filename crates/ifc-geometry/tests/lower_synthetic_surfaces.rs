@@ -38,7 +38,7 @@ fn fixture(name: &str) -> Model {
 }
 
 fn lower_one(model: &Model, id: EntityId) -> GeometryNode {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let node = lower_surface_node(&mut session, id, Transform::identity())
         .unwrap_or_else(|e| panic!("surface {id:?} must lower: {e}"));
@@ -47,7 +47,7 @@ fn lower_one(model: &Model, id: EntityId) -> GeometryNode {
 }
 
 fn lower_item(model: &Model, id: EntityId) -> ifc_geometry::lower::LoweredGeometry {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model).expect("project units");
     let mut session = LoweringSession::new(model, &scale);
     let root = lower_representation_item(&mut session, id, Transform::identity())
         .unwrap_or_else(|e| panic!("item {id:?} must lower: {e}"));
@@ -179,7 +179,12 @@ fn a_degree_trim_on_a_revolved_basis_becomes_radians() {
                 u.1
             );
             assert!((u.0).abs() < 1e-9, "u1 stays at zero");
-            assert!(v.1 > 0.0, "the v range must survive, got {}", v.1);
+            // v runs 0..1 on a three-point polyline generatrix: a point
+            // ordinal, so the length factor (0.001) must not touch it.
+            assert!(
+                v.0.abs() < 1e-12 && (v.1 - 1.0).abs() < 1e-12,
+                "v is the polyline's own parameter and stays (0, 1), got {v:?}"
+            );
         }
         other => panic!("expected a rectangular trim, got {other:?}"),
     }
@@ -315,10 +320,9 @@ fn offset_intersection_and_seam_curve_semantics_survive_corpus_lowering() {
                     sides.is_two_sided(),
                     "{kind}: both parametric sides survive"
                 );
-                // Each side records the surface its p-curve lies on. This
-                // fixture's two p-curves happen to share one surface, which
-                // is legal, so the pairing is asserted rather than assuming
-                // the surfaces differ.
+                // Each side records the surface its p-curve lies on. An
+                // intersection curve lies on two distinct surfaces; the
+                // seam of a closed surface lies on the same one twice.
                 let (s1, _p1) = sides.first();
                 let (s2, _p2) = sides.second().expect("two-sided");
                 for (side, surface) in [("first", s1), ("second", s2)] {
@@ -326,6 +330,11 @@ fn offset_intersection_and_seam_curve_semantics_survive_corpus_lowering() {
                         matches!(lowered.graph.get(surface), Some(GeometryNode::Surface(_))),
                         "{kind}: the {side} side must name a surface node"
                     );
+                }
+                if kind == "IFCINTERSECTIONCURVE" {
+                    assert_ne!(s1, s2, "{kind}: the two surfaces are distinct");
+                } else {
+                    assert_eq!(s1, s2, "{kind}: both sides lie on one surface");
                 }
                 assert_eq!(*master, MasterRepresentation::Curve3d);
             }
@@ -338,7 +347,7 @@ fn offset_intersection_and_seam_curve_semantics_survive_corpus_lowering() {
 #[test]
 fn the_curve_bounded_surface_corpus_keeps_parameter_curves() {
     let model = fixture("synthetic_conic_offset_bounded.ifc");
-    let scale = units::resolve(&model);
+    let scale = units::resolve(&model).expect("project units");
     let mut session = LoweringSession::new(&model, &scale);
     let root = lower_surface_node(&mut session, EntityId(25), Transform::identity())
         .expect("corpus surface lowers");

@@ -69,7 +69,8 @@ pub struct CantSegment {
 
 impl CantSegment {
     /// The `PredefinedType` enumeration token this segment was read from.
-    pub(crate) fn predefined_type_name(&self) -> &str {
+    #[must_use]
+    pub fn predefined_type_name(&self) -> &str {
         match &self.predefined_type {
             CantSegmentType::BlossCurve => "BLOSSCURVE",
             CantSegmentType::ConstantCant => "CONSTANTCANT",

@@ -12,6 +12,30 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-25
+
+### Added (#489)
+
+- `ArithmeticOperator::Modulo`, which IFC4X3 declares. It was read as no operator before. Writing it to another release is refused.
+
+Semver: minor (a new variant of a non-exhaustive enum).
+
+## [0.5.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.5.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.5.0] - 2026-10-27
+
 ## [0.4.0] - 2026-10-03
 
 ### Changed (breaking)
@@ -233,7 +257,11 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-cost-v0.4.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-cost-v0.5.3...HEAD
+[0.5.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.5.3
+[0.5.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.5.2
+[0.5.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.5.1
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.5.0
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.4.0
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.3.0
 [0.2.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-cost-v0.2.3

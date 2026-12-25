@@ -293,6 +293,21 @@ openbim_ifc_v0_1_model_destroy(model);
   severity, rule, entity (`REF` or `NULL`), attribute index, attribute
   name, path and message. A size query runs the validation, so pass
   buffers you expect to fit and retry on `BUFFER_TOO_SMALL`.
+- **Validation with EXPRESS rules.**
+  `openbim_ifc_v0_1_model_validate_express(model, express, express_len,
+  max_findings, &summary, ...)` evaluates every WHERE, type and global rule
+  of the declared release from `express`, the UTF-8 text of that release's
+  `.exp` file, which you supply: the schemas are CC BY-ND, so none is
+  bundled. It fills an `OpenbimIfcExpressValidationSummary` (the counts of
+  `OpenbimIfcValidationSummary` plus `indeterminate`, the rules that
+  evaluated to UNKNOWN) and the same findings tape, whose severities add
+  `indeterminate`. The text is parsed on every call, so a size query parses
+  and validates. Text that declares another schema than the model's, or
+  disagrees with the release's tables, is `EXPRESS_MISMATCH` (36), code
+  `express-mismatch`; text that does not parse is `INVALID_EXPRESS` (37),
+  code `invalid-express`; text that is not UTF-8 is `INVALID_ARGUMENT`. The
+  `v0_1` summary record and `_model_validate` are unchanged. This export
+  makes the ABI version 0.1.22.
 - **ifcXML.** `openbim_ifc_v0_1_model_write_ifcxml` and
   `_model_parse_ifcxml` take a profile name: `NULL, 0` for this library's
   lossless layout, `IFC4` or `IFC4X3_ADD2` for that release's XSD layout.
@@ -356,6 +371,16 @@ query runs the read.
 | `openbim_ifc_v0_1_model_material(model, object, ...)` | one `MaterialAssignment`, or `NULL` when there is none |
 | `openbim_ifc_v0_1_model_systems(model, ...)` | one `Systems` |
 | `openbim_ifc_v0_1_model_cost(model, ...)` | one `Cost` |
+| `openbim_ifc_v0_1_model_schedule(model, ...)` | one `Schedule` |
+| `openbim_ifc_v0_1_model_entity_info(model, name, ...)`, `openbim_ifc_v0_1_model_type_info(model, name, ...)` | one `EntityInfo` or `TypeInfo`, as the declared release defines it |
+| `openbim_ifc_v0_1_entity_referenced_entities(model, id, max_depth, ...)` | the ids entity `id` needs, nearest first |
+| `openbim_ifc_v0_1_model_alignments(model, &count, ...)` | `LIST` of `Alignment`; fields at the [call](/api/c#openbim-ifc-v0-1-model-alignments) |
+| `openbim_ifc_v0_1_model_styles(model, ...)` | one `Styles`; fields at the [call](/api/c#openbim-ifc-v0-1-model-styles) |
+| `openbim_ifc_v0_1_model_structural_analysis(model, ...)` | one `StructuralAnalysis`; fields at the [call](/api/c#openbim-ifc-v0-1-model-structural-analysis) |
+| `openbim_ifc_v0_1_model_resources(model, &count, ...)`, `_model_inventories` | `LIST` of `ConstructionResource` or `Inventory`; fields at the [call](/api/c#openbim-ifc-v0-1-model-resources) |
+| `openbim_ifc_v0_1_model_approvals(model, &count, ...)`, `_model_constraints`, `_model_controls` | `LIST` of `Approval`, `Constraint` or `Control`; fields at the [call](/api/c#openbim-ifc-v0-1-model-approvals) |
+| `openbim_ifc_v0_1_model_working_days(model, calendar, from, from_len, to, to_len, &count, ...)` | `LIST` of `WorkingDay` |
+| `openbim_ifc_v0_1_model_critical_path(model, start, start_len, schedule, ...)` | one `CriticalPath`; `schedule` 0 is every task, and then no schedule's calendar counts |
 | `openbim_ifc_v0_1_model_georeferencing(model, &count, ...)` | `LIST` of `MapConversion` |
 
 #### Domain record tapes
@@ -381,12 +406,19 @@ query runs the read.
 | `Systems` | systems (`LIST` of `System`), anomalies (`LIST` of `[kind, subject, other, message]`) |
 | `System` | id, global id, type name, name, long name, predefined type, members, serviced buildings, serviced facilities |
 | `Cost` | schedules, items, anomalies (`LIST` of `[item, kept, rejected, relation]`) |
+| `Schedule` | controls (`LIST` of `WorkControl`), tasks (`ScheduledTask`), sequences (`TaskSequence`), calendars (`WorkCalendar`), events (`ScheduledEvent`); their fields are listed at the [call](/api/c#openbim-ifc-v0-1-model-schedule) |
+| `WorkingDay` | date, seconds, periods (`LIST` of `REAL`: start and end in seconds since midnight, in turn) |
+| `CriticalPath` | finish, tasks (`LIST` of `PlannedTask`: task, calendar, duration, early start, early finish, late start, late finish, total float, free float, is critical) |
 | `CostSchedule` | id, global id, name, identification, status, predefined type, items |
 | `CostItem` | id, global id, name, identification, description, predefined type, parent, children, values, quantities, objects |
 | `CostValue` | id, name, description, category, condition, applied value (tagged), operator, unit basis (`[id, value, unit]`), components (`LIST` of `CostValue`) |
 | `MapConversion` | operation, kind, source, source kind, target CRS, eastings, northings, orthogonal height, x axis, scale, factors, project unit, map unit, map unit declared, linear (three columns), translation |
 | `ProjectedCrs` | id, name, description, geodetic datum, vertical datum, map projection, map zone, well-known text |
 | `LengthUnit` | name, metres per unit |
+| `ToolReport` | tool, applied (`BOOL`), entity, changes (`LIST` of `ToolChange`), notes (`LIST` of `ToolNote`), values (`LIST` of `ToolValue`), files (`LIST` of `TEXT`) |
+| `ToolChange` | what, entities |
+| `ToolNote` | code, entities, message, fixes |
+| `ToolValue` | name, entity, amount |
 
 Refusals keep the codes every host shares, with new statuses
 `INVALID_MODEL` (19), `MISSING_REFERENCE` (21), `BUDGET_EXCEEDED` (22),
@@ -426,6 +458,11 @@ any is refused, none, and the model is unchanged. The batch is one tape, a
 | --- | --- |
 | write | `ENUM SET`, object (`REF` or `INTEGER`), set name (`TEXT`), property name (`TEXT`), value (the `Property` value field, typed), set type (`TEXT` `IfcPropertySet`/`IfcElementQuantity`, or `NULL`; may be left off) |
 | removal | `ENUM REMOVE`, object, set name, property name |
+
+With a bare `ENUM SI` before the edits, every number of the batch is an SI
+value (metre, square metre, kilogram, kelvin, radian), converted into the unit
+that applies: the property's own, else the project's. `out_count` still counts
+the edits alone.
 
 A batch is never run as a size query: the caller passes one `uint64_t` per
 edit, which gets the id of the entity holding the property afterwards (0
@@ -509,6 +546,21 @@ message, span). Any refusal means nothing was written, as does
 import and writes nothing. The
 [cookbook](/cookbook/c#export-a-table-and-import-it-back) has a recipe.
 
+## Tools for a whole model
+
+`openbim_ifc_v0_1_model_run_tool` runs a [tool](/guide/tools) by name. Its
+arguments are a tape: one `LIST` of `LIST(TEXT name, value)` pairs of plain
+values. `data` is the table or schedule an import reads, `other` the handle of
+the model `merge` joins or the reference of `doctor`, or 0.
+
+A tool runs once, also when you do not yet know how large its answer is: the
+call gives a handle to the outcome.
+`openbim_ifc_v0_1_tool_outcome_report` fills a `ToolReport` tape and
+`openbim_ifc_v0_1_tool_outcome_file` the bytes of each file, both with the
+usual size query. Destroy the outcome with
+`openbim_ifc_v0_1_tool_outcome_destroy`; until then it stays valid, also after
+the model is gone.
+
 ## Geometry
 
 Geometry crosses at three levels ([ADR 0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes)):
@@ -572,10 +624,12 @@ the model. `openbim_ifc_v0_1_meshes_records` returns its `ProductMesh`
 records (id, global id, type name, transform, vertex count, triangle
 count, refusal, colour, colour refusal; the colour, #449, is a
 `SurfaceColour` record of red, green, blue, transparency, source
-`item`, `layer` or `material`, source entity and surface style, read
+`item`, `layer`, `material` or `materialSet`, source entity, surface style
+and, last, source materials (a `LIST` of `REF`: for `materialSet` the
+materials of the set that colour the item, ascending, else empty; #603), read
 from the Body item's style, else its presentation layer's, else its
 material's, and a colour refusal of code `ambiguous` never refuses the
-mesh; these two fields make the ABI version 0.1.11); `openbim_ifc_v0_1_meshes_positions` copies mesh `index`'s
+mesh; these two fields make the ABI version 0.1.11; source materials, 0.1.24); `openbim_ifc_v0_1_meshes_positions` copies mesh `index`'s
 `float` positions (`x, y, z` per vertex, metres, relative to its
 transform) and `openbim_ifc_v0_1_meshes_indices` its `uint32_t` indices
 (three per triangle), each after the usual size query; an index past the
@@ -592,7 +646,7 @@ once into an `OpenbimIfcCurves` set, read and freed as a mesh set is.
 `representation` is UTF-8: `Plan` (the best drawing curves: `Plan`, then
 `Annotation`, `FootPrint` and `Axis`, preferring one in a `PLAN_VIEW`
 context), or one `RepresentationIdentifier`, `Axis`, `FootPrint`,
-`Annotation`, `Body` or `Surface`; another name is `INVALID_VALUE`.
+`Annotation`, `Body`, `Surface` or `Reference`; another name is `INVALID_VALUE`.
 `openbim_ifc_v0_1_curves_records` returns a `ProductCurves` record per
 product (id, global id, type name, transform, vertex count, polylines,
 refusal, skipped), each polyline a `ProductPolyline` record (curve, first vertex,
@@ -616,6 +670,40 @@ instead of the Body, such as `Surface`, its curves left out; every
 `ProductMesh` record now ends with its closure, `solid`, `surface` (an
 area, no volume) or `unknown`. These exports make the ABI version 0.1.17;
 no `v0_1` symbol changed.
+
+`openbim_ifc_v0_1_model_product_layer_meshes(model, ids, id_count, flags,
+out_layers)` splits the Body of each layered wall, slab or plate into one mesh
+per material layer
+([#700](https://github.com/openbimrs/ifc/issues/700)), from the same `mesh`
+feature, once into an `OpenbimIfcLayers` set. `flags` is 0 for the gross Body,
+`OPENBIM_IFC_LAYERS_NET` to leave out the openings, and with it
+`OPENBIM_IFC_LAYERS_REFERENCE_ONLY_APPLIED` to take the Body to carry an opening
+that states only a `Reference` shape already, which otherwise refuses the
+product. `openbim_ifc_v0_1_layers_records` returns a `ProductLayers` record per
+product, its fields listed at the call; each of its `LayerMesh` records names a
+range of the product's one position and one index array, which
+`openbim_ifc_v0_1_layers_positions` and `_layers_indices` copy.
+`openbim_ifc_v0_1_layers_destroy` frees the set.
+
+`openbim_ifc_v0_1_model_product_meshes_in` takes the representation from the contexts
+named, best first ([#457](https://github.com/openbimrs/ifc/issues/457)), where a
+file authors several Bodies: `#12` is one context,
+`ContextType/ContextIdentifier/TargetView` matches by those texts with any part
+left empty or off (`Model/Body`, `/Fine`, `Model/Body/SKETCH_VIEW`), and `*` is
+any. A product without one there has an empty mesh and no refusal; end the list
+with `*` to take what there is.
+
+`openbim_ifc_v0_1_model_product_measures(model, ids, id_count, flags, ...)`
+returns a `ProductMeasures` record per product
+([#470](https://github.com/openbimrs/ifc/issues/470)), from the same `mesh`
+feature: volume, surface area, footprint area and world bounds in metres, of the
+gross Body or, with `OPENBIM_IFC_MEASURE_NET`, less its openings. Volume and surface area come from the exact boundary where the kernel builds
+one and from its triangles otherwise. `source` says which, and `deviation`
+how far in metres the authored surface may lie from what was measured. The
+footprint is the area seen from above, overhangs included, not the area the
+product stands on. A shape the file does not declare a solid has no volume;
+`undeclared volume` says what it encloses when its triangles happen to close. These
+are not the `Qto_*` quantities the file states.
 
 The exact neutral representation
 ([#367](https://github.com/openbimrs/ifc/issues/367)) is each product's
@@ -681,7 +769,7 @@ polygonal bounded half-space clips
 `1.4` (axiolid/kernel#297, #301, #303, #321). A reader on `axiolid-model` 0.3.8 or
 older reads a `1.0` payload and refuses `1.1`; one on 0.3.10 or older
 refuses `1.2`, one on 0.3.11 or older `1.3`, one on 0.3.13 or older
-`1.4`. A major version of the wire format would
+`1.4`, one on 0.3.17 or older `1.5`. A major version of the wire format would
 be a breaking change of the ABI (ADR 0021).
 
 ## Creating entities
@@ -729,13 +817,20 @@ forms. A model built from nothing needs a header naming its release first
 | `CREATE` | one entity by `type` and named `attributes` |
 | `EDIT` | named `attributes` of `entity`; the whole entity is checked again |
 | `REMOVE` | removes `entity` and takes it out of every relationship; a relationship left without an end goes too |
-| `PROJECT` | the model's one `Ifc_project` |
-| `SPATIAL` | a spatial element of `type` and its `Ifc_rel_aggregates` under `parent` |
-| `PRODUCT` | a product, its `Ifc_rel_contained_in_spatial_structure` in `container` and its `Ifc_rel_defines_by_type` by `type_object` |
-| `TYPE_OBJECT` | a type object (`Ifc_wall_type`, ...) |
+| `REMOVE_PRODUCTS` | removes `products` and type objects with what only they use, in one step; refused where a placement that stays is relative to one (unless `rebase_placements`) or a type still types an object (unless `untype_occurrences`); `material_definitions` takes their materials too |
+| `REMOVE_RELATIONSHIP` | removes `relationship` and leaves what it relates |
+| `REASSIGN_CLASS` | `entity` as class `type`, keeping its id, `GlobalId`, relationships and shared attributes; what would be lost is refused unless `drop_unmapped`, `remove_relationships`, `move_pairs` give it up |
+| `PROJECT` | the model's one `IfcProject` |
+| `SPATIAL` | a spatial element of `type` and its `IfcRelAggregates` under `parent` |
+| `PRODUCT` | a product, its `IfcRelContainedInSpatialStructure` in `container` and its `IfcRelDefinesByType` by `type_object` |
+| `TYPE_OBJECT` | a type object (`IfcWallType`, ...) |
 | `ASSIGN_TYPE`, `CONTAIN`, `AGGREGATE` | one relationship; an object already related is refused unless `replace` (see [Assigning types](#assigning-types)) |
-| `PLACEMENT` | an `Ifc_local_placement` over an `Ifc_axis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
-| `OWNER_HISTORY` | an `Ifc_owner_history` with its person, organization and application |
+| `NEST`, `REORDER_NESTING` | an `IfcRelNests` with its `parts` in order, or appended to the one `into` names; the parts of a `relationship` in another order |
+| `ADD_MEMBERS` | more units, layered items or objects in the `IfcUnitAssignment`, `IfcPresentationLayerAssignment` or `IfcRelAssigns` `to` |
+| `SURVEY_POINT` | an `IfcAnnotation` at `location` shown as one point, `SURVEY` in IFC4X3 |
+| `PLACE_PRODUCT` | moves `product` to a rigid, column-major `matrix`, its origin in the model's length unit; relative to the world, or with `frame` `parent` to its parent placement; what is placed relative to it follows, or with `children` `stay` keeps its place |
+| `PLACEMENT` | an `IfcLocalPlacement` over an `IfcAxis2Placement3D` at `location`, relative to `relative_to`; `axis` and `ref_direction` both or neither |
+| `OWNER_HISTORY` | an `IfcOwnerHistory` with its person, organization and application |
 
 Every record is built by attribute name through `ifc-author` against the
 declared release, and refused with the shared codes: a type the release does
@@ -1011,6 +1106,40 @@ polynomial coefficients) refuse the whole call with `UNSUPPORTED`, each
 named in the last error message. These exports make the ABI version 0.1.19.
 The [cookbook](/cookbook/c#convert-units-and-the-model-s-length-unit) has a
 recipe.
+
+## Send a change instead of the file
+
+`openbim_ifc_v0_1_model_patch_from(model, base, flags, buffer, capacity,
+&required)` writes the change from `base` to `model`, and
+`openbim_ifc_v0_1_model_apply_patch(copy, patch, len)` turns another copy of
+`base` into `model`: both then write the same file
+([#708](https://github.com/openbimrs/ifc/issues/708)). A copy that is not the version
+the patch was made from is `PATCH_MISMATCH` (40), code `patch-mismatch`, and stays
+as it is: send the whole file, or the patches between. The patch recognises its
+base by all of it; the flag `OPENBIM_IFC_PATCH_TOUCHED_ONLY` states only what it
+replaces or removes, the header and the number of entities, which is cheaper and
+does not notice a difference elsewhere. A size query compares the models as the
+copy does, so pass a buffer that is likely to fit.
+
+## Undo and redo
+
+History is off until `openbim_ifc_v0_1_model_set_history_limit(model, limit)`
+gives it a bound on undo entries (0 turns it off and drops what is held); then
+every mutating export is one entry, `author` for its whole batch.
+`openbim_ifc_v0_1_model_history(model, &state)` fills an
+`OpenbimIfcHistoryState` (`limit`, `undo`, `redo`), and
+`openbim_ifc_v0_1_model_clear_history` drops the entries.
+`openbim_ifc_v0_1_model_undo` restores the model to the state before the last
+entry, entities under their ids and at their file positions, the header
+included; `_model_redo` reverses an undo. Both answer with a `HistoryChange`
+tape: created, removed and modified (`LIST`s of `REF`) and header (`BOOL`). A
+size query or a short buffer peeks the step and answers `BUFFER_TOO_SMALL`
+without applying it. With nothing to step through, or while history is off,
+the status is `HISTORY_EMPTY` (38), code `history-empty`; after a change made
+outside the history it is `HISTORY_STALE` (39), code `history-stale`, and the
+model is unchanged. Undoing a creation frees its id again. These exports make
+the ABI version 0.1.23.
+
 
 ## API
 

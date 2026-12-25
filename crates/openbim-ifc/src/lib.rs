@@ -58,13 +58,49 @@
 //! assert!(String::from_utf8_lossy(&out).contains("IFCCOSTITEM"));
 //! # }
 //! ```
+//!
+//! # A file that does not read
+//!
+//! A refused read can hand its buffer back (`StepReader::try_read_owned`),
+//! so the caller can show where the error is (`ReadFailure::location`),
+//! ask whether a policy would accept the file (`StepReader::check`) and
+//! read it again leniently:
+//!
+//! ```
+//! # #[cfg(feature = "step")] {
+//! use ifc::{Codec, StepCodec};
+//!
+//! let bytes = b"ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+//!               FILE_NAME('t.ifc','',(''),(''),'','','');\n\
+//!               FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+//!               #1= IFCPERSON($,$,'a',$,$,$,$,$);\n#2\nENDSEC;\n\
+//!               END-ISO-10303-21;\n"
+//!     .to_vec();
+//!
+//! let failure = StepCodec.try_read_owned(bytes).unwrap_err();
+//! let at = failure.location().expect("a syntax error has a location");
+//! assert_eq!((at.position().line(), at.excerpt()), (10, "ENDSEC;"));
+//!
+//! assert!(StepCodec::lenient().check(&failure.bytes).is_ok());
+//! let model = StepCodec::lenient().read_owned(failure.bytes).unwrap();
+//! assert_eq!(model.diagnostics().len(), 1);
+//! assert_eq!(model.diagnostics()[0].position().unwrap().line(), 9);
+//! # }
+//! ```
 
 // The model is always available: it is the common vocabulary.
 pub use ifc_model::{codec, Codec, Entity, EntityId, Header, Model, ModelError, Value};
+// What a recovered read dropped, and where (#614).
+pub use ifc_model::{diagnostic, Diagnostic, DiagnosticKind, SourcePosition};
 // `EntityEditor::stage` and the domain writers take a transaction; without
 // these a facade user could build an editor but never apply it.
 // `Budget` bounds the domain views' traversals (a classification hierarchy).
 pub use ifc_model::{Applied, Budget, Conflict, Transaction};
+// Undo and redo: record the exact inverse of a change, or keep a bounded
+// history of them (`History::track` around `apply_authoring`) (#465).
+/// A change carried to another copy of a model (#708), and its text form.
+pub use ifc_model::{BaseCheck, Fingerprint, ModelPatch, PatchBase, PatchError, PlacedEntity};
+pub use ifc_model::{History, HistoryError, Inverse, InverseError, Restored};
 // Who references an entity, and through which slot: the index `INVERSE`
 // attributes resolve through (#462).
 pub use ifc_model::{Referrer, ReverseIndex};
@@ -76,7 +112,10 @@ pub use ifc_step::StepCodec;
 /// A STEP reader with an explicit policy: recovery, eager decoding, or a
 /// memory-mapped read ([`StepReader::read_path_mapped`]).
 #[cfg(feature = "step")]
-pub use ifc_step::{OnMalformed, ParseOptions, StepReader};
+pub use ifc_step::{
+    read_patch, write_patch, OnMalformed, ParseOptions, PatchTextError, ReadFailure, StepReader,
+    SyntaxLocation,
+};
 
 /// The ifcXML codec (`.ifcxml`): its layouts, release profiles and how a
 /// schema-aware read treats content the schema does not declare.
@@ -109,7 +148,9 @@ pub use ifc_schema as schema;
 mod declared_type;
 mod global_id;
 mod identity;
+// A project library is stated across four domains and read as one (#619).
 mod inverse_attribute;
+pub mod library;
 mod named_attribute;
 mod object_relations;
 mod subtype_query;
@@ -137,18 +178,21 @@ pub use self::{
 pub use ifc_cost as cost;
 
 /// Property sets and quantities, their checked edit (`property_edit`
-/// below), and converting a model's length unit (`length_unit` below).
+/// below) with the units its numbers are read in (`input_units` below), and
+/// converting a model's length unit (`length_unit` below).
 #[cfg(feature = "properties")]
 pub use {
     ifc_properties as properties,
+    input_units::{InputUnits, PropertyEditOptions},
     length_unit::{
         convert_length_unit, stage_length_unit_conversion, ConvertedAttribute, ConvertedKind,
         KeptAttribute, KeptReason, LengthUnitError, LengthUnitOptions, LengthUnitRefusal,
         LengthUnitReport, RefusalReason, StagedLengthUnitConversion,
     },
     property_edit::{
-        apply_property_edits, stage_property_edits, PropertyEdit, PropertyEditError,
-        PropertyEditFailure, PropertyEditOutcome, SetType, StagedPropertyEdits,
+        apply_property_edits, apply_property_edits_with, stage_property_edits,
+        stage_property_edits_with, PropertyEdit, PropertyEditError, PropertyEditFailure,
+        PropertyEditOutcome, SetType, StagedPropertyEdits,
     },
 };
 
@@ -227,26 +271,26 @@ pub mod validate;
 mod authoring;
 #[cfg(feature = "authoring")]
 pub use {
+    // SI input to batches (#638): empty without `properties`.
+    authoring::si_input::*,
     authoring::{
-        apply_append, apply_authoring, authoring_handle, fresh_seed, stage_append, stage_authoring,
+        apply_append, apply_authoring, authoring_handle, stage_append, stage_authoring,
         AppendOptions, AppendOutcome, AssignTypeOptions, AuthorOp, AuthoringError,
         AuthoringFailure, AuthoringOutcome, CopiedEntity, CopyPlacement, CopyPolicy,
         CopyProductOptions, CopyReport, GlobalIdMode, KeepReason, KeptEntity, LayerAxis,
-        NamedValues, OwnerHistoryOp, PredefinedTypeMode, PurgeOptions, RelateOptions,
-        RemovalReport, RemoveProductOptions, RemovedEntity, ReuseOptions, StagedAppend,
-        StagedAuthoring, HANDLE_BASE,
+        NamedValues, OwnerHistoryOp, PlacementChildren, PlacementFrame, PredefinedTypeMode,
+        PurgeOptions, ReassignClassOptions, ReassignReport, RelateOptions, RelationshipConflict,
+        RemovalReport, RemoveProductOptions, RemovedEntity, RemovedRelationship, ReuseOptions,
+        StagedAppend, StagedAuthoring, HANDLE_BASE,
     },
     ifc_author as author,
     ifc_author::{EntityBuilder, EntityEditor},
 };
 
-/// Containment and objectified relationship traversal.
+/// Containment and objectified relationship traversal, and the
+/// project/site/building/storey/element tree of a model.
 #[cfg(feature = "spatial")]
-pub use ifc_spatial as spatial;
-
-/// The project/site/building/storey/element tree of a model.
-#[cfg(feature = "spatial")]
-pub use ifc_spatial::{SpatialKind, SpatialTree};
+pub use ifc_spatial::{self as spatial, SpatialKind, SpatialTree};
 
 /// Representation selection and, with `geometry`, lowering to the DAG.
 ///
@@ -282,7 +326,8 @@ pub use ifc_geometry::{product_world_transform, products_world_transforms};
 // reference backend (#328, ADR 0021): the language bindings' geometry. The
 // module gates itself on `geometry-select` with an inner `#![cfg]`, its
 // `mesh` submodule on `mesh` (it links an execution provider, ADR 0004),
-// and its `colour` submodule (#449) on `colour`.
+// its `colour` submodule (#449) on `colour`, and its `layers` submodule
+// (#455) on `material`.
 mod product_geometry;
 #[cfg(feature = "geometry-select")]
 pub use product_geometry::*;
@@ -295,8 +340,9 @@ pub use product_geometry::*;
 /// this beam an extrusion of an HEA300" reads parameters, not a mesh.
 #[cfg(feature = "geometry-select")]
 pub use ifc_geometry::{
-    body_description, describe_profile, profile_outline, BodyDescription, BodyItem, BodyKind,
-    ProfileDescription, ProfileOutline, ProfileParameters, SweepPath, SweptSolid,
+    body_description, body_description_for, describe_profile, profile_outline, BodyDescription,
+    BodyItem, BodyItemBounds, BodyKind, CsgOperand, CsgPrimitive, LocalSweepPath, LocalSweptSolid,
+    ProfileDescription, ProfileOutline, ProfileParameters, SweepPath, SweptDisk, SweptSolid,
 };
 
 /// Map conversion and coordinate reference systems.
@@ -310,7 +356,6 @@ pub use ifc_alignment as alignment;
 // Answering "will a viewer draw this" needs containment AND representation
 // contexts -- two sibling domain crates that ADR 0003 forbids from depending on
 // each other, so the check lives in this orchestration layer.
-#[cfg(all(feature = "spatial", feature = "geometry-select"))]
 mod unreachable;
 #[cfg(all(feature = "spatial", feature = "geometry-select"))]
 pub use unreachable::{unreachable_products, Unreachable};
@@ -327,8 +372,9 @@ mod window_operation;
 #[cfg(all(feature = "geometry-select", feature = "properties"))]
 pub use {
     door_operation::{
-        door_operation, DoorOperation, DoorOperationError, DoorOperationType, Leaf, LeafMotion,
-        PanelPosition, RefusedOperation,
+        door_operation, door_operation_with, DoorOperation, DoorOperationError,
+        DoorOperationOptions, DoorOperationType, Leaf, LeafMotion, PanelPosition, PanelSource,
+        RefusedOperation,
     },
     operation::{Sector, Side},
     window_operation::{
@@ -356,6 +402,17 @@ mod georeference;
 #[cfg(all(feature = "georef", feature = "properties"))]
 pub use georeference::{georeferencing, GeoreferencingError};
 
+// A material's cut fill in metres and radians (#597) needs the project
+// units from `ifc-properties` AND the fill from `ifc-style`, siblings under
+// ADR 0003. The module gates itself on `all(style, properties)` with an
+// inner `#![cfg]`.
+mod material_fill;
+#[cfg(all(feature = "style", feature = "properties"))]
+pub use material_fill::{
+    fill_area_style, material_fill, material_fill_for_view, material_fills,
+    material_fills_by_context, project_style_units, FillResolver, MaterialFillError,
+};
+
 // Converting a model's length unit (#469) reads every attribute against the
 // release's table, resolves units through `ifc-properties`' exact resolver,
 // and rescales geometry, quantities and properties alike, across domains, so
@@ -363,12 +420,27 @@ pub use georeference::{georeferencing, GeoreferencingError};
 // `properties` item by item; its exports join the property exports above.
 mod length_unit;
 
+// The release tables length conversion (#469) and SI input (#638) share:
+// which declared types are measures, which attributes state a unit, and the
+// parameter space of a curve or surface. An inner `#![cfg]` gates it on
+// `properties`.
+mod unit_rules;
+
 // Writing property and quantity values (#123) joins the exact resolver and
 // release-bound writers of `ifc-properties` with the PSD/QTO catalog of
 // `ifc-template-catalog`, siblings under ADR 0003. The module gates itself
 // on `properties` with an inner `#![cfg]`; the catalog checks need
 // `property-catalog` or `property-catalog-runtime` too.
 mod property_edit;
+// The units a property edit reads its numbers in (#487); an inner `#![cfg]`
+// gates the module on `properties`.
+mod input_units;
+
+// The release-to-catalog policy property edits and validation share (#566).
+// Its items gate on `schema-api` and a catalog feature; empty otherwise.
+mod release_catalog;
+#[allow(unused_imports)]
+pub use release_catalog::*;
 
 // New `GlobalId`s (#463): random version 4 through the OS generator, and
 // the name-based version 8 the property edit and authoring derive theirs
@@ -376,6 +448,9 @@ mod property_edit;
 mod name_guid;
 pub use ifc_model::guid::Guid;
 pub use name_guid::{name_based_guid, new_guid, GuidError};
+// The seed a batch derives its GlobalIds from (#548, #559): checked authoring and property edits. Available in every build.
+mod seed;
+pub use seed::fresh_seed;
 
 mod feature_report;
 mod io;
@@ -393,6 +468,36 @@ pub mod selector;
 // selector's checked set-by-path API as one transaction. The module gates
 // itself on `sheet` with an inner `#![cfg]`.
 pub mod sheet;
+
+// Costs from quantities and work from productivity (#489); gates itself on
+// `costing`.
+pub mod costing;
+
+// Schedules from and to Microsoft Project and Primavera P6 (#475); gates
+// itself on `plan-exchange`.
+pub mod plan_exchange;
+// Cost schedules as tables (#476); gates itself on `cost-sheet`.
+pub mod cost_sheet;
+
+// Handover tables for facility management (#477); gates itself on `cobie`.
+pub mod cobie;
+
+// Changes to a whole model as one checked step each (#471). The module gates
+// itself on `recipe` with an inner `#![cfg]`.
+pub mod recipe;
+
+// Shapes of walls, slabs, doors, windows and railings from parameters
+// (#482); gates itself on `generate`.
+pub mod generate;
+
+// Alignments by points of intersection (#490); gates itself on
+// `alignment-design`.
+pub mod alignment_design;
+mod shape_contexts;
+
+// What is wrong with a valid model beside the others (#734); gates itself on
+// `doctor`.
+pub mod doctor;
 
 // ifcZIP (#450): a STEP or ifcXML model in a ZIP archive, `IfcZipCodec`
 // and its typed refusals. It wraps both codecs, siblings that never depend

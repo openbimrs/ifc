@@ -68,7 +68,7 @@ mod graph {
         assert!(FORMAT_VERSION.reads(FormatVersion::parse(version).unwrap()));
         assert_eq!(
             (GEOMETRY_FORMAT, GEOMETRY_FORMAT_VERSION),
-            ("axiolid-geometry-graph", "1.4")
+            ("axiolid-geometry-graph", "1.5")
         );
         assert_eq!(GEOMETRY_FORMAT, FORMAT_NAME);
         assert_eq!(GEOMETRY_FORMAT_VERSION, FORMAT_VERSION.to_string());
@@ -150,6 +150,7 @@ mod graph {
     /// windows on its sections: its payload is 1.2. A tube along an offset
     /// run continued to the offset's ends, which the kernel measures (#433),
     /// holds stations at the basis's ends: its payload is 1.3.
+    #[cfg(feature = "ifc4x3")]
     #[test]
     fn a_payload_with_a_seam_window_is_wire_format_1_1() {
         let path = format!(
@@ -216,8 +217,9 @@ mod graph {
         assert_eq!(record.refusal, None);
         let text = record.json().expect("JSON text");
         let envelope: serde_json::Value = serde_json::from_str(text).unwrap();
-        assert_eq!(envelope["version"], GEOMETRY_FORMAT_VERSION);
-        assert_eq!(GEOMETRY_FORMAT_VERSION, "1.4");
+        // The lowest version that represents the clip; 1.5 adds only ruled
+        // surfaces (axiolid/kernel#402).
+        assert_eq!(envelope["version"], "1.4");
         assert!(text.contains("\"BoundedHalfSpaceAlongZ\""), "{text}");
         GeometryGraph::from_json(text).expect("reads back");
     }

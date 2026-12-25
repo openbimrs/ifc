@@ -85,12 +85,36 @@ public class GeometryTests
             Assert.Equal(mesh.Mesh.TriangleCount * 3, (long)mesh.Indices.Length);
             Assert.True(mesh.Indices.Length >= 36);
             Assert.Equal(2.0, (double)mesh.Positions.Where((_, i) => i % 3 == 0).Max(), 4);
+            // By context (#457): the wall's, and none of a type it lacks.
+            Assert.Equal(mesh.Mesh, Assert.Single(model.ProductMeshes(null, "Body", new[] { "Plan", "Model" })).Mesh);
+            Assert.Empty(Assert.Single(model.ProductMeshes(null, "Body", new[] { "Plan" })).Indices);
+            Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.ProductMeshes(null, "Body", new[] { "/" })).Code);
         }
         catch (IfcException error)
         {
-            // The packaged library leaves meshes out.
-            Assert.Equal("feature-disabled", error.Code);
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
+        }
+    }
+
+    [Fact]
+    public void MeasuresAreOptInAndOtherwiseMetres()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Wall));
+        try
+        {
+            var wall = Assert.Single(model.ProductMeasures());
+            Assert.Null(wall.Refusal);
+            Assert.Equal("exact", wall.Volume!.Source);
+            Assert.True(wall.Volume.Value > 0);
+            Assert.Null(wall.UndeclaredVolume);
+            Assert.Equal(3, wall.BoundsMin!.Count);
+            // Nothing voids it, so net is gross.
+            Assert.Equal(wall, Assert.Single(model.ProductMeasures(new ulong[] { wall.Id }, net: true)));
+            Assert.Empty(wall.Openings);
+        }
+        catch (IfcException error)
+        {
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -144,8 +168,7 @@ public class GeometryTests
         }
         catch (IfcException error) when (error.Code == "feature-disabled")
         {
-            // The packaged library leaves meshes and curves out.
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
     }
 
@@ -176,13 +199,67 @@ public class GeometryTests
             Assert.Equal(0.25, colour.Transparency);
             Assert.Equal("material", colour.Source);
             Assert.Equal(18UL, colour.SourceEntity);
+            Assert.Empty(colour.SourceMaterials);
             Assert.Equal(21UL, colour.SurfaceStyle);
         }
         catch (IfcException error)
         {
-            // The packaged library leaves meshes out.
-            Assert.Equal("feature-disabled", error.Code);
+            Fixtures.LeftOut(error);
         }
+    }
+
+    /// <summary>The wall as a slab of 1 m of #18 below 2 m of air, voided by a
+    /// 1 m x 0.1 m shaft (#700).</summary>
+    private static readonly string LayeredSlab = Wall.Replace("IFCWALL(", "IFCSLAB(").Replace(".STANDARD.", ".FLOOR.").Replace(
+        "ENDSEC;\nEND-ISO-10303-21;\n",
+        "#18=IFCMATERIAL('Concrete',$,$);\n"
+        + "#19=IFCMATERIALLAYER(#18,1000.,$,$,$,$,$);\n"
+        + "#20=IFCMATERIALLAYER($,2000.,.T.,$,$,$,$);\n"
+        + "#21=IFCMATERIALLAYERSET((#19,#20),'S',$);\n"
+        + "#22=IFCMATERIALLAYERSETUSAGE(#21,.AXIS3.,.POSITIVE.,0.,$);\n"
+        + "#23=IFCRELASSOCIATESMATERIAL('2YvctVUKr0kugbFTf53O9L',$,$,$,(#17),#22);\n"
+        + "#24=IFCOPENINGELEMENT('3YvctVUKr0kugbFTf53O9L',$,$,$,$,#25,#26,$,.OPENING.);\n"
+        + "#25=IFCLOCALPLACEMENT(#9,#4);\n"
+        + "#26=IFCPRODUCTDEFINITIONSHAPE($,$,(#27));\n"
+        + "#27=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#28));\n"
+        + "#28=IFCEXTRUDEDAREASOLID(#29,#4,#13,3000.);\n"
+        + "#29=IFCRECTANGLEPROFILEDEF(.AREA.,$,#10,1000.,100.);\n"
+        + "#30=IFCRELVOIDSELEMENT('1YvctVUKr0kugbFTf53O9L',$,$,$,#17,#24);\n"
+        + "ENDSEC;\nEND-ISO-10303-21;\n");
+
+    [Fact]
+    public void LayersAreRangesOfOneMeshPerProduct()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(LayeredSlab));
+        try
+        {
+            foreach (var (net, area) in new[] { (false, 0.8), (true, 0.7) })
+            {
+                var slab = Assert.Single(model.ProductLayerMeshes(null, net));
+                Assert.Null(slab.Product.Refusal);
+                Assert.Null(slab.Product.RefusedLayer);
+                Assert.Equal(net ? new ulong[] { 24 } : new ulong[0], slab.Product.Openings);
+                Assert.Equal(new ulong?[] { 18, null }, slab.Product.Layers.Select(layer => layer.Material));
+                foreach (var layer in slab.Product.Layers)
+                {
+                    var volume = 0.0;
+                    for (var k = layer.FirstIndex; k < layer.FirstIndex + layer.IndexCount; k += 3)
+                    {
+                        double At(long corner, int axis) => slab.Positions[(3 * slab.Indices[k + corner]) + axis];
+                        volume += At(0, 0) * ((At(1, 1) * At(2, 2)) - (At(1, 2) * At(2, 1)));
+                        volume -= At(0, 1) * ((At(1, 0) * At(2, 2)) - (At(1, 2) * At(2, 0)));
+                        volume += At(0, 2) * ((At(1, 0) * At(2, 1)) - (At(1, 1) * At(2, 0)));
+                    }
+                    Assert.Equal(area * layer.Thickness, volume / 6.0, 4);
+                }
+            }
+        }
+        catch (IfcException error) when (error.Code == "feature-disabled")
+        {
+            Fixtures.LeftOut(error);
+        }
+        var alone = Assert.Throws<IfcException>(() => model.ProductLayerMeshes(null, false, true));
+        Assert.Equal("invalid-value", alone.Code);
     }
 
     [Fact]
@@ -216,7 +293,7 @@ public class GeometryTests
             Assert.StartsWith(
                 "{\"format\":\"" + ProductGraph.Format + "\",\"version\":\"1.0\",\"graph\":{\"nodes\":[",
                 wall.Json!);
-            Assert.Equal("1.4", ProductGraph.FormatVersion);
+            Assert.Equal("1.5", ProductGraph.FormatVersion);
             Assert.Equal("axiolid-geometry-graph", ProductGraph.Format);
             // Three nodes (profile, extrusion, placed instance), the last the root.
             Assert.EndsWith("],\"roots\":[2]}}", wall.Json!);
@@ -236,9 +313,7 @@ public class GeometryTests
         }
         catch (IfcException error)
         {
-            // The packaged library leaves graphs out.
-            Assert.Equal("feature-disabled", error.Code);
-            Assert.Equal(IfcStatus.FeatureDisabled, error.Status);
+            Fixtures.LeftOut(error);
         }
     }
 }

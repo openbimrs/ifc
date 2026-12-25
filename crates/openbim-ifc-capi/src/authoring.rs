@@ -6,7 +6,8 @@
 //! `PLACEMENT`, `OWNER_HISTORY`, and the shape representation operations
 //! of #481: `SHAPE_REPRESENTATION`, `ASSIGN_REPRESENTATION`,
 //! `UNASSIGN_REPRESENTATION`, `COPY_REPRESENTATION`,
-//! `REMOVE_REPRESENTATION`), then alternating field names (`TEXT`,
+//! `REMOVE_REPRESENTATION`, and `REMOVE_RELATIONSHIP` (`relationship`) and
+//! `REASSIGN_CLASS`), then alternating field names (`TEXT`,
 //! snake case) and values; a `NULL` value is an absent field. Ids are `REF`
 //! (or non-negative `INTEGER`), points and directions a `LIST` of three
 //! `REAL`s, flags `BOOL`, attributes a `LIST` of `LIST(TEXT name, value)`.
@@ -14,7 +15,11 @@
 //! and `replace`, the id `mapping_target`, and the texts
 //! `layer_set_direction` (`AXIS1`..`AXIS3`) and `predefined_type`
 //! (`ignore`, `validate`, `sync`); `CONTAIN` and `AGGREGATE` take
-//! `replace` (#480). The core reads
+//! `replace` (#480); `REASSIGN_CLASS` takes `entity`, `type`, `attributes`
+//! and the flags `drop_unmapped`, `remove_relationships` and `move_pairs`
+//! (#637); `PLACE_PRODUCT` a `matrix` of sixteen `REAL`s, column-major with
+//! its origin in the model's length unit, and the texts `frame` (`world`,
+//! `parent`) and `children` (`follow`, `stay`) (#491). The core reads
 //! it (`AuthorOp::from_tagged`), so the layout is the one the other hosts'
 //! objects convert to.
 //!

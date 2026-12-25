@@ -238,6 +238,14 @@ pub struct RemoveProductOptions {
     /// Remove a type object's `IfcRelDefinesByType`, leaving its
     /// occurrences untyped, instead of refusing.
     pub untype_occurrences: bool,
+    /// Remove the material definitions only the product uses (#569): its
+    /// `IfcMaterialDefinition` (IFC2X3 `IfcMaterial`, `IfcMaterialLayerSet`,
+    /// `IfcMaterialList`) down to the materials, with their profiles, their
+    /// representations and their properties. One that anything else uses is
+    /// kept and reported as shared, a material a library reference names
+    /// (`IfcExternalReferenceRelationship`) included. Off, every definition is
+    /// kept.
+    pub material_definitions: bool,
 }
 
 impl RemoveProductOptions {
@@ -247,6 +255,7 @@ impl RemoveProductOptions {
         Self {
             rebase_placements: false,
             untype_occurrences: false,
+            material_definitions: false,
         }
     }
 
@@ -261,6 +270,79 @@ impl RemoveProductOptions {
     #[must_use]
     pub const fn untype_occurrences(mut self, untype: bool) -> Self {
         self.untype_occurrences = untype;
+        self
+    }
+
+    /// With [`Self::material_definitions`] set to `remove`.
+    #[must_use]
+    pub const fn material_definitions(mut self, remove: bool) -> Self {
+        self.material_definitions = remove;
+        self
+    }
+}
+
+/// What [`AuthorOp::ReassignClass`](super::AuthorOp::ReassignClass) does
+/// where the reassignment would otherwise be refused (#483). [`Self::new`]
+/// (the default) refuses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct ReassignClassOptions {
+    /// Drop the set attributes the new class does not declare or derives,
+    /// naming them in the [`ReassignReport`](super::ReassignReport). Off:
+    /// the reassignment is refused with
+    /// [`AttributesDropped`](super::AuthoringFailure::AttributesDropped).
+    pub drop_unmapped: bool,
+    /// Take the entity out of the relationships the new class cannot hold
+    /// (`WrongReferenceType`, `RelationshipLost` and `TypeRuleChanged` of a
+    /// relationship) as [`AuthorOp::Remove`](super::AuthorOp::Remove) does,
+    /// naming them in the [`ReassignReport`](super::ReassignReport) (#635).
+    /// Only `IfcRelationship`s are touched; `InverseCardinality` is still
+    /// refused, and so is a removal that leaves another entity below a
+    /// mandatory inverse
+    /// ([`RelationshipRequired`](super::AuthoringFailure::RelationshipRequired)).
+    pub remove_relationships: bool,
+    /// Reassign the other end of a type assignment too where the new class's
+    /// type rule does not accept it (#636): an occurrence's type object to
+    /// the type class its rule names, with the occurrences of that type
+    /// object the new type class does not satisfy; a type object's
+    /// unsatisfied occurrences to the class their type pairs with. Each is
+    /// named in [`ReassignReport::paired`](super::ReassignReport::paired),
+    /// carries its attributes over unchanged, and is refused with
+    /// [`PairNotReassigned`](super::AuthoringFailure::PairNotReassigned) if
+    /// it cannot be. IFC2X3 declares no type rules, so nothing is paired.
+    pub move_pairs: bool,
+}
+
+impl ReassignClassOptions {
+    /// Refuse a reassignment that would drop an attribute or a
+    /// relationship: the default.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            drop_unmapped: false,
+            remove_relationships: false,
+            move_pairs: false,
+        }
+    }
+
+    /// With [`Self::drop_unmapped`] set.
+    #[must_use]
+    pub const fn drop_unmapped(mut self, drop: bool) -> Self {
+        self.drop_unmapped = drop;
+        self
+    }
+
+    /// With [`Self::remove_relationships`] set.
+    #[must_use]
+    pub const fn remove_relationships(mut self, remove: bool) -> Self {
+        self.remove_relationships = remove;
+        self
+    }
+
+    /// With [`Self::move_pairs`] set.
+    #[must_use]
+    pub const fn move_pairs(mut self, move_pairs: bool) -> Self {
+        self.move_pairs = move_pairs;
         self
     }
 }
@@ -358,6 +440,34 @@ impl OwnerHistoryOp {
             ..Self::default()
         }
     }
+}
+
+/// What the matrix of [`AuthorOp::PlaceProduct`](super::AuthorOp::PlaceProduct)
+/// is relative to (#484).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum PlacementFrame {
+    /// The world: the end of the `PlacementRelTo` chain.
+    #[default]
+    World,
+    /// The placement the product's own is relative to, or the world when it is
+    /// absolute.
+    Parent,
+}
+
+/// What happens to the placements relative to a product's when
+/// [`AuthorOp::PlaceProduct`](super::AuthorOp::PlaceProduct) moves it (#484).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum PlacementChildren {
+    /// They move with it: `PlacementRelTo` means that, and nothing else is
+    /// written.
+    #[default]
+    Follow,
+    /// They keep their place in the world: each is re-based. Openings,
+    /// projections and the other `IfcFeatureElement`s of the product still
+    /// move with it, since they are part of its shape.
+    Stay,
 }
 
 /// Where [`AuthorOp::CopyProduct`](super::AuthorOp::CopyProduct) puts the

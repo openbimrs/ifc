@@ -1,10 +1,10 @@
 [package]
 name = "ifc-step"
-version = "0.5.0"
+version = "0.6.6"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 description = "STEP physical file (ISO 10303-21) codec for the IFC model."
 readme = "README.md"
@@ -22,6 +22,7 @@ group = "core"
 # model. See docs/adr/0006.
 ifc-model.workspace = true
 openbim-step.workspace = true
+ahash.workspace = true
 memmap2.workspace = true
 thiserror.workspace = true
 

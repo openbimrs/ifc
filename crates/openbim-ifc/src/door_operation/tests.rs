@@ -19,7 +19,7 @@ fn close(a: [f64; 3], b: [f64; 3]) -> bool {
 
 fn placed(motion: Motion, start: f64, width: f64) -> Placed {
     Placed {
-        set: EntityId(20),
+        set: Some(EntityId(20)),
         position: PanelPosition::Left,
         motion,
         start,

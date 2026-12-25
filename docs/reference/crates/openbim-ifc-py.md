@@ -11,7 +11,7 @@ Python bindings for openbim-ifc: read, edit and write IFC STEP files from Python
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.13.0 (2026-10-20) |
+| Latest release | 0.17.0 (2026-12-25) |
 | Registries | [PyPI `openbim-ifc`](https://pypi.org/project/openbim-ifc/) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_py/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-py/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-py) |
@@ -42,55 +42,85 @@ This crate adds calling-convention glue only. IFC behaviour belongs in
 
 ## Changes
 
-Latest release, 0.13.0 (2026-10-20):
+Latest release, 0.17.0 (2026-12-25):
 
-### Added (#479, copy and append)
+### Added (#801)
 
-- `IfcModel.copy_product(id, *, offset, placement, openings, fillings,
-  container, aggregate, dry_run)` and `IfcModel.append(source, ids, *,
-  global_ids, reuse, dry_run)`, returning a `CopyReport` (with
-  `CopiedEntity` records); `AuthorOp.copy_product` and
-  `AuthorOp.copy_entity` for batches.
+- `IfcModel.run_tool`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
 
-Semver: additive: minor.
+Semver: minor (additive).
 
-### Added (#469, unit conversion)
+### Added (#491)
 
-- `openbim_ifc.convert_unit(value, from_unit, to_unit)` between units named
-  as text (SI with prefix, IFC4 Table 673 names with exact factors), and
-  `openbim_ifc.format_length(value, unit, *, style, places, display_unit,
-  suppress_zero_inches)` (decimal, feet-inches, inches with fractions).
-- `model.convert_unit_value(value, from_unit, to_unit)` between two unit
-  entities of the model.
-- `model.convert_length_unit(target, *, area_and_volume=True,
-  remove_replaced_units=True, dry_run=False)`: rescales every length, area
-  and volume value to a new project length unit as one checked transaction,
-  returning a `LengthUnitReport` (`ConvertedValues`, `KeptValues`).
-  Refusals use the existing codes (`type-mismatch`, `unsupported`,
-  `invalid-value`, `invalid-model`).
+- `IfcModel.entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
 
-### Added (#474, tables)
+Semver: minor (additive).
 
-- `model.export_table(query, columns, *, format="csv", key=None,
-  null="")` returns the selected entities as CSV, TSV or XLSX bytes, one
-  column per value path; `model.import_table(data, *, format="csv",
-  key=None, null="", dry_run=False)` applies a table back by key as one
-  checked transaction and returns a `TableImport` (`applied`, `changes` of
-  `TableChange`, `refusals` of `TableRefusal`). Refusals are data, not
-  exceptions.
+### Added (#491)
 
-Semver: additive, a minor release while 0.x.
+- `IfcModel.alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
-### Changed (#512)
+Semver: minor (additive).
 
-- `product_curves` gives the curves of a representation that also holds text or a
-  fill area: a dimension `IfcAnnotation` (its lines as `IfcPolyline`s,
-  its value as an `IfcTextLiteralWithExtent`) was an `unsupported`
-  refusal and now returns its lines. `ProductCurves.skipped` (a tuple of ids), the record's new last
-  field, lists each `IfcTextLiteral`, `IfcTextLiteralWithExtent` and
-  `IfcAnnotationFillArea` of the representation by entity id: not drawn,
-  not a refusal.
+### Added (#491)
 
-Semver: minor.
+- `IfcModel.styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `AuthorOp.remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product`.
+
+- `IfcModel.patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `product_meshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `IfcModel.product_measures(ids=None, net=False)` in a `mesh` wheel: volume, surface area, footprint area and world bounds per product.
+
+### Added (#637, #639, #721)
+
+- `AuthorOp.reassign_class` and `AuthorOp.remove_relationship`.
+- `set_properties(edits, si=True)` and `set_property(..., si=True)` read numbers in SI and convert them into the unit that applies.
+
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc-py/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-py/CHANGELOG.md)

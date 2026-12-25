@@ -73,15 +73,23 @@ fn csharp_type(c_param: &str) -> String {
         .unwrap_or_default()
         .to_owned();
     let mapped = match base.as_str() {
-        "OpenbimIfcModel" | "OpenbimIfcMeshes" | "OpenbimIfcCurves" | "OpenbimIfcGraphs"
+        "OpenbimIfcModel"
+        | "OpenbimIfcMeshes"
+        | "OpenbimIfcCurves"
+        | "OpenbimIfcLayers"
+        | "OpenbimIfcGraphs"
+        | "OpenbimIfcToolOutcome"
         | "uint64_t" => "ulong",
         "float" => "float",
         "double" => "double",
         "size_t" => "nuint",
         "uint32_t" => "uint",
+        "int64_t" => "long",
         "uint8_t" => "byte",
         "OpenbimIfcValueNode" => "ValueNode",
         "OpenbimIfcValidationSummary" => "NativeValidationSummary",
+        "OpenbimIfcExpressValidationSummary" => "NativeExpressValidationSummary",
+        "OpenbimIfcHistoryState" => "NativeHistoryState",
         "OpenbimIfcVersion" => "NativeVersion",
         other => panic!("no C# type for the C type `{other}`; extend this table"),
     };
@@ -231,10 +239,15 @@ fn every_struct_has_the_headers_fields_in_order() {
     for (c, cs) in [
         ("OpenbimIfcValueNode", "ValueNode"),
         ("OpenbimIfcValidationSummary", "NativeValidationSummary"),
+        (
+            "OpenbimIfcExpressValidationSummary",
+            "NativeExpressValidationSummary",
+        ),
+        ("OpenbimIfcHistoryState", "NativeHistoryState"),
         ("OpenbimIfcVersion", "NativeVersion"),
     ] {
         let fields = c_struct(&header, c);
-        assert!(fields.len() >= 6, "{c}: parsed {fields:?}");
+        assert!(fields.len() >= 3, "{c}: parsed {fields:?}");
         assert_eq!(csharp_struct(&native, cs), fields, "{cs} differs from {c}");
     }
 }

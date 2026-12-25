@@ -17,6 +17,8 @@
 mod cases;
 mod fixtures;
 mod forms;
+mod profiles;
+mod property;
 mod rules;
 mod structure;
 mod types;

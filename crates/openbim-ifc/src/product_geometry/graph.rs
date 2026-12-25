@@ -29,10 +29,16 @@
 //!   loses nothing.
 //! - **One refusal per product.** A product whose placement or lowering is
 //!   refused keeps its typed [`GeometryError`]; the others still lower.
+//!
+//! [`product_net_graphs`] is the same for the net Body, with every step of
+//! the subtraction as a root of its own (#712).
 
 #![cfg(feature = "geometry-wire")]
 
-use ifc_geometry::lower::{lower_product_representation, LoweringSession, RepresentationPurpose};
+use ifc_geometry::lower::{
+    lower_product_net_with, lower_product_representation, LoweringSession, NetOptions,
+    RepresentationPurpose,
+};
 use ifc_geometry::{
     geometric_products, products_world_transforms, units, GeometryError, GeometryGraph,
     GeometryResult, Transform,
@@ -65,18 +71,91 @@ pub fn product_graphs(
     model: &Model,
     products: Option<&[EntityId]>,
 ) -> Vec<(EntityId, GeometryResult<ProductGraph>)> {
+    per_product(model, products, |scale, product, world| {
+        Ok(ProductGraph {
+            world,
+            graph: lower_body(model, scale, product)?,
+        })
+    })
+}
+
+/// One product's net Body as a neutral geometry graph, step by step (#712).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ProductNetGraph {
+    /// The product's world placement in metres. The graph already has it
+    /// applied.
+    pub world: Transform,
+    /// The lowered Body in world coordinates in metres; `None` when the
+    /// product has no Body representation. Its roots
+    /// ([`GeometryGraph::roots`]) are the gross Body, then the Body after each
+    /// of `openings` in that order, so the last is the net Body. One root when
+    /// nothing is subtracted.
+    pub graph: Option<GeometryGraph>,
+    /// The openings subtracted, in ascending id: root `k + 1` has the first
+    /// `k + 1` of them removed.
+    pub openings: Vec<EntityId>,
+    /// The openings the Body already carries, in ascending id, when `options`
+    /// take them as applied.
+    pub taken_as_applied: Vec<EntityId>,
+}
+
+/// The net Body graph of each of `products` with its subtraction steps, or,
+/// with `None`, of every product that has a shape, in id order.
+///
+/// The volume an opening removes is the difference between two roots, which a
+/// host measures with its own exact kernel. The encodings keep the roots in
+/// order. As [`product_graphs`] otherwise.
+///
+/// A product whose opening cannot be lowered carries
+/// [`GeometryError::OpeningNotSubtracted`] naming it.
+pub fn product_net_graphs(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    options: NetOptions,
+) -> Vec<(EntityId, GeometryResult<ProductNetGraph>)> {
+    per_product(model, products, |scale, product, world| {
+        let mut session = LoweringSession::new(model, scale);
+        let Some(net) = lower_product_net_with(&mut session, product, options)? else {
+            return Ok(ProductNetGraph {
+                world,
+                graph: None,
+                openings: Vec::new(),
+                taken_as_applied: Vec::new(),
+            });
+        };
+        let mut roots = vec![net.gross];
+        roots.extend(net.subtractions.iter().map(|step| step.result));
+        Ok(ProductNetGraph {
+            world,
+            graph: Some(session.finish_roots(roots)?.graph),
+            openings: net.openings(),
+            taken_as_applied: net.taken_as_applied.iter().map(|a| a.opening).collect(),
+        })
+    })
+}
+
+/// `lower` for each product that is placed, with the project's units.
+fn per_product<T>(
+    model: &Model,
+    products: Option<&[EntityId]>,
+    lower: impl Fn(&ifc_geometry::UnitScale, EntityId, Transform) -> GeometryResult<T>,
+) -> Vec<(EntityId, GeometryResult<T>)> {
     let products = products.map_or_else(|| geometric_products(model), <[EntityId]>::to_vec);
-    let scale = units::resolve(model);
+    let scale = match units::resolve(model) {
+        Ok(scale) => scale,
+        Err(error) => {
+            return products
+                .into_iter()
+                .map(|product| (product, Err(error.clone())))
+                .collect();
+        }
+    };
     products_world_transforms(model, &scale, products)
         .into_iter()
         .map(|(product, world)| {
-            let graph = world.and_then(|world| {
-                Ok(ProductGraph {
-                    world,
-                    graph: lower_body(model, &scale, product)?,
-                })
-            });
-            (product, graph)
+            let result = world.and_then(|world| lower(&scale, product, world));
+            (product, result)
         })
         .collect()
 }

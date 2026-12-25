@@ -283,6 +283,36 @@ pub enum ProfileParameters {
         /// `EdgeRadius`.
         edge_radius: Option<f64>,
     },
+    /// `IfcCraneRailAShapeProfileDef` (IFC2X3): a crane rail of DIN 536 shape
+    /// A, symmetric about the y axis and centred on its bounding box.
+    ///
+    /// Depths of the head are measured from the top, those of the base from
+    /// the bottom.
+    #[non_exhaustive]
+    CraneRailA {
+        /// `OverallHeight`.
+        overall_height: f64,
+        /// `BaseWidth2`: the whole width of the base.
+        base_width: f64,
+        /// `Radius`: of the two top edges of the head.
+        radius: Option<f64>,
+        /// `HeadWidth`.
+        head_width: f64,
+        /// `HeadDepth2`: of the head where it meets the web.
+        head_depth_web: f64,
+        /// `HeadDepth3`: of the head at its sides.
+        head_depth_side: f64,
+        /// `WebThickness`.
+        web_thickness: f64,
+        /// `BaseWidth4`: the width of the base where its slope changes.
+        base_width_break: f64,
+        /// `BaseDepth1`: of the base at its sides.
+        base_depth_side: f64,
+        /// `BaseDepth2`: of the base where it meets the web.
+        base_depth_web: f64,
+        /// `BaseDepth3`: of the base where its slope changes.
+        base_depth_break: f64,
+    },
     /// `IfcTrapeziumProfileDef`.
     #[non_exhaustive]
     Trapezium {

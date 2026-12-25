@@ -69,7 +69,11 @@ fn profile_id(model: &Model, name: &str) -> EntityId {
 }
 
 fn lowered(model: &Model, name: &str) -> GeometryResult<Profile> {
-    lower_profile(model, profile_id(model, name), &units::resolve(model))
+    lower_profile(
+        model,
+        profile_id(model, name),
+        &units::resolve(model).expect("project units"),
+    )
 }
 
 fn contour(model: &Model, name: &str) -> ContourProfile {
@@ -361,7 +365,9 @@ mod compiled {
     fn volume(mesh: &TriMesh) -> f64 {
         let base = mesh.positions[0];
         mesh.indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.positions[i as usize] - base);
                 a.dot(b.cross(c)) / 6.0

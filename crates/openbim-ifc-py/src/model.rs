@@ -1,35 +1,18 @@
 //! The native model class, wrapped by `openbim_ifc.IfcModel` in Python.
 
 use openbim_ifc_binding_core::record::to_records;
-use openbim_ifc_binding_core::{
-    GeometryEncoding, IfcModel, LengthUnitOptions, ParseOptions, PurgeOptions,
-    RemoveProductOptions, ToRecord,
-};
+use openbim_ifc_binding_core::{GeometryEncoding, IfcModel, ToRecord};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyBytes, PyDict, PyList, PyString};
+use pyo3::types::{PyBytes, PyDict, PyList};
 
 use crate::authoring;
 use crate::convert::{from_py, plain_from_py, selected_to_py, to_py};
 use crate::edits;
 use crate::error::py_err;
+use crate::geometry;
 use crate::records;
-
-/// Parse options from the native keywords; `None` flags are `False`.
-fn options(
-    py: Python<'_>,
-    on_malformed: &str,
-    check_references: Option<&Bound<'_, PyAny>>,
-    accept_real_without_point: Option<&Bound<'_, PyAny>>,
-) -> PyResult<ParseOptions> {
-    let off = PyBool::new(py, false).to_owned().into_any();
-    records::parse_options(
-        on_malformed,
-        check_references.unwrap_or(&off),
-        accept_real_without_point.unwrap_or(&off),
-    )
-    .map_err(py_err)
-}
+use crate::reports;
 
 /// Native half of `openbim_ifc.IfcModel`; not part of the public API.
 ///
@@ -39,7 +22,7 @@ fn options(
 /// use a Rust panic (`PanicException`, uncatchable by `except Exception`).
 #[pyclass(module = "openbim_ifc._native", name = "NativeModel")]
 pub struct NativeModel {
-    inner: IfcModel,
+    pub(crate) inner: IfcModel,
 }
 
 #[pymethods]
@@ -67,7 +50,7 @@ impl NativeModel {
         check_references: Option<&Bound<'_, PyAny>>,
         accept_real_without_point: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let options = options(
+        let options = records::native_parse_options(
             py,
             on_malformed,
             check_references,
@@ -104,7 +87,7 @@ impl NativeModel {
         check_references: Option<&Bound<'_, PyAny>>,
         accept_real_without_point: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let options = options(
+        let options = records::native_parse_options(
             py,
             on_malformed,
             check_references,
@@ -182,6 +165,22 @@ impl NativeModel {
         records::report_to_py(py, &report)
     }
 
+    /// Validate with the EXPRESS rules in `express`, the text of the
+    /// declared release's `.exp` file (#538), releasing the GIL.
+    #[pyo3(signature = (express, max_findings = None))]
+    fn validate_express<'py>(
+        &self,
+        py: Python<'py>,
+        express: &str,
+        max_findings: Option<usize>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let inner = &self.inner;
+        let report = py
+            .detach(|| inner.validate_express(express, max_findings))
+            .map_err(py_err)?;
+        records::report_to_py(py, &report)
+    }
+
     /// Products no viewer will draw, as dicts.
     fn unreachable_products<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let products = self.inner.unreachable_products().map_err(py_err)?;
@@ -223,48 +222,58 @@ impl NativeModel {
         let graphs = py
             .detach(|| inner.product_geometry(ids.as_deref(), encoding))
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for graph in &graphs {
-            let dict = records::record_to_py(py, &graph.to_record())?;
-            match (graph.json(), graph.payload.as_deref()) {
-                (Some(text), _) => dict.set_item("payload", PyString::new(py, text))?,
-                (None, Some(bytes)) => dict.set_item("payload", PyBytes::new(py, bytes))?,
-                (None, None) => dict.set_item("payload", py.None())?,
-            }
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::graphs_to_py(py, &graphs)
     }
 
     /// Meshes per product (#328) of the `representation` (#458, `Body` by
     /// default), releasing the GIL while they compile: record dicts with
     /// `positions` (native-endian `f32`) and `indices` (native-endian
     /// `u32`) as bytes.
-    #[pyo3(signature = (ids = None, representation = "Body"))]
+    #[pyo3(signature = (ids = None, representation = "Body", contexts = None))]
     fn product_meshes<'py>(
         &self,
         py: Python<'py>,
         ids: Option<Vec<u64>>,
         representation: &str,
+        contexts: Option<Vec<String>>,
     ) -> PyResult<Bound<'py, PyList>> {
         let inner = &self.inner;
         let meshes = py
-            .detach(|| inner.product_meshes_for(ids.as_deref(), representation))
+            .detach(|| {
+                let contexts = contexts.unwrap_or_default();
+                inner.product_meshes_in(ids.as_deref(), representation, &contexts)
+            })
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for mesh in &meshes {
-            let dict = records::record_to_py(py, &mesh.to_record())?;
-            let positions: Vec<u8> = mesh
-                .positions
-                .iter()
-                .flat_map(|v| v.to_ne_bytes())
-                .collect();
-            let indices: Vec<u8> = mesh.indices.iter().flat_map(|v| v.to_ne_bytes()).collect();
-            dict.set_item("positions", PyBytes::new(py, &positions))?;
-            dict.set_item("indices", PyBytes::new(py, &indices))?;
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::meshes_to_py(py, &meshes)
+    }
+
+    /// Measures per product (#470), gross or `net` of openings, releasing the
+    /// GIL while they compile: record dicts.
+    #[pyo3(signature = (ids = None, net = false))]
+    fn product_measures<'py>(
+        &self,
+        py: Python<'py>,
+        ids: Option<Vec<u64>>,
+        net: bool,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let inner = &self.inner;
+        let measures = py.detach(|| inner.product_measures(ids.as_deref(), net));
+        records::records_to_py(py, &to_records(&measures.map_err(py_err)?))
+    }
+
+    /// Meshes per material layer (#700), one position and one index array per
+    /// product, releasing the GIL while they compile.
+    #[pyo3(signature = (ids = None, net = false, reference_only_applied = false))]
+    fn product_layer_meshes<'py>(
+        &self,
+        py: Python<'py>,
+        ids: Option<Vec<u64>>,
+        net: bool,
+        reference_only_applied: bool,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let (inner, ids) = (&self.inner, ids.as_deref());
+        let found = py.detach(|| inner.product_layer_meshes(ids, net, reference_only_applied));
+        geometry::layers_to_py(py, &found.map_err(py_err)?)
     }
 
     /// Polylines per product (#458) of the curve `representation` (`Plan`
@@ -281,18 +290,7 @@ impl NativeModel {
         let curves = py
             .detach(|| inner.product_curves(ids.as_deref(), representation))
             .map_err(py_err)?;
-        let list = PyList::empty(py);
-        for product in &curves {
-            let dict = records::record_to_py(py, &product.to_record())?;
-            let positions: Vec<u8> = product
-                .positions
-                .iter()
-                .flat_map(|v| v.to_ne_bytes())
-                .collect();
-            dict.set_item("positions", PyBytes::new(py, &positions))?;
-            list.append(dict)?;
-        }
-        Ok(list)
+        geometry::curves_to_py(py, &curves)
     }
 
     /// Property sets of `id`, its own then its type's, as record dicts.
@@ -333,19 +331,20 @@ impl NativeModel {
     }
 
     /// Apply property edits (dicts, see `edits`) as one checked
-    /// transaction; the `PropertyEditResult` record dict.
+    /// transaction; the `PropertyEditResult` record dict. With `si`, numbers
+    /// are SI values, converted into the unit that applies.
+    #[pyo3(signature = (edits, si = false))]
     fn set_properties<'py>(
         &mut self,
         py: Python<'py>,
         edits: &Bound<'py, PyAny>,
+        si: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let edits = edits::edits_from_py(edits).map_err(py_err)?;
-        let result = self.inner.set_properties(edits).map_err(py_err)?;
-        records::record_to_py(py, &result.to_record())
+        edits::set_properties(&mut self.inner, py, edits, si)
     }
 
     /// Write one value; the id of the entity holding it.
-    #[pyo3(signature = (object, set, name, value, set_type = None))]
+    #[pyo3(signature = (object, set, name, value, set_type = None, si = false))]
     fn set_property(
         &mut self,
         object: u64,
@@ -353,11 +352,9 @@ impl NativeModel {
         name: &str,
         value: &Bound<'_, PyAny>,
         set_type: Option<String>,
+        si: bool,
     ) -> PyResult<u64> {
-        let value = from_py(value).map_err(py_err)?;
-        self.inner
-            .set_property(object, set, name, value, set_type)
-            .map_err(py_err)
+        edits::set_property(&mut self.inner, (object, set, name), value, set_type, si)
     }
 
     /// Remove one property from the object's own set.
@@ -639,6 +636,31 @@ impl NativeModel {
         self.inner.remove_with_relationships(id).map_err(py_err)
     }
 
+    /// Bound the undo entries kept; 0 turns history off (#465).
+    fn set_history_limit(&mut self, limit: usize) {
+        self.inner.set_history_limit(limit);
+    }
+
+    /// The history bound and the entries each direction holds.
+    fn history<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        reports::history(py, &self.inner)
+    }
+
+    /// Undo the last recorded change; what it restored.
+    fn undo<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        reports::step(py, &mut self.inner, false)
+    }
+
+    /// Redo the last undone change; what it restored.
+    fn redo<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        reports::step(py, &mut self.inner, true)
+    }
+
+    /// Drop every undo and redo entry.
+    fn clear_history(&mut self) {
+        self.inner.clear_history();
+    }
+
     /// The entities a selector selects as table bytes (#474).
     #[pyo3(signature = (query, columns, format = "csv", key = None, null = ""))]
     fn export_table<'py>(
@@ -686,12 +708,8 @@ impl NativeModel {
         untype_occurrences: bool,
         dry_run: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let mut options = RemoveProductOptions::new();
-        options.rebase_placements = rebase_placements;
-        options.untype_occurrences = untype_occurrences;
-        options.dry_run = dry_run;
-        let report = self.inner.remove_product(id, options).map_err(py_err)?;
-        records::record_to_py(py, &report.to_record())
+        let flags = (rebase_placements, untype_occurrences, dry_run);
+        reports::remove_product(py, &mut self.inner, id, flags)
     }
 
     /// Purge unreferenced entities; the report.
@@ -704,13 +722,8 @@ impl NativeModel {
         include_owner_history: bool,
         dry_run: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let mut options = PurgeOptions::new();
-        options.classes = classes;
-        options.include_roots = include_roots;
-        options.include_owner_history = include_owner_history;
-        options.dry_run = dry_run;
-        let report = self.inner.purge(options).map_err(py_err)?;
-        records::record_to_py(py, &report.to_record())
+        let flags = (include_roots, include_owner_history, dry_run);
+        reports::purge(py, &mut self.inner, classes, flags)
     }
 
     /// Remove a shape representation with what only it uses; the report.
@@ -721,11 +734,7 @@ impl NativeModel {
         id: u64,
         dry_run: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let report = self
-            .inner
-            .remove_representation(id, dry_run)
-            .map_err(py_err)?;
-        records::record_to_py(py, &report.to_record())
+        reports::remove_representation(py, &mut self.inner, id, dry_run)
     }
 
     /// Copy a product with what it solely owns; the report (#479). Keyword
@@ -774,15 +783,8 @@ impl NativeModel {
         remove_replaced_units: bool,
         dry_run: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let mut options = LengthUnitOptions::new();
-        options.area_and_volume = area_and_volume;
-        options.remove_replaced_units = remove_replaced_units;
-        options.dry_run = dry_run;
-        let report = self
-            .inner
-            .convert_length_unit(target, options)
-            .map_err(py_err)?;
-        records::record_to_py(py, &report.to_record())
+        let flags = (area_and_volume, remove_replaced_units, dry_run);
+        reports::convert_length_unit(py, &mut self.inner, target, flags)
     }
 
     /// The handle of operation `index`'s entity.

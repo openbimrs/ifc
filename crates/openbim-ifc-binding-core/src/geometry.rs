@@ -6,7 +6,7 @@
 //!   Kernel-free: the facade's `product_placements`.
 //! - **Graphs** (feature `graph`, #367): per product, the Body lowered
 //!   into Axiolid's neutral geometry graph, exact, serialised in Axiolid's
-//!   versioned wire format (1.0 to 1.4) as JSON or CBOR ([`graph`]).
+//!   versioned wire format (1.0 to 1.5) as JSON or CBOR ([`graph`]).
 //!   Computes nothing; the facade's `product_graphs`.
 //! - **Meshes** (feature `mesh`, opt-in): per product, triangles compiled by
 //!   the reference backend, `f32` positions relative to the product's world
@@ -23,11 +23,15 @@
 //!   one `f32` position array relative to the world placement and one
 //!   `ProductPolyline` record per curve, with its certified chord bound
 //!   ([`curves`]).
+//! - **Measures** (feature `mesh`, #470): per product, volume, surface area,
+//!   footprint area and bounds of its Body, gross or net ([`measures`]).
+//! - **Layers** (features `mesh` and `material`, #700): a layered product's
+//!   Body as one mesh per material layer, gross or net ([`layers`]).
 //!
 //! A representation is named by a host as `Body` (the meshes' default),
 //! `Plan` (the polylines' default: `Plan`, `Annotation`, `FootPrint` or
 //! `Axis`, preferring a `PLAN_VIEW` context), or one identifier: `Axis`,
-//! `FootPrint`, `Annotation`, `Surface`. Another name is refused with
+//! `FootPrint`, `Annotation`, `Surface`, `Reference`. Another name is refused with
 //! `invalid-value`.
 //!
 //! A product that cannot be placed, selected or meshed is a record with a
@@ -42,6 +46,8 @@ use crate::{BindingError, IfcModel};
 
 pub mod curves;
 pub mod graph;
+pub mod layers;
+pub mod measures;
 
 /// Why one product has no placement, representation, graph or mesh.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,14 +117,25 @@ pub struct SurfaceColour {
     /// none, which the standard reads as opaque.
     pub transparency: Option<f64>,
     /// Where the style was assigned: `item` (an `IfcStyledItem` on the
-    /// representation item), `layer` (an `IfcPresentationLayerWithStyle`)
-    /// or `material` (the `IfcMaterial`'s
-    /// `IfcMaterialDefinitionRepresentation`), in that precedence.
+    /// representation item), `layer` (an `IfcPresentationLayerWithStyle`),
+    /// `material` (the `IfcMaterial`'s
+    /// `IfcMaterialDefinitionRepresentation`) or `materialSet` (a layer,
+    /// profile or constituent set whose materials all state this colour,
+    /// #603), in that precedence.
     pub source: String,
-    /// The `IfcStyledItem`, the layer assignment or the `IfcMaterial`.
+    /// The `IfcStyledItem`, the layer assignment, the `IfcMaterial` or, for
+    /// `materialSet`, the set: an `IfcMaterialLayerSet`,
+    /// `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or
+    /// `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`,
+    /// `IfcMaterialProfileSetUsage` and its `Tapering`).
     pub source_entity: u64,
     /// The `IfcSurfaceStyle` the colour is read from.
     pub surface_style: u64,
+    /// When `source` is `materialSet`, the materials of the set that colour
+    /// the item: every one, or the constituents its shape aspects name
+    /// (ascending id, distinct); else empty. Last, so the earlier fields
+    /// keep their positions.
+    pub source_materials: Vec<u64>,
 }
 
 /// One product's Body as triangles.
@@ -205,13 +222,31 @@ impl IfcModel {
         products: Option<&[u64]>,
         representation: &str,
     ) -> Result<Vec<ProductMesh>, BindingError> {
+        self.product_meshes_in::<&str>(products, representation, &[])
+    }
+
+    /// [`Self::product_meshes_for`] from the representation contexts
+    /// `contexts` names (#457), best first; none is the default choice. Each
+    /// is `#id`, `ContextType/ContextIdentifier/TargetView` with parts left
+    /// empty or off (`Model/Body`, `/Fine`), or `*` for any.
+    ///
+    /// A product without the representation in any of them has an empty mesh
+    /// and no refusal. Another text is refused with `invalid-value`.
+    pub fn product_meshes_in<T: AsRef<str>>(
+        &self,
+        products: Option<&[u64]>,
+        representation: &str,
+        contexts: &[T],
+    ) -> Result<Vec<ProductMesh>, BindingError> {
         #[cfg(feature = "mesh")]
         {
-            meshes(self, products, purpose(representation)?)
+            let contexts = ifc::geometry::ContextSelector::parse(contexts)
+                .map_err(|error| BindingError::InvalidValue(error.to_string()))?;
+            meshes(self, products, purpose(representation)?, contexts.as_ref())
         }
         #[cfg(not(feature = "mesh"))]
         {
-            let _ = (products, representation);
+            let _ = (products, representation, contexts);
             Err(BindingError::FeatureDisabled("mesh"))
         }
     }
@@ -222,7 +257,7 @@ impl IfcModel {
 fn purpose(name: &str) -> Result<ifc::RepresentationPurpose, BindingError> {
     ifc::RepresentationPurpose::from_name(name).ok_or_else(|| {
         BindingError::InvalidValue(format!(
-            "representation must be Body, Plan, Axis, FootPrint, Annotation or Surface, \
+            "representation must be Body, Plan, Axis, FootPrint, Annotation, Surface or Reference, \
              not {name:?}"
         ))
     })
@@ -289,10 +324,19 @@ fn meshes(
     model: &IfcModel,
     products: Option<&[u64]>,
     purpose: ifc::RepresentationPurpose,
+    contexts: Option<&ifc::geometry::ContextSelector>,
 ) -> Result<Vec<ProductMesh>, BindingError> {
     let products = ids(products);
+    let products = products.as_deref();
+    let found = match contexts {
+        Some(contexts) => {
+            let options = ifc::ProductMeshOptions::default().purpose(purpose);
+            ifc::product_meshes_in_contexts(&model.inner, products, contexts, options)
+        }
+        None => ifc::product_meshes_for(&model.inner, products, purpose),
+    };
     let mut out = Vec::new();
-    for (product, mesh) in ifc::product_meshes_for(&model.inner, products.as_deref(), purpose) {
+    for (product, mesh) in found {
         let (global_id, type_name) = product_identity(model, product.0)?;
         let mut record = ProductMesh {
             id: product.0,
@@ -342,7 +386,13 @@ fn refusal(error: &ifc::geometry::GeometryError) -> GeometryRefusal {
         | E::WrongValueKind { .. }
         | E::WrongEntityType { .. }
         | E::Degenerate { .. }
-        | E::Units(_) => "invalid-model",
+        | E::Units(_)
+        | E::LengthUnitUndeclared { .. }
+        | E::AngleUnitUndeclared { .. }
+        | E::UnitUnreadable { .. }
+        | E::UnitsAmbiguous { .. }
+        | E::UnitRecordDamaged { .. }
+        | E::UnitsIncomplete { .. } => "invalid-model",
         // A refusal added to the bridge after this binding, or one only an
         // evaluator raises: still typed, never dropped.
         other if other.is_unsupported() => "unsupported",
@@ -371,10 +421,18 @@ fn closure(closure: ifc::geometry::compile::MeshClosure) -> &'static str {
 #[cfg(feature = "mesh")]
 fn surface_colour(colour: &ifc::SurfaceColour) -> SurfaceColour {
     use ifc::ColourSource as S;
-    let (source, entity) = match colour.source {
-        S::StyledItem(id) => ("item", id),
-        S::PresentationLayer(id) => ("layer", id),
-        S::Material { material, .. } => ("material", material),
+    let mut materials = Vec::new();
+    let (source, entity) = match &colour.source {
+        S::StyledItem(id) => ("item", *id),
+        S::PresentationLayer(id) => ("layer", *id),
+        S::Material { material, .. } => ("material", *material),
+        S::MaterialSet {
+            definition,
+            materials: set,
+        } => {
+            materials = set.iter().map(|id| id.0).collect();
+            ("materialSet", *definition)
+        }
         // A source added to the facade after this binding: still typed.
         _ => ("other", colour.surface_style),
     };
@@ -386,6 +444,7 @@ fn surface_colour(colour: &ifc::SurfaceColour) -> SurfaceColour {
         transparency: colour.transparency,
         source: source.to_owned(),
         source_entity: entity.0,
+        source_materials: materials,
         surface_style: colour.surface_style.0,
     }
 }
@@ -400,6 +459,7 @@ fn colour_refusal(error: &ifc::ColourError) -> GeometryRefusal {
         E::Geometry(error) => return refusal(error),
         E::AmbiguousMaterial { item, .. } => ("ambiguous", Some(*item)),
         E::ItemsDiffer { product, .. } => ("ambiguous", Some(*product)),
+        E::DecidersDiffer { product, .. } => ("ambiguous", Some(*product)),
         E::UnsupportedSchema { .. } => ("unsupported", None),
         E::Style(S::AmbiguousStyleAssignment { item, .. }) => ("ambiguous", Some(*item)),
         E::Style(S::AmbiguousSurfaceColour { owner, .. }) => ("ambiguous", Some(*owner)),
@@ -523,6 +583,15 @@ impl ToRecord for SurfaceColour {
                 ("source", Field::Text(self.source.clone())),
                 ("source_entity", Field::Id(self.source_entity)),
                 ("surface_style", Field::Id(self.surface_style)),
+                (
+                    "source_materials",
+                    Field::List(
+                        self.source_materials
+                            .iter()
+                            .map(|&id| Field::Id(id))
+                            .collect(),
+                    ),
+                ),
             ],
         )
     }

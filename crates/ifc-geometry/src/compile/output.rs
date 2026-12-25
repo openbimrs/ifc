@@ -30,12 +30,14 @@
 //! `Items` is not lowered: it is listed, by id and [`NonCurveItem`] kind,
 //! in [`ProductPolylines::skipped`], and its reader is
 //! `ifc_style::StyleView` (`text_literal`, `text_literal_with_extent`,
-//! `annotation_fill_area`). Nothing is drawn in its place: a fill area's
-//! boundaries are not returned as polylines. Every other item lowers as
-//! before, and its refusal still refuses the product; a text literal nested
-//! in a mapped representation is refused, not skipped.
-//! [`compile_product_polylines_with`] keeps the strict rule and refuses
-//! such a representation as a whole.
+//! `annotation_fill_area`). A fill area's boundaries are returned beside the
+//! curves, in [`ProductPolylines::fill_areas`], for a caller that fills or
+//! outlines it by its style (#710); as geometry it is a planar surface, which
+//! [`compile_product_mesh_for_with`] meshes (#642). Every other item lowers
+//! as before, and its refusal still refuses the product; a text literal
+//! nested in a mapped representation is refused, not skipped.
+//! [`compile_product_polylines_with`] keeps the strict rule: text refuses the
+//! representation as a whole.
 //!
 //! # Refused by name
 //!
@@ -61,11 +63,15 @@ pub use axiolid_mesh_compile_contract::{ChordDeviation, MeshClosure, PolylineCom
 
 use super::{refused, CompiledMesh, Tolerance};
 use crate::error::{GeometryError, GeometryResult};
+use crate::input::context_selector::ContextSelector;
 use crate::lower::context::lower_product_representation_leaving_out;
+use crate::lower::curve::lower_curve_node;
+use crate::lower::fill_area::boundaries;
 use crate::lower::session::NodeShape;
 use crate::lower::{
     lower_product_representation, LoweredGeometry, LoweringSession, RepresentationPurpose,
 };
+use crate::transform::Transform;
 use crate::units;
 
 #[cfg(feature = "compile-reference-backend")]
@@ -141,6 +147,22 @@ pub struct ProductPolylines {
     /// The text literals and fill areas of the representation, in
     /// authored order, not lowered and not drawn.
     pub skipped: Vec<SkippedItem>,
+    /// The boundaries of every `IfcAnnotationFillArea` (#710): those of
+    /// `skipped`, in authored order, then those reached through an
+    /// `IfcMappedItem`.
+    pub fill_areas: Vec<CompiledFillArea>,
+}
+
+/// One `IfcAnnotationFillArea` as the polylines that bound it (#710).
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct CompiledFillArea {
+    /// The `IfcAnnotationFillArea`.
+    pub item: EntityId,
+    /// `OuterBoundary`.
+    pub outer: CompiledPolyline,
+    /// `InnerBoundaries`, in authored order: the areas left out.
+    pub inner: Vec<CompiledPolyline>,
 }
 
 /// The curves of one product's representation for `purpose`, leaving its
@@ -170,9 +192,14 @@ pub fn compile_product_curves(
 /// (polylines and its value as text) gives its polylines. `Ok(None)` when
 /// the product has no representation for `purpose`.
 ///
+/// The curves that bound a fill area are in
+/// [`ProductPolylines::fill_areas`], compiled to the same chord budget, not
+/// in [`ProductPolylines::polylines`]: whether they are drawn is the style's
+/// (#710).
+///
 /// # Errors
 ///
-/// Any lowering error of an item not skipped, and
+/// Any lowering error of an item not skipped or of a fill area's boundary, and
 /// [`GeometryError::CompilationRefused`] for a curve the backend refuses.
 /// One refused curve refuses the product.
 pub fn compile_product_curves_with<B: PolylineCompiler>(
@@ -182,20 +209,101 @@ pub fn compile_product_curves_with<B: PolylineCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ProductPolylines>> {
-    let Some((split, left_out)) = lower_split(model, product, purpose, true)? else {
+    let Some((split, left_out)) = lower_split(model, product, purpose, None, true)? else {
         return Ok(None);
     };
-    let skipped = left_out
+    let skipped: Vec<SkippedItem> = left_out
         .into_iter()
         .filter_map(|(item, type_name)| {
             NonCurveItem::of(&type_name).map(|kind| SkippedItem { item, kind })
         })
         .collect();
+    let mapped = split.as_ref().map_or(&[][..], |split| &split.fill_areas);
+    let fill_areas = compile_fill_areas(
+        backend, model, product, purpose, tolerance, &skipped, mapped,
+    )?;
     let polylines = match split {
         Some(split) => compile_split(backend, &split, product, tolerance)?,
         None => Vec::new(),
     };
-    Ok(Some(ProductPolylines { polylines, skipped }))
+    Ok(Some(ProductPolylines {
+        polylines,
+        skipped,
+        fill_areas,
+    }))
+}
+
+/// The boundaries of the fill areas among `skipped`, placed as the
+/// representation is, and of those in `mapped`, each under the placement
+/// composed above it.
+fn compile_fill_areas<B: PolylineCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+    tolerance: Tolerance,
+    skipped: &[SkippedItem],
+    mapped: &[(EntityId, Transform3)],
+) -> GeometryResult<Vec<CompiledFillArea>> {
+    let own = skipped
+        .iter()
+        .filter(|item| item.kind == NonCurveItem::AnnotationFillArea)
+        .map(|item| (item.item, None));
+    let areas: Vec<_> = own
+        .chain(mapped.iter().map(|&(item, outer)| (item, Some(outer))))
+        .collect();
+    if areas.is_empty() {
+        return Ok(Vec::new());
+    }
+    let scale = units::resolve(model)?;
+    let mut session = LoweringSession::new(model, &scale);
+    let Some(frame) = session.frame(product, purpose)? else {
+        return Ok(Vec::new());
+    };
+    let mut rings = Vec::with_capacity(areas.len());
+    let mut roots = Vec::new();
+    for (item, outer) in areas {
+        let mut nodes = Vec::new();
+        for curve in boundaries(&session, item)? {
+            let inside = if outer.is_some() {
+                Transform::identity()
+            } else {
+                frame
+            };
+            let node = lower_curve_node(&mut session, curve, inside)?;
+            let node = place(&mut session, (node, outer), product)?;
+            nodes.push((node, curve));
+            roots.push(node);
+        }
+        rings.push((item, nodes));
+    }
+    roots.sort();
+    roots.dedup();
+    let lowered = session.finish_roots(roots)?;
+    let options = ExecutionOptions::new(tolerance);
+    let compile = |(node, curve): (NodeId, EntityId)| {
+        backend
+            .compile_polyline(&lowered.graph, node, &options)
+            .map(|outcome| CompiledPolyline {
+                curve: Some(curve),
+                closed: outcome.closed,
+                deviation: outcome.deviation,
+                points: outcome.points,
+            })
+            .map_err(|error| refused(product, error, &lowered.provenance))
+    };
+    rings
+        .into_iter()
+        .map(|(item, nodes)| {
+            let mut curves = nodes.into_iter().map(compile);
+            let outer = curves.next().expect("an outer boundary is required")?;
+            Ok(CompiledFillArea {
+                item,
+                outer,
+                inner: curves.collect::<GeometryResult<_>>()?,
+            })
+        })
+        .collect()
 }
 
 /// The curves of one product's representation for `purpose` as
@@ -234,7 +342,7 @@ pub fn compile_product_polylines_with<B: PolylineCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<Vec<CompiledPolyline>>> {
-    let Some((Some(split), _)) = lower_split(model, product, purpose, false)? else {
+    let Some((Some(split), _)) = lower_split(model, product, purpose, None, false)? else {
         return Ok(None);
     };
     compile_split(backend, &split, product, tolerance).map(Some)
@@ -304,7 +412,19 @@ pub fn compile_product_mesh_for_with<B: MeshCompiler>(
     purpose: RepresentationPurpose,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<CompiledMesh>> {
-    let Some((Some(split), _)) = lower_split(model, product, purpose, false)? else {
+    purpose_mesh(backend, model, product, purpose, None, tolerance)
+}
+
+/// [`compile_product_mesh_for_with`] from the contexts asked for, if any.
+pub(super) fn purpose_mesh<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+    contexts: Option<&ContextSelector>,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<CompiledMesh>> {
+    let Some((Some(split), _)) = lower_split(model, product, purpose, contexts, false)? else {
         return Ok(None);
     };
     let Some(root) = split.mesh else {
@@ -332,6 +452,8 @@ struct Split {
     /// The node holding every other leaf, `None` when there is none: the
     /// representation's own root when it has no curve.
     mesh: Option<NodeId>,
+    /// The fill areas among the other leaves, with the placement above each.
+    fill_areas: Vec<(EntityId, Transform3)>,
 }
 
 /// One leaf of a representation and the placement composed above it
@@ -352,10 +474,14 @@ fn lower_split(
     model: &Model,
     product: EntityId,
     purpose: RepresentationPurpose,
+    contexts: Option<&ContextSelector>,
     leave_out_non_curves: bool,
 ) -> GeometryResult<Option<(Option<Split>, LeftOut)>> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
+    if let Some(contexts) = contexts {
+        session = session.with_contexts(contexts);
+    }
     let (root, left_out) = if leave_out_non_curves {
         let Some((root, left_out)) =
             lower_product_representation_leaving_out(&mut session, product, purpose, |name| {
@@ -384,6 +510,11 @@ fn lower_split(
     };
     let (mut curves, mut others) = (Vec::new(), Vec::new());
     walk(&session, root, None, product, 0, &mut curves, &mut others)?;
+    let fill_areas = if leave_out_non_curves {
+        fill_areas_under(&session, root, None, 0)
+    } else {
+        Vec::new()
+    };
     let (curves, mesh) = if curves.is_empty() {
         (Vec::new(), Some(root))
     } else {
@@ -411,6 +542,7 @@ fn lower_split(
             lowered,
             curves,
             mesh,
+            fill_areas,
         }),
         left_out,
     )))
@@ -457,6 +589,41 @@ fn walk(
         _ => others.push((node, outer)),
     }
     Ok(())
+}
+
+/// The fill areas lowered under `node`, in authored order, each with the
+/// placement composed above it.
+fn fill_areas_under(
+    session: &LoweringSession<'_>,
+    node: NodeId,
+    outer: Option<Transform3>,
+    depth: usize,
+) -> Vec<(EntityId, Transform3)> {
+    if depth > MAX_DEPTH {
+        return Vec::new();
+    }
+    match session.shape(node) {
+        Some(NodeShape::Collection(members)) => members
+            .iter()
+            .flat_map(|&member| fill_areas_under(session, member, outer, depth + 1))
+            .collect(),
+        Some(&NodeShape::Instance { source, transform }) => {
+            let composed = outer.map_or(transform, |outer| outer * transform);
+            fill_areas_under(session, source, Some(composed), depth + 1)
+        }
+        _ => session
+            .provenance()
+            .source(node)
+            .filter(|item| {
+                session
+                    .model()
+                    .get(*item)
+                    .is_some_and(|entity| entity.is_type("IFCANNOTATIONFILLAREA"))
+            })
+            .map(|item| (item, outer.unwrap_or(Transform3::IDENTITY)))
+            .into_iter()
+            .collect(),
+    }
 }
 
 /// Whether `node` is a curve, an open profile, or a curve placed at a

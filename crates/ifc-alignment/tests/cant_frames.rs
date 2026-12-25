@@ -9,6 +9,7 @@
 //!
 //! Expected values are hand-computed from the IFC4.3 definitions:
 //! linear cant `D(s) = D1 + xi * dD`, bank angle `psi = arcsin(D / b)`.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use axiolid_core::Vec3;
 use axiolid_curve::{BankConvention, Curve3};
@@ -24,7 +25,7 @@ use ifc_model::{Entity, EntityId, Model, Transaction, Value};
 fn metres() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

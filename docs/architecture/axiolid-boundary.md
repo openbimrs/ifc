@@ -39,7 +39,9 @@ format, and so the IFC crate never grows a dependency on a CPU or GPU provider.
 **Curve representation is not curve evaluation.** `ifc-geometry` reads an
 `IfcBSplineCurveWithKnots` into a neutral B-spline description. Producing points
 along it is an Axiolid concern. If you need discretised geometry — for drawing,
-export, or measurement — that call is downstream of this crate.
+export, or measurement — that call is downstream of this crate. The sampled
+profile outline asks a `PolylineCompiler`; no kernel-free code in this
+crate samples a curve.
 
 **Booleans are represented, not executed** in the default build.
 `IfcBooleanResult` lowers into a DAG node describing the operation and its
@@ -121,6 +123,13 @@ gross. `compile_product_mesh_net` subtracts every `IfcRelVoidsElement` opening
 as an exact boolean and reports which openings it removed; an opening that
 cannot be removed is `GeometryError::OpeningNotSubtracted` naming it, never a
 quietly uncut mesh. See [ADR 0014](/adr/0014-net-geometry-is-an-explicit-request).
+
+**Per item.** `compile_product_item_meshes` meshes each leaf item of a Body on
+its own, in authored order with every `IfcMappedItem` expanded, so index `i`
+names the same item as index `i` of `ColourResolver::item_colours`. The meshes
+are gross and world-space. The call is all or nothing: any leaf that does not
+lower or compile refuses it, naming the product. Net per item is open work
+(#665).
 
 **Collapsed faces are refused unless you opt in.** An `IfcPolyLoop` with
 fewer than three distinct edges, e.g. `(A, A, B, B)`, encloses no area, and

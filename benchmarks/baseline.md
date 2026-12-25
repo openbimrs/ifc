@@ -424,3 +424,294 @@ They are the same in the debug run the gate makes.
   faster. It handles only straight-edged input and nothing more general.
   Read that as the cost of generality in the reference on such input, not
   as a ranking of kernels.
+
+## Authoring (#587)
+
+Checked authoring batches against model size, before and after the model
+keeps its reverse and GlobalId indexes and the planner reads them (ADR 0023).
+Harness: `crates/openbim-ifc/benches/authoring`, method in
+[`README.md`](README.md#authoring). A wall is ten operations creating thirteen
+entities; `author-10k` is 10,000 walls (130,022 entities), `author-100k`
+1,300,022.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+load gate was off (`PROVISIONAL=1`) and the 1-minute load at the start of the
+runs was 7.2 to 36.4 for the first `before` batch runs, and 5.6 to 12.4 for
+the other `before` runs and 3.9 to 7.8 for every `after` run. The `before`
+batch numbers are the ones most likely to be slow because of it; the ratios
+are large enough that this does not change a verdict.
+
+### Environment
+
+- date: 2026-10-28, 21:17-22:10 UTC
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM; `taskset -c 12-19`
+- OS: Debian GNU/Linux 13 (trixie), kernel 6.12.113+deb13-cloud-amd64
+- toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); `cargo bench` profile
+  (opt-level 3, thin LTO, 1 codegen unit)
+- **before**: `52755cbb` (the bench commit, before any change to the model or
+  the planner); the bench files of the final tree were copied in for the
+  `one_wall` and `typed_walls` rows, which the script reports as dirty
+- **after**: the branch tip at the time, whose code is that of `c6a0afe5` (the
+  run script recorded its parent as it had been rebased since)
+- plans: 3 processes a side, `batch.walls`, `undo.batch`, `typed_walls`
+  1 warm-up + 5 samples, `one_wall` 2 + 15, `index.build` 2 + 10
+- commands: `PACKAGE=openbim-ifc BENCH=authoring FEATURES=authoring,ifc4x3
+  PROVISIONAL=1 RUNS=3 SCALES=... BENCH_ARGS="--bench-only ..."
+  benchmarks/run-baseline.sh`
+
+### Results
+
+Median over every sample of the three processes; `benchmarks/baseline.py
+compare` calls every row below faster (the pooled interquartile ranges and
+the run medians separate).
+
+| bench | scale | before | after | after / before |
+| --- | --- | ---: | ---: | ---: |
+| `one_wall.into_n` | 1,000 walls | 1.93 ms | 0.059 ms | 0.03 |
+| | 10,000 walls | 41.1 ms | 0.054 ms | 0.001 |
+| | 100,000 walls | 727 ms | 0.062 ms | 0.0001 |
+| `batch.walls` | 1,000 walls | 266 ms | 64.5 ms | 0.24 |
+| | 10,000 walls | 48.2 s | 0.763 s | 0.016 |
+| | 100,000 walls | not run (about 80 min, 100 times the 10,000 case) | 9.49 s | |
+| `undo.batch` | 1,000 walls | 30.9 ms | 4.97 ms | 0.16 |
+| | 10,000 walls | 2.66 s | 123 ms | 0.046 |
+| | 100,000 walls | not run | 2.24 s | |
+| `batch.typed_walls` | 1,000 walls | 226 ms | 10.8 ms | 0.05 |
+| | 10,000 walls | 30.1 s | 118 ms | 0.004 |
+| | 100,000 walls | not run | 1.38 s | |
+
+The `after` runs scale with the work: `one_wall` is flat from 1,000 to
+100,000 walls (100,000 over 1,000: 1.05); `batch.walls` takes 12.4 times as
+long for ten times the walls; `undo.batch` 18.2 times (per step, one step an
+entity the batch created: 0.38 microseconds at 1,000 walls, 0.95 at 10,000 and
+1.7 at 100,000, at 600 MB of heap; the growth is memory traffic, not a term in
+the batch size).
+
+Heap retained by `batch.walls`: 5.5 MB (1,000 walls), 60.6 MB (10,000),
+583 MB (100,000); before, 4.0 MB and 46.9 MB at 1,000 and 10,000. The
+difference is the indexes the batch's model now keeps. Measured once more
+on the final tree, the same batch and then `drop_derived_indexes`: 63.5 MB
+before and 49.2 MB after at 10,000 walls, 612 MB and 448 MB at 100,000. The
+indexes a batch grows retain 14 MB (110 bytes an entity) and 163 MB (126
+bytes an entity); built in one go, as in the table below, they take 40 bytes
+an entity. The difference is the slack of tables that grew insert by insert.
+
+The one-off cost of building the indexes, `index.build` (the first
+`reverse_index` and `global_id_candidates` of a model):
+
+| scale | entities | median | heap retained |
+| --- | ---: | ---: | ---: |
+| 1,000 walls | 13,022 | 2.5 ms | 0.49 MB |
+| 10,000 walls | 130,022 | 57 ms | 5.2 MB |
+| 100,000 walls | 1,300,022 | 1.10 s | 50 MB |
+
+The model of N walls for `one_wall` is replicated from one authored wall
+(the README explains why); up to 1,000 walls the harness checks it against
+authored walls.
+
+### Partial edits (#598, #599, #601)
+
+Edits that touch part of a large model, before and after batch removal is one
+pass and an append looks equal entities up by hash. Rows of
+`crates/openbim-ifc/benches/authoring/edits.rs`; the model already keeps its
+indexes.
+
+**Not a quiet-window measurement.** The machine is shared; the 1-minute load was
+4.8 to 18 during the runs. One process a side, so these are not the pooled runs
+of the tables above; the ratios are far outside that noise.
+
+- date: 2026-12-24, machine and toolchain as above, kernel
+  6.12.117+deb13-cloud-amd64; `taskset -c 12-19`
+- **before**: `568bc97c` with the bench files of this change copied in;
+  **after**: this change
+- plan: 1 warm-up + 5 samples; the 100,000-wall `before` rows 2 samples and no
+  warm-up
+- command: `cargo bench -p openbim-ifc --features authoring,ifc4x3,properties
+  --bench authoring -- --scale ... --bench-only ... --warmup 1 --samples 5`
+
+| bench | scale | before | after | after / before |
+| --- | --- | ---: | ---: | ---: |
+| `remove.tenth` | 1,000 walls | 6.55 ms | 1.38 ms | 0.21 |
+| | 10,000 walls | 580 ms | 25.1 ms | 0.043 |
+| | 100,000 walls | 83.2 s | 360 ms | 0.0043 |
+| `undo.remove` | 1,000 walls | 2.12 ms | 0.70 ms | 0.33 |
+| | 10,000 walls | 188 ms | 7.65 ms | 0.041 |
+| | 100,000 walls | not run | 118 ms | |
+| `append.into_n` | 1,000 materials | 72.8 ms | 2.87 ms | 0.039 |
+| | 10,000 materials | 1.16 s | 6.30 ms | 0.0054 |
+| | 100,000 materials | 16.5 s | 41.0 ms | 0.0025 |
+| `property_edit.into_n` | 1,000 walls | 1.07 ms | 0.76 ms | 0.71 |
+| | 10,000 walls | 21.4 ms | 10.3 ms | 0.48 |
+| | 100,000 walls | 261 ms | 180 ms | 0.69 |
+
+The target for `remove.tenth` was linear in the entities removed: at most 5
+microseconds each at every scale. It takes 1.1, 1.9 and 2.8 microseconds
+(1,300, 13,000 and 130,000 entities). An append pays one hash of the target's
+entities of the types it asks about, 0.4 microseconds each, and then the
+entities it copies. A property edit is still linear in the model: exact
+property reads validate every property relationship of the file (#598).
+
+### Preview (#595)
+
+`Model::preview` against the clone it replaces: one wall authored into a
+model of N walls, looked at and dropped. Harness: `authoring.preview.one_wall`
+(the preview) and `authoring.preview.clone` (`Model::clone` and the same
+`apply_authoring`) in `crates/openbim-ifc/benches/authoring`.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+1-minute load was 41 before and 39 after the run, with the load gate left at
+its default for a single process and no CPU pinning. The ratio is large enough
+that this does not change the verdict.
+
+- date: 2026-10-29
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM, no pinning
+- OS: Debian GNU/Linux 13 (trixie), kernel 6.12.113+deb13-cloud-amd64
+- toolchain: rustc 1.99.1; `cargo bench` profile (opt-level 3, thin LTO,
+  1 codegen unit)
+- plan: one process, 3 warm-up and 20 samples
+- command: `cargo bench -p openbim-ifc --features authoring,ifc4x3 --bench
+  authoring -- --scale author-1k,author-10k --bench-only
+  authoring.preview.one_wall,authoring.preview.clone,authoring.one_wall.into_n`
+
+| bench | 1,000 walls | 10,000 walls |
+| --- | ---: | ---: |
+| `preview.one_wall` | 0.066 ms | 0.063 ms |
+| `preview.clone` | 1.65 ms | 40.7 ms |
+| `one_wall.into_n` (recorded apply and undo, for reference) | 0.063 ms | 0.063 ms |
+
+The preview is flat in the model size and costs what the recorded apply of the
+same wall costs (the rollback replays the recorded steps); the clone grows
+with the model, 25 times the preview at 1,000 walls and 650 times at 10,000.
+
+## Meshing a subset (#608)
+
+`product_meshes` of one wall in a model of N walls, before and after the
+style, material and aspect lookups read the referrers of what they are asked
+about (ADR 0023, amendment). Harness: `crates/openbim-ifc/benches/mesh_subset`,
+method in [`README.md`](README.md#meshing-a-subset-608). The model keeps its
+reverse index; `one_wall_material` adds one coloured material and one
+`IfcRelAssociatesMaterial` per wall.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+load gate was off (`PROVISIONAL=1`) and the 1-minute load at the start of the
+runs was 5.7 to 9.5. The ratios are large enough that this does not change a
+verdict.
+
+- date: 2026-10-29
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM; `taskset -c 12-19`
+- OS: Debian GNU/Linux 13 (trixie), kernel 6.12.113+deb13-cloud-amd64
+- toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); `cargo bench` profile
+  (opt-level 3, thin LTO, 1 codegen unit)
+- **before**: `e493055c` (the bench commit, the code of `f7f55d83`), built in a
+  separate worktree
+- **after**: the tip of `perf/608` with the material cache (JSON re-run in
+  the same way)
+- plan: 3 processes a side, 3 warm-up and 20 samples each
+- command: `PACKAGE=openbim-ifc BENCH=mesh_subset
+  FEATURES=authoring,ifc4x3,mesh PROVISIONAL=1 RUNS=3
+  SCALES="mesh-1k mesh-10k mesh-50k" benchmarks/run-baseline.sh`
+
+| bench | scale | before | after | after / before |
+| --- | --- | ---: | ---: | ---: |
+| `subset.one_wall` | 1,000 walls | 1.27 ms | 0.0092 ms | 0.007 |
+| | 10,000 walls | 18.3 ms | 0.0097 ms | 0.001 |
+| | 50,000 walls | 152 ms | 0.0089 ms | 0.0001 |
+| `subset.one_wall_material` | 1,000 walls | 1.61 ms | 0.0124 ms | 0.008 |
+| | 10,000 walls | 20.5 ms | 0.0131 ms | 0.001 |
+| | 50,000 walls | 177 ms | 0.0129 ms | 0.0001 |
+| `preview.one_wall` | 1,000 walls | 1.31 ms | 0.0666 ms | 0.05 |
+| | 10,000 walls | 17.6 ms | 0.0758 ms | 0.004 |
+| | 50,000 walls | 144 ms | 0.0694 ms | 0.0005 |
+
+`benchmarks/baseline.py compare` calls every row faster. Before, each row
+grew with the model (50,000 over 1,000 walls: 120 for `subset.one_wall`, 110
+for `one_wall_material`, 110 for `preview.one_wall`). After, all three are flat
+(0.97 to 1.04). The material row needed two more changes: the resolver caches
+each material's own colour, and the style index scans the (few) material
+definitions instead of the (many) referrers of a material that every wall's
+relationship names.
+
+Whole-model `product_colours` with one shared material and one
+`IfcRelAssociatesMaterial` per wall (a throwaway profiler, release build,
+including the first reverse-index build) is linear: 1,000 walls 2.1 ms, 2,000
+4.5 ms, 4,000 10.4 ms, 8,000 21.9 ms. Before the cache and the definition scan,
+`one_wall_material` after the first change was 0.0132, 0.0187 and 0.0432 ms
+at 1,000, 10,000 and 50,000 walls.
+
+## Material resolution (#609)
+
+`MaterialIndex` against `MaterialView::assigned_material` per call, on a
+generated IFC4 model of N walls whose `IfcRelAssociatesMaterial` lists are
+shared (every fourth wall) or inherited through `IfcRelDefinesByType` (every
+odd wall). Harness: `crates/ifc-material/benches/materials`, method in
+[`README.md`](README.md#material-resolution-609). Both sides are the same
+build; the per-call rows are the "before" path.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+load gate was off (`PROVISIONAL=1`) and the 1-minute load at the start of the
+runs was 6.0 to 8.8. The ratios are large enough that this does not change a
+verdict; the `every_wall` timings in particular are noisy (IQR up to 30 % at
+`mat-10k`). To confirm in a quiet window.
+
+- date: 2026-10-30
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM; `taskset -c 12-19`
+- OS: Debian GNU/Linux 13 (trixie), kernel 6.12.113+deb13-cloud-amd64
+- toolchain: rustc 1.99.1 (58cf8f9c3 2026-10-13); `cargo bench` profile
+  (opt-level 3, thin LTO, 1 codegen unit)
+- commit: the one that adds the four-class sample (`per_call.100` is 25 walls each of own-association, shared-list, type-inherited and duplicated-association walls, spread over the model)
+- plan: 3 processes, 3 warm-up and 20 samples each; medians of the pooled runs
+- command: `PACKAGE=ifc-material BENCH=materials PROVISIONAL=1 RUNS=3
+  SCALES="mat-1k mat-10k mat-100k" taskset -c 12-19 benchmarks/run-baseline.sh`
+
+Cost per wall, in microseconds (`index.every_wall` is the row over N walls,
+`per_call.100` the row over its 100 walls):
+
+| row | 1,000 walls | 10,000 walls | 100,000 walls | 100,000 / 1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| `index.every_wall` | 1.03 | 1.01 | 1.49 | 1.4 |
+| `index.every_wall.indexed` | 0.93 | 0.87 | 1.43 | 1.5 |
+| `per_call.100` | 9.69 | 119 | 3,100 | 320 |
+| `per_call.100.indexed` | 1.13 | 1.24 | 2.97 | 2.6 |
+
+The criterion: per-wall `index.every_wall` from 1,000 to 100,000 walls is
+1.4 times (1.5 indexed), below the 2 it is held to. `material.index.build`
+alone takes 0.109, 1.40 and 22.3 ms at 1,000, 10,000 and 100,000 walls: 13
+and 16 times for ten times the entities at each step, so the build is
+superlinear at both steps. That was measured under load; confirm in a quiet
+window.
+
+Resolving every wall at 100,000 walls takes 149 ms through the index. The
+per-call path costs 3.1 ms per wall there, so a loop over every wall would
+take about 310 s (extrapolated from `per_call.100`, not run). The per-call
+cost grows with the model without a reverse index (320 times from 1,000 to
+100,000 walls). With one it grows much less (2.6 times) but is not flat on
+this sample, which includes walls in the long shared lists.
+
+## Layers of an extrusion (#707)
+
+`material_layer_meshes` of one four-layer wall, before and after
+`lower_product_layers` states the layers of a single extrusion as extrusions
+instead of cutting the Body by half-spaces. `ClippedWall` is a boolean result
+and is still cut by booleans: the control. Harness:
+`crates/openbim-ifc/benches/mesh_subset`, on the committed fixture
+`synthetic-layers/material_layers.ifc`.
+
+**Not a quiet-window measurement.** The machine is shared and was busy: the
+1-minute load was 33 to 34. The ratio is large enough that this does not change
+the verdict.
+
+- date: 2026-12-24
+- machine: Intel Xeon w7-3565X, shared VM, 173 GiB RAM; `taskset -c 12`
+- OS: Debian GNU/Linux 13 (trixie)
+- **before**: `d3cb7caf` with this bench copied in; **after**: the tip of
+  `work/direct-layers`; separate target directories
+- plan: 3 processes a side, alternating, 50 warm-up and 200 samples each;
+  medians of the three processes
+- command: `cargo bench -p openbim-ifc --features authoring,ifc4,ifc4x3,mesh
+  --bench mesh_subset -- --scale mesh-1k --bench-only
+  mesh.layers.one_wall,mesh.layers.one_clipped_wall --samples 200 --warmup 50`
+
+| bench | before | after | after / before |
+| --- | ---: | ---: | ---: |
+| `layers.one_wall` | 0.886 ms | 0.068 ms | 0.08 |
+| `layers.one_clipped_wall` | 1.50 ms | 1.51 ms | 1.0 |

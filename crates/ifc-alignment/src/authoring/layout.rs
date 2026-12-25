@@ -6,10 +6,8 @@
 //!
 //! Nesting is not written here: these writers stage the products only, and
 //! the caller relates them with an `IfcRelNests` (alignment to layouts,
-//! layout to `IfcAlignmentSegment`s). No crate has a dedicated generic
-//! `IfcRelNests` writer (`ifc-systems::nest_ports` nests ports only); the
-//! relationship is staged as a schema-checked record built with
-//! `ifc_author::EntityBuilder`, or as a plain `Entity` on the transaction.
+//! layout to `IfcAlignmentSegment`s): the facade's `AuthorOp::Nest`, or, in a
+//! transaction of one's own, a record built with `ifc_author::EntityBuilder`.
 
 use ifc_model::{Entity, EntityId, Transaction, Value};
 

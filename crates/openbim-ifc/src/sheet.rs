@@ -55,7 +55,7 @@
 //! assert_eq!(csv, "GlobalId,Name\r\n31t64Uzj98DhdKplMxBpF5,Wall\r\n");
 //!
 //! let edited = Sheet::read(csv.replace(",Wall", ",Wall 1").as_bytes(), SheetFormat::Csv).unwrap();
-//! let changes = import(&mut model, schema, &edited, &options).unwrap();
+//! let changes = import(&mut model, schema, &edited, &options, ifc::fresh_seed().unwrap()).unwrap();
 //! assert_eq!(changes.len(), 1);
 //! # }
 //! ```
@@ -68,7 +68,7 @@ mod import;
 mod xlsx;
 
 pub use export::{export, ExportError};
-pub use grid::{column_name, Sheet, SheetFormat, SheetFormatError};
+pub use grid::{column_name, write_workbook, Sheet, SheetFormat, SheetFormatError};
 pub use import::{import, plan_import, CellChange, ImportPlan, SheetRefusal, SheetRefusalReason};
 
 use crate::selector::{Key, ValuePath};
@@ -136,9 +136,21 @@ pub struct SheetOptions {
     pub key: Option<KeyColumn>,
     /// The text of `NULL` (`$`), empty by default.
     pub null: String,
+    /// Import reads every number as an SI value (#754), as
+    /// [`TextEditOptions::si`](crate::selector::TextEditOptions::si) does. An
+    /// exported sheet holds the model's units, so do not import one unchanged
+    /// with it.
+    pub si: bool,
 }
 
 impl SheetOptions {
+    /// These options with `si` set.
+    #[must_use]
+    pub const fn with_si(mut self, si: bool) -> Self {
+        self.si = si;
+        self
+    }
+
     /// These options keyed by `key`.
     #[must_use]
     pub fn with_key(mut self, key: KeyColumn) -> Self {

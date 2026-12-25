@@ -4,6 +4,7 @@
 //! are the ones that prove the divergence is honoured rather than
 //! papered over: a `Status` on a performance history and a
 //! `LifeCyclePhase` on a permit are both refusals.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_control::{create_control, ControlDraft, ControlError, ControlKind};
 use ifc_model::{Model, Transaction, Value};

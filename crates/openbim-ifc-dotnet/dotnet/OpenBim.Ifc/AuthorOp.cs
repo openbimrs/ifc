@@ -120,6 +120,46 @@ public sealed class AuthorOp
             ("predefined_type", predefinedType == PredefinedTypeMode.Ignore ? null : predefinedType.ToString().ToLowerInvariant()),
             ("replace", Flag(replace)));
 
+    /// <summary>Remove products and type objects with what only they use, as <see cref="IfcModel.RemoveProduct"/> does each, in one step.</summary>
+    /// <param name="products">The products and type objects.</param>
+    /// <param name="rebasePlacements">Re-base placements relative to a removed one instead of refusing.</param>
+    /// <param name="untypeOccurrences">Leave a removed type's occurrences untyped instead of refusing.</param>
+    /// <param name="materialDefinitions">Take materials only they use too.</param>
+    public static AuthorOp RemoveProducts(IEnumerable<ulong> products, bool rebasePlacements = false, bool untypeOccurrences = false, bool materialDefinitions = false) =>
+        new(
+            "remove_products",
+            ("products", Ids(products)),
+            ("rebase_placements", Flag(rebasePlacements)),
+            ("untype_occurrences", Flag(untypeOccurrences)),
+            ("material_definitions", Flag(materialDefinitions)));
+
+    /// <summary>Remove one <c>IfcRelationship</c> and leave what it relates; another relationship's optional reference to it is unset.</summary>
+    public static AuthorOp RemoveRelationship(ulong relationship) =>
+        new("remove_relationship", ("relationship", relationship));
+
+    /// <summary>Turn an <c>IfcObject</c> or a type object into class <paramref name="type"/>, keeping its id, its <c>GlobalId</c>, its relationships and the attributes both classes declare; <paramref name="attributes"/> are set over those. Refused when something would be lost that the flags do not give up.</summary>
+    /// <param name="entity">The entity to reassign.</param>
+    /// <param name="type">The new class.</param>
+    /// <param name="attributes">Attributes of the new class to set.</param>
+    /// <param name="dropUnmapped">Drop set attributes the new class does not declare.</param>
+    /// <param name="removeRelationships">Take it out of relationships the new class cannot hold.</param>
+    /// <param name="movePairs">Reassign its type object or occurrences too where their type rule needs it.</param>
+    public static AuthorOp ReassignClass(
+        ulong entity,
+        string type,
+        IEnumerable<KeyValuePair<string, Value>>? attributes = null,
+        bool dropUnmapped = false,
+        bool removeRelationships = false,
+        bool movePairs = false) =>
+        new(
+            "reassign_class",
+            ("entity", entity),
+            ("type", type),
+            ("attributes", Pairs(attributes)),
+            ("drop_unmapped", Flag(dropUnmapped)),
+            ("remove_relationships", Flag(removeRelationships)),
+            ("move_pairs", Flag(movePairs)));
+
     /// <summary><c>IfcRelContainedInSpatialStructure</c>; an element already contained is refused unless <paramref name="replace"/>, which moves it out of its previous container.</summary>
     public static AuthorOp Contain(ulong structure, IEnumerable<ulong> elements, ulong? ownerHistory = null, bool replace = false) =>
         new("contain", ("structure", structure), ("elements", Ids(elements)), ("owner_history", ownerHistory), ("replace", Flag(replace)));
@@ -127,6 +167,46 @@ public sealed class AuthorOp
     /// <summary><c>IfcRelAggregates</c>; a part already aggregated is refused unless <paramref name="replace"/>, which moves it out of its previous whole.</summary>
     public static AuthorOp Aggregate(ulong parent, IEnumerable<ulong> parts, ulong? ownerHistory = null, bool replace = false) =>
         new("aggregate", ("parent", parent), ("parts", Ids(parts)), ("owner_history", ownerHistory), ("replace", Flag(replace)));
+
+    /// <summary><c>IfcRelNests</c>, its parts in this order; appended to the relationship <paramref name="into"/> when given. A part nested elsewhere is refused unless <paramref name="replace"/>, which moves it.</summary>
+    public static AuthorOp Nest(ulong parent, IEnumerable<ulong> parts, ulong? into = null, ulong? ownerHistory = null, bool replace = false) =>
+        new("nest", ("parent", parent), ("parts", Ids(parts)), ("into", into), ("owner_history", ownerHistory), ("replace", Flag(replace)));
+
+    /// <summary>Give an <c>IfcRelNests</c> exactly the parts it has in another order.</summary>
+    public static AuthorOp ReorderNesting(ulong relationship, IEnumerable<ulong> parts) =>
+        new("reorder_nesting", ("relationship", relationship), ("parts", Ids(parts)));
+
+    /// <summary>Add units, layered items or objects to an existing <c>IfcUnitAssignment</c>, <c>IfcPresentationLayerAssignment</c> or <c>IfcRelAssigns</c>; one it holds already is skipped.</summary>
+    public static AuthorOp AddMembers(ulong to, IEnumerable<ulong> members) =>
+        new("add_members", ("to", to), ("members", Ids(members)));
+
+    /// <summary>A survey point: an <c>IfcAnnotation</c> at <paramref name="location"/>, in the model's length unit, shown as one point; <c>SURVEY</c> in IFC4X3.</summary>
+    public static AuthorOp SurveyPoint(
+        ulong context,
+        (double X, double Y, double Z) location,
+        ulong? relativeTo = null,
+        IEnumerable<KeyValuePair<string, Value>>? attributes = null,
+        ulong? ownerHistory = null) =>
+        new(
+            "survey_point",
+            ("context", context),
+            ("location", Triple(location)),
+            ("relative_to", relativeTo),
+            ("attributes", Pairs(attributes)),
+            ("owner_history", ownerHistory));
+
+    /// <summary>Put a product where a rigid, column-major 4x4 matrix says.</summary>
+    /// <param name="product">The product to move.</param>
+    /// <param name="matrix">Sixteen numbers laid out as <see cref="ProductPlacement.Transform"/>, but with the origin in the model's length unit, not in metres.</param>
+    /// <param name="relativeToParent">The matrix is relative to the placement the product's own is relative to, not to the world.</param>
+    /// <param name="childrenStay">The placements relative to the product's keep their place in the world instead of moving with it.</param>
+    public static AuthorOp PlaceProduct(ulong product, IEnumerable<double> matrix, bool relativeToParent = false, bool childrenStay = false) =>
+        new(
+            "place_product",
+            ("product", product),
+            ("matrix", new Value.List((matrix ?? throw new ArgumentNullException(nameof(matrix))).Select(number => (Value)new Value.Real(number)))),
+            ("frame", relativeToParent ? "parent" : null),
+            ("children", childrenStay ? "stay" : null));
 
     /// <summary>An <c>IfcLocalPlacement</c>; <paramref name="axis"/> and <paramref name="refDirection"/> both or neither.</summary>
     public static AuthorOp Placement(

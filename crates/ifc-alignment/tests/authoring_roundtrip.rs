@@ -2,6 +2,7 @@
 //!
 //! The point of authoring inside the reading crate is that both directions
 //! index one set of slot constants. These tests fail if they ever disagree.
+#![cfg(all(feature = "ifc2x3", feature = "ifc4", feature = "ifc4x3"))]
 
 use ifc_alignment::{
     alignment, alignment_segment, cant_layout, cant_segment, horizontal_layout, horizontal_segment,
@@ -13,7 +14,7 @@ use ifc_model::{Entity, Model, Transaction, Value};
 fn metres() -> AlignmentUnits {
     AlignmentUnits {
         length_to_metres: 1.0,
-        angle_to_radians: 1.0,
+        angle_to_radians: Some(1.0),
     }
 }
 

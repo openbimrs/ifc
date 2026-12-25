@@ -61,6 +61,17 @@ impl Transform {
         }
     }
 
+    /// The transform that undoes this one.
+    pub(super) fn inverse(&self) -> Self {
+        let back = |v: [f64; 3]| [dot(self.x, v), dot(self.y, v), dot(self.z, v)];
+        Self {
+            origin: back(self.origin).map(|value| -value),
+            x: [self.x[0], self.y[0], self.z[0]],
+            y: [self.x[1], self.y[1], self.z[1]],
+            z: [self.x[2], self.y[2], self.z[2]],
+        }
+    }
+
     /// Whether the axes are the parent's: the placement needs no `Axis`
     /// nor `RefDirection`.
     pub(super) fn is_unrotated(&self) -> bool {

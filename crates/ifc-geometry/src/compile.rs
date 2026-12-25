@@ -48,15 +48,46 @@
 //! [backend-compare]: https://github.com/openbimrs/ifc/tree/main/crates/ifc-geometry/examples/backend_compare
 
 mod bounds;
+mod directrix;
+mod instances;
+mod items;
+mod layers;
+#[cfg(feature = "measure")]
+mod measure;
+mod outline;
 mod output;
 mod window;
 
 #[cfg(feature = "compile-reference-backend")]
+pub use directrix::compile_sweep_directrix;
+pub use directrix::compile_sweep_directrix_with;
+#[cfg(feature = "compile-reference-backend")]
+pub use instances::compile_instanced_bodies;
+pub use instances::{
+    compile_instanced_bodies_with, BodyInstance, InstanceSource, InstancedBodies, InstancedBody,
+};
+#[cfg(feature = "compile-reference-backend")]
+pub use items::{compile_product_item_meshes, compile_product_item_meshes_net};
+pub use items::{
+    compile_product_item_meshes_net_with, compile_product_item_meshes_with, ItemMesh, ItemNetMeshes,
+};
+#[cfg(feature = "compile-reference-backend")]
+pub use layers::compile_product_layer_meshes;
+pub use layers::{compile_product_layer_meshes_with, LayerMesh, LayerMeshes};
+#[cfg(feature = "measure")]
+pub use measure::{
+    measure_product, measure_product_in_contexts, MeasureSource, Measured, NoVolume,
+    ProductMeasures,
+};
+#[cfg(feature = "compile-reference-backend")]
+pub use outline::compile_profile_outline;
+pub use outline::{compile_profile_outline_with, SampledArc, SampledProfileOutline, SampledRing};
+#[cfg(feature = "compile-reference-backend")]
 pub use output::{compile_product_curves, compile_product_mesh_for, compile_product_polylines};
 pub use output::{
     compile_product_curves_with, compile_product_mesh_for_with, compile_product_polylines_with,
-    ChordDeviation, CompiledPolyline, MeshClosure, NonCurveItem, Point3, PolylineCompiler,
-    ProductPolylines, SkippedItem,
+    ChordDeviation, CompiledFillArea, CompiledPolyline, MeshClosure, NonCurveItem, Point3,
+    PolylineCompiler, ProductPolylines, SkippedItem,
 };
 pub use window::SeamWindowRefusal;
 
@@ -73,9 +104,10 @@ use axiolid_mesh_compile_contract::MeshCompiler;
 use ifc_model::{EntityId, Model};
 
 use crate::error::{GeometryError, GeometryResult};
+use crate::input::context_selector::ContextSelector;
 use crate::lower::{
-    lower_product_net, lower_product_representation, LoweringSession, NetLowering,
-    RepresentationPurpose,
+    lower_product_net_with, lower_product_representation, LayerBody, LoweringSession, NetLowering,
+    NetOptions, RepresentationPurpose,
 };
 use crate::units;
 
@@ -160,7 +192,7 @@ pub fn compile_product_mesh_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<TriMesh>> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
     let Some(root) =
         lower_product_representation(&mut session, product, RepresentationPurpose::Body)?
@@ -251,7 +283,7 @@ pub fn compile_product_mesh_reported_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<CompiledMesh>> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
     let Some(root) =
         lower_product_representation(&mut session, product, RepresentationPurpose::Body)?
@@ -280,6 +312,10 @@ pub struct NetMesh {
     pub mesh: TriMesh,
     /// The openings subtracted, in ascending id. Empty when none void it.
     pub openings: Vec<EntityId>,
+    /// The openings the Body already carries, in ascending id. Always empty
+    /// unless [`compile_product_mesh_net_with_options`] was asked to take
+    /// them as applied.
+    pub taken_as_applied: Vec<EntityId>,
     /// Whether `mesh` bounds a solid. A net body is [`MeshClosure::Solid`]
     /// whenever a subtraction ran, since a boolean refuses a surface operand;
     /// a host with no openings keeps whatever its gross body reported.
@@ -327,12 +363,81 @@ pub fn compile_product_mesh_net_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<NetMesh>> {
-    let scale = units::resolve(model);
+    compile_product_mesh_net_with_options(backend, model, product, NetOptions::default(), tolerance)
+}
+
+/// [`compile_product_mesh_net_with`] with explicit [`NetOptions`]: what to do
+/// with an opening that has only a `Reference` representation (#351).
+///
+/// # Errors
+///
+/// As [`compile_product_mesh_net_with`].
+pub fn compile_product_mesh_net_with_options<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
+    net_mesh(backend, model, product, options, None, tolerance)
+}
+
+/// The surfaces and solids of one product's representation in the contexts
+/// `contexts` asks for (#457), gross or net of its openings.
+///
+/// With [`LayerBody::Gross`] as [`compile_product_mesh_for_with`]; with
+/// [`LayerBody::Net`], which is of the Body whatever `purpose` says, as
+/// [`compile_product_mesh_net_with_options`], an opening without a Body in
+/// those contexts being taken by the default choice. `Ok(None)` when the
+/// product has no such representation in any of them.
+///
+/// # Errors
+///
+/// As those functions.
+pub fn compile_product_mesh_in_contexts_with<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+    body: LayerBody,
+    contexts: &ContextSelector,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
+    match body {
+        LayerBody::Net(options) => {
+            net_mesh(backend, model, product, options, Some(contexts), tolerance)
+        }
+        LayerBody::Gross => {
+            let gross =
+                output::purpose_mesh(backend, model, product, purpose, Some(contexts), tolerance)?;
+            Ok(gross.map(|gross| NetMesh {
+                mesh: gross.mesh,
+                openings: Vec::new(),
+                taken_as_applied: Vec::new(),
+                closure: gross.closure,
+            }))
+        }
+    }
+}
+
+fn net_mesh<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    contexts: Option<&ContextSelector>,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<NetMesh>> {
+    let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(net) = lower_product_net(&mut session, product)? else {
+    if let Some(contexts) = contexts {
+        session = session.with_contexts(contexts);
+    }
+    let Some(net) = lower_product_net_with(&mut session, product, options)? else {
         return Ok(None);
     };
     let openings = net.openings();
+    let taken_as_applied = net.taken_as_applied.iter().map(|a| a.opening).collect();
     let lowered = session.finish(net.root)?;
     let options = ExecutionOptions::new(tolerance);
 
@@ -341,6 +446,7 @@ pub fn compile_product_mesh_net_with<B: MeshCompiler>(
             closure: outcome.closure,
             mesh: outcome.mesh,
             openings,
+            taken_as_applied,
         })),
         Err(error) => Err(attribute_net_refusal(
             backend, &lowered, &net, &options, product, error,
@@ -450,7 +556,7 @@ pub fn product_bounds_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ProductBounds>> {
-    let scale = units::resolve(model);
+    let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
     let Some(root) =
         lower_product_representation(&mut session, product, RepresentationPurpose::Body)?
@@ -465,7 +571,7 @@ pub fn product_bounds_with<B: MeshCompiler>(
             let mesh = backend
                 .compile_mesh(&lowered.graph, lowered.root, &options)
                 .map_err(|error| refused(product, error, &lowered.provenance))?;
-            (mesh.bounds(), BoundsSource::Tessellated)
+            (bounds::triangles(&mesh), BoundsSource::Tessellated)
         }
     };
     if aabb.is_empty() || !aabb.is_finite() {

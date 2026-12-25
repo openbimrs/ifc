@@ -37,6 +37,7 @@ openbim-ifc relations model.ifc '#17'
 | Command | Answers | Formats |
 | --- | --- | --- |
 | `validate` | Is each file legal against the schema it declares? | human, json, sarif |
+| `export` | Each product's mesh with its placement, name and colour | glTF, GLB or OBJ |
 | `convert` | The model in STEP or ifcXML (native or XSD layout) | by extension or `--to` |
 | `info` | Header, declared schema, entity and type counts | human, json |
 | `psets` | Property and quantity sets of one object or type | table, json, csv |

@@ -11,7 +11,8 @@ use js_sys::{
     Array, BigInt, BigUint64Array, Float32Array, Object, Reflect, Uint32Array, Uint8Array, JSON,
 };
 use openbim_ifc_binding_core::{
-    BindingError, GeometryEncoding, ProductCurves, ProductGeometry, ProductMesh, ToRecord,
+    BindingError, GeometryEncoding, ProductCurves, ProductGeometry, ProductLayers, ProductMesh,
+    ToRecord,
 };
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -50,22 +51,25 @@ pub(crate) fn ids(value: &JsValue) -> Result<Option<Vec<u64>>, BindingError> {
 pub(crate) fn meshes_to_js(meshes: &[ProductMesh]) -> Array {
     meshes
         .iter()
-        .map(|mesh| {
-            let object: Object = record_to_js(&mesh.to_record()).unchecked_into();
-            // Plain properties on a fresh plain object; setting cannot fail.
-            let _ = Reflect::set(
-                &object,
-                &"positions".into(),
-                &Float32Array::from(mesh.positions.as_slice()),
-            );
-            let _ = Reflect::set(
-                &object,
-                &"indices".into(),
-                &Uint32Array::from(mesh.indices.as_slice()),
-            );
-            JsValue::from(object)
-        })
+        .map(|mesh| triangles_to_js(mesh, &mesh.positions, &mesh.indices))
         .collect()
+}
+
+/// `ProductLayers` objects (#700): the core's record plus `positions` and
+/// `indices`, one of each per product.
+pub(crate) fn layers_to_js(products: &[ProductLayers]) -> Array {
+    products
+        .iter()
+        .map(|product| triangles_to_js(product, &product.positions, &product.indices))
+        .collect()
+}
+
+fn triangles_to_js(record: &impl ToRecord, positions: &[f32], indices: &[u32]) -> JsValue {
+    let object: Object = record_to_js(&record.to_record()).unchecked_into();
+    // Plain properties on a fresh plain object; setting cannot fail.
+    let _ = Reflect::set(&object, &"positions".into(), &Float32Array::from(positions));
+    let _ = Reflect::set(&object, &"indices".into(), &Uint32Array::from(indices));
+    object.into()
 }
 
 /// A representation name (#458), or `default` when `undefined`/`null`.
@@ -77,6 +81,33 @@ pub(crate) fn representation(value: &JsValue, default: &str) -> Result<String, B
     value.as_string().ok_or_else(|| {
         BindingError::InvalidValue("representation must be a string or undefined".into())
     })
+}
+
+/// Representation contexts (#457) as a `string[]`; none for
+/// `undefined`/`null`. The core reads them.
+pub(crate) fn contexts(value: &JsValue) -> Result<Vec<String>, BindingError> {
+    if value.is_undefined() || value.is_null() {
+        return Ok(Vec::new());
+    }
+    let error =
+        || BindingError::InvalidValue("contexts must be an array of strings or undefined".into());
+    if !Array::is_array(value) {
+        return Err(error());
+    }
+    Array::from(value)
+        .iter()
+        .map(|text| text.as_string().ok_or_else(error))
+        .collect()
+}
+
+/// A boolean argument called `name`; `undefined`/`null` is `false`.
+pub(crate) fn flag(value: &JsValue, name: &str) -> Result<bool, BindingError> {
+    if value.is_undefined() || value.is_null() {
+        return Ok(false);
+    }
+    value
+        .as_bool()
+        .ok_or_else(|| BindingError::InvalidValue(format!("{name} must be a boolean or undefined")))
 }
 
 /// `ProductCurves` objects: the core's record plus `positions`.

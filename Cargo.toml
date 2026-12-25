@@ -5,9 +5,9 @@ members = ["crates/*", "xtask"]
 [workspace.package]
 version = "0.2.0"
 edition = "2021"
-rust-version = "1.88"
-license = "AGPL-3.0-or-later"
-authors = ["point-grey"]
+rust-version = "1.99"
+license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
+authors = ["rheonda"]
 repository = "https://github.com/openbimrs/ifc"
 
 # Every public item carries a doc comment. Crates that already satisfy this
@@ -26,40 +26,40 @@ missing_docs = "deny"
 # The crates the bindings reach (validate, spatial, geometry, properties,
 # classification, material, systems, cost, georef) do the same (#306):
 # their release features forward to ifc-schema's, and the facade chooses.
-ifc-schema = { path = "crates/ifc-schema", version = "0.3.3", default-features = false }
-openbim-ifc = { path = "crates/openbim-ifc", version = "0.37.0", default-features = false }
+ifc-schema = { path = "crates/ifc-schema", version = "0.3.7", default-features = false }
+openbim-ifc = { path = "crates/openbim-ifc", version = "0.44.0", default-features = false }
 openbim-ifc-binding-core = { path = "crates/openbim-ifc-binding-core", version = "0.1.0", default-features = false }
-ifc-step = { path = "crates/ifc-step", version = "0.5.0" }
-ifc-xml = { path = "crates/ifc-xml", version = "0.4.0" }
-ifc-model = { path = "crates/ifc-model", version = "0.3.0" }
-ifc-geometry = { path = "crates/ifc-geometry", version = "0.30.0", default-features = false }
-ifc-properties = { path = "crates/ifc-properties", version = "0.9.0", default-features = false }
-ifc-template-catalog = { path = "crates/ifc-template-catalog", version = "0.4.0", default-features = false }
-ifc-cost = { path = "crates/ifc-cost", version = "0.4.0", default-features = false }
-ifc-schedule = { path = "crates/ifc-schedule", version = "0.4.0" }
-ifc-material = { path = "crates/ifc-material", version = "0.5.0", default-features = false }
-ifc-style = { path = "crates/ifc-style", version = "0.5.0" }
-ifc-element-type = { path = "crates/ifc-element-type", version = "0.3.0" }
-ifc-occurrence = { path = "crates/ifc-occurrence", version = "0.3.0" }
-ifc-structural = { path = "crates/ifc-structural", version = "0.4.0" }
-ifc-resource = { path = "crates/ifc-resource", version = "0.4.0" }
-ifc-classification = { path = "crates/ifc-classification", version = "0.4.0", default-features = false }
-ifc-approval = { path = "crates/ifc-approval", version = "0.3.0" }
-ifc-control = { path = "crates/ifc-control", version = "0.3.0" }
-ifc-tabular = { path = "crates/ifc-tabular", version = "0.3.0" }
-ifc-constraint = { path = "crates/ifc-constraint", version = "0.3.0" }
-ifc-georef = { path = "crates/ifc-georef", version = "0.7.0", default-features = false }
-ifc-systems = { path = "crates/ifc-systems", version = "0.5.0", default-features = false }
-ifc-alignment = { path = "crates/ifc-alignment", version = "0.9.0" }
-ifc-validate = { path = "crates/ifc-validate", version = "0.7.0", default-features = false }
-ifc-author = { path = "crates/ifc-author", version = "0.3.2" }
-ifc-spatial = { path = "crates/ifc-spatial", version = "0.5.0", default-features = false }
-openbim-step = "=0.11.0"
+ifc-step = { path = "crates/ifc-step", version = "0.6.6" }
+ifc-xml = { path = "crates/ifc-xml", version = "0.5.0" }
+ifc-model = { path = "crates/ifc-model", version = "0.4.9" }
+ifc-geometry = { path = "crates/ifc-geometry", version = "0.35.0", default-features = false }
+ifc-properties = { path = "crates/ifc-properties", version = "0.11.1", default-features = false }
+ifc-template-catalog = { path = "crates/ifc-template-catalog", version = "0.4.6", default-features = false }
+ifc-cost = { path = "crates/ifc-cost", version = "0.5.3", default-features = false }
+ifc-schedule = { path = "crates/ifc-schedule", version = "0.6.0", default-features = false }
+ifc-material = { path = "crates/ifc-material", version = "0.6.5", default-features = false }
+ifc-style = { path = "crates/ifc-style", version = "0.7.1" }
+ifc-element-type = { path = "crates/ifc-element-type", version = "0.4.0" }
+ifc-occurrence = { path = "crates/ifc-occurrence", version = "0.4.0" }
+ifc-structural = { path = "crates/ifc-structural", version = "0.6.0", default-features = false }
+ifc-resource = { path = "crates/ifc-resource", version = "0.6.0", default-features = false }
+ifc-classification = { path = "crates/ifc-classification", version = "0.5.0", default-features = false }
+ifc-approval = { path = "crates/ifc-approval", version = "0.5.0", default-features = false }
+ifc-control = { path = "crates/ifc-control", version = "0.5.0", default-features = false }
+ifc-tabular = { path = "crates/ifc-tabular", version = "0.4.0" }
+ifc-constraint = { path = "crates/ifc-constraint", version = "0.5.0", default-features = false }
+ifc-georef = { path = "crates/ifc-georef", version = "0.8.4", default-features = false }
+ifc-systems = { path = "crates/ifc-systems", version = "0.6.0", default-features = false }
+ifc-alignment = { path = "crates/ifc-alignment", version = "0.12.0", default-features = false }
+ifc-validate = { path = "crates/ifc-validate", version = "0.8.3", default-features = false }
+ifc-author = { path = "crates/ifc-author", version = "0.5.0" }
+ifc-spatial = { path = "crates/ifc-spatial", version = "0.6.3", default-features = false }
+openbim-step = "=0.11.4"
 
 # Format-neutral geometry contracts. IFC bridges select representations, never
 # concrete CPU/GPU execution providers.
 axiolid-core = { version = "0.3.0" }
-axiolid-mesh = { version = "0.3.0" }
+axiolid-mesh = { version = "0.3.8" }
 # 0.3.6: station seam sides (`SeamSide`, axiolid/kernel#263; #346). 0.3.7: a
 # bounded half-space's boundary may be a `Profile` contour of lines and
 # circular arcs (axiolid/kernel#277, Axiolid ADR 0084; #398), and stations
@@ -87,13 +87,13 @@ axiolid-mesh = { version = "0.3.0" }
 # `IfcPolygonalBoundedHalfSpace` (axiolid/kernel#321; #515); wire format 1.4
 # carries it. `BoundedHalfSpace` now reads its placement whole
 # (axiolid/kernel#322).
-axiolid-model = { version = "0.3.14" }
+axiolid-model = { version = "0.3.20" }
 axiolid-primitive = { version = "0.3.0" }
 axiolid-profile = { version = "0.3.0" }
 axiolid-surface = { version = "0.3.0" }
 # 0.3.8: the release built with the open-end curve and evaluate crates
 # (axiolid/kernel#298; #427).
-axiolid-reference = { version = "0.3.8" }
+axiolid-reference = { version = "0.3.23" }
 # Dev-only: the worked example indexing product bounds (#36). The index is
 # Axiolid's; this repository only produces the boxes it consumes.
 axiolid-spatial = { version = "0.3.0" }
@@ -141,7 +141,13 @@ axiolid-curve-evaluate-contract = { version = "0.3.7" }
 # half-space clip against its closed form (#398). 0.3.11 sums volumes and
 # second moments about a local point, not the world origin, so they hold at
 # georeferenced coordinates (axiolid/kernel#343; #539).
-axiolid-measure = { version = "0.3.11" }
+# 0.3.21 measures a closed mesh with triangles of no area (axiolid/kernel#545;
+# #763).
+axiolid-measure = { version = "0.3.21" }
+# The union of a projected mesh and its area (#470).
+axiolid-overlay = { version = "0.4.10" }
+# 0.4.1 keeps every triangle that is not edge-on (axiolid/kernel#564).
+axiolid-project = { version = "0.4.1" }
 axiolid-topology = { version = "0.3.0" }
 # Execution provider. Only ifc-geometry's opt-in `compile` feature may use
 # these; the default dependency graph stays representation-only (ADR 0004).
@@ -203,8 +209,24 @@ axiolid-contracts = { version = "0.3.1" }
 # edge before its faces, from the strictest face using it, so planar and
 # curved faces sharing a straight edge close (axiolid/kernel#336; #528).
 # 0.3.31 reports a faceted face without a surface whose corners are not
-# exactly coplanar with its slab width instead of 0.
-axiolid-mesh-compile = { version = "0.3.31" }
+# exactly coplanar with its slab width instead of 0. 0.3.44: deterministic
+# Delaunay flips, so triangle order no longer varies (axiolid/kernel#425;
+# #610), and trims of curve relations (axiolid/kernel#424; #693). 0.3.48
+# meshes faces over revolved and extruded surfaces from their 3D edges
+# (axiolid/kernel#411, #454; #714), and 0.3.45, 0.3.47, 0.3.49 and 0.3.54
+# certify runs beside a mitre and with folds (axiolid/kernel#335, #406; #443),
+# close a trim across a sphere pole (#463) and share a face's chord budget with
+# its trims (#462). It needs `axiolid-construct` 0.4. 0.3.63 bounds a clip
+# whose face keeps a slit (axiolid/kernel#523; #739), reads a reversed face's
+# loop about the face's normal (axiolid/kernel#531), and meshes faces that
+# close across a collapsed edge or between two poles (axiolid/kernel#499,
+# #500). 0.3.65 needs `axiolid-brep-boolean` 0.1.22, before which an exact
+# boolean of a solid with a cavity of reversed faces, or of two equal cylinders
+# crossing at an angle, could be wrong without an error (axiolid/kernel#137,
+# #121). 0.3.66 compiles primitives exactly (axiolid/kernel#559), 0.3.67 swept
+# disks along lines and arcs, and hollow round extrusions, 0.3.68 bounds the
+# deviation of a cylinder's booleans several times faster (axiolid/kernel#563).
+axiolid-mesh-compile = { version = "0.3.68" }
 axiolid-mesh-compile-contract = { version = "0.3.4" }
 # 0.3.5: batch booleans keep their memory budget (axiolid/kernel#259).
 # 0.3.6: a boolean whose result outgrows its operands keeps its memory
@@ -225,8 +247,15 @@ axiolid-mesh-boolean-boolmesh = { version = "0.3.6" }
 # release `axiolid-mesh-compile` 0.3.27 is built with. 0.3.20: a rectangle
 # corner radius over its limit by at most 4 ulps of the half-extent snaps to
 # the limit (axiolid/kernel#339), the release `axiolid-mesh-compile` 0.3.31
-# is built with.
-axiolid-construct = { version = "0.3.20" }
+# is built with. 0.4: a region whose rings cross into each other is refused
+# (axiolid/kernel#448), the line 0.3.45 and later are built with. 0.4.5: the
+# outline of a centre line closes, along curves too (axiolid/kernel#543; #749).
+axiolid-construct = { version = "0.4.5" }
+# Not used directly: `axiolid-mesh-compile` reaches it. Pinned here only to
+# raise the floor to 0.3.5, whose orient2d, incircle and insphere signs are
+# correct at extreme scales, the release `axiolid-mesh-compile` 0.3.44 is
+# built with.
+axiolid-predicates = { version = "0.3.5" }
 
 # No default features: the default `runtime-rng` pulls getrandom 0.3, which
 # does not build on wasm32-unknown-unknown. Members opt into a seed source

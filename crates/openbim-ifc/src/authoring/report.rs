@@ -2,7 +2,8 @@
 
 use ifc_model::EntityId;
 
-/// What [`AuthorOp::RemoveProduct`](super::AuthorOp::RemoveProduct) or
+/// What [`AuthorOp::RemoveProduct`](super::AuthorOp::RemoveProduct),
+/// [`AuthorOp::RemoveRelationship`](super::AuthorOp::RemoveRelationship) or
 /// [`AuthorOp::Purge`](super::AuthorOp::Purge) removed, and what it kept
 /// and why. Every list is in id order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,7 +15,9 @@ pub struct RemovalReport {
     /// Entities the cascade reached and kept, each with its reason.
     pub kept: Vec<KeptEntity>,
     /// Relationships and presentation layer assignments that lost a
-    /// removed member from a list and stay, relating the rest.
+    /// removed member from a list and stay, relating the rest, and
+    /// relationships whose optional reference to a removed relationship was
+    /// unset ([`AuthorOp::RemoveRelationship`](super::AuthorOp::RemoveRelationship)).
     pub detached: Vec<EntityId>,
     /// Placements that were relative to a removed placement, re-based onto
     /// the nearest kept ancestor with the composed transform
@@ -132,4 +135,76 @@ pub struct CopiedEntity {
     pub copy: EntityId,
     /// Its type, as the file writes it (`IFCWALL`).
     pub type_name: String,
+}
+
+/// What [`AuthorOp::ReassignClass`](super::AuthorOp::ReassignClass) did
+/// (#483).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ReassignReport {
+    /// The reassigned entity; it keeps its id.
+    pub entity: EntityId,
+    /// Its class before, in the schema's spelling (`IfcColumn`).
+    pub from: String,
+    /// Its class now, in the schema's spelling.
+    pub to: String,
+    /// The set attributes dropped, in the old class's slot order; empty
+    /// unless [`ReassignClassOptions::drop_unmapped`](super::ReassignClassOptions::drop_unmapped).
+    pub dropped: Vec<String>,
+    /// The relationships the entity, or an occurrence of the type object it
+    /// is, was taken out of, ascending by relationship id (each names the
+    /// object that left, [`RemovedRelationship::object`]); empty unless [`ReassignClassOptions::remove_relationships`](super::ReassignClassOptions::remove_relationships).
+    pub removed_relationships: Vec<RemovedRelationship>,
+    /// The entities reassigned with this one because a type rule needed it
+    /// (#636), ascending by id; empty unless
+    /// [`ReassignClassOptions::move_pairs`](super::ReassignClassOptions::move_pairs).
+    /// Their own `paired` is empty.
+    pub paired: Vec<ReassignReport>,
+}
+
+/// A relationship a reassignment took an object out of (#635).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RemovedRelationship {
+    /// The relationship.
+    pub relationship: EntityId,
+    /// The object taken out of it: the reassigned entity, or, when a type
+    /// object is reassigned with `remove_relationships`, the occurrence
+    /// whose type assignment was detached (#636).
+    pub object: EntityId,
+    /// Its class, in the schema's spelling (`IfcRelVoidsElement`).
+    pub type_name: String,
+    /// `true`: the relationship was removed; `false`: only the entity left
+    /// its list.
+    pub removed: bool,
+    /// Why the new class cannot hold it.
+    pub reason: RelationshipConflict,
+}
+
+/// Why the new class cannot hold a relationship (#635).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RelationshipConflict {
+    /// The relationship's attribute does not accept the new class.
+    WrongReferenceType {
+        /// The attribute.
+        attribute: String,
+        /// Its declared type.
+        expected: String,
+    },
+    /// The relationship fills an inverse of the old class the new one lacks.
+    Lost {
+        /// The inverse attribute of the old class.
+        inverse: String,
+    },
+    /// The relationship assigns a type object checked by another type rule
+    /// than the new class falls under.
+    TypeRule {
+        /// The type object.
+        type_object: EntityId,
+        /// The rule the object leaving the relationship falls under: that
+        /// of the new class when an object was reassigned, that of the
+        /// detached occurrence's own class when a type object was.
+        to_rule: String,
+    },
 }

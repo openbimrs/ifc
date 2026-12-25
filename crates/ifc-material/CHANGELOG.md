@@ -12,6 +12,74 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-25
+
+### Added (#618)
+
+- `create_material_styles` with `MaterialStylesDraft`: a material's fill area styles for sections and elevations and its surface style, as the styled representations of one `IfcMaterialDefinitionRepresentation`, each in the sub-context of its `TargetView`. The Plan and Model contexts and their sub-contexts are found, staged ones included, and created only when missing. IFC2X3 is written through `IfcPresentationStyleAssignment`.
+
+Semver: minor (additive).
+
+## [0.6.4] - 2026-10-30
+
+### Added (#609)
+
+- `MaterialIndex`: the material of many objects in one pass.
+  `MaterialIndex::new(view)` reads the `IfcRelAssociatesMaterial` and
+  `IfcRelDefinesByType` records once (through the model's reverse index when
+  something built it, else an index over those records only, never left on the
+  model) and checks each one's `RelatedObjects` once. `assigned_material` and
+  `assignments_for` then cost the relationships that name the object, not the
+  model or the length of a shared `RelatedObjects`. Every answer, refusals
+  included, equals `MaterialView`'s. Measured (provisional: loaded machine; see `benchmarks/baseline.md`): every
+  wall of a 100,000-wall model resolves in 149 ms (1.5 microseconds per wall,
+  1.4 times the cost per wall at 1,000 walls), where
+  `MaterialView::assigned_material` costs 3.1 ms per wall without a model
+  reverse index at that size.
+
+### Changed (#609)
+
+- `assigned_material` counts the distinct `RelatingMaterial`s (by entity id) of
+  an object's `IfcRelAssociatesMaterial`s, at the occurrence and at its type:
+  several relationships naming the same material resolve, and
+  `ResolvedAssignment::assignment` is the lowest-id one.
+  `AmbiguousAssignment::count` is the number of distinct materials (was
+  relationships); the message reads "object #N is assigned K distinct
+  materials". Every relationship's `RelatingMaterial` is read first, so one
+  that is missing or not a reference refuses with its own error instead of
+  `AmbiguousAssignment`. Two `IfcRelDefinesByType` on one object remain
+  `AmbiguousType` even when they name one type: no release allows it (IFC2X3
+  `IfcObject` WR1; IFC4 and IFC4X3 `IsTypedBy SET [0:1]`).
+
+## [0.6.3] - 2026-10-29
+
+### Changed (#608)
+
+- `assignments_for` and `assigned_material` read only the relationships
+  whose `RelatedObjects` reference the object, through the model's reverse
+  index when built, else one pass over the relationship type. A malformed
+  relationship that does not name the object no longer refuses it. Several
+  relationships are read in ascending id. `assigned_material` on a model
+  with no single bound release returns `Ok(None)` for an object no
+  relationship references (it was `UnsupportedSchema` or `MultipleSchemas`
+  whenever any relationship existed).
+
+## [0.6.2] - 2026-10-28
+
+### Changed
+
+- Copyright holder in NOTICE and licence texts is rheonda.
+
+## [0.6.1] - 2026-10-28
+
+### Changed
+
+- Licence: `AGPL-3.0-or-later OR LicenseRef-Commercial` (was `AGPL-3.0-or-later`); a commercial licence is available from the copyright holder. See LICENSING.md.
+
+Semver: patch.
+
+## [0.6.0] - 2026-10-27
+
 ## [0.5.0] - 2026-10-03
 
 ### Changed (breaking)
@@ -154,7 +222,13 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-material-v0.5.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-material-v0.6.5...HEAD
+[0.6.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.5
+[0.6.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.4
+[0.6.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.3
+[0.6.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.2
+[0.6.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.1
+[0.6.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.6.0
 [0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.5.0
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.4.0
 [0.3.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-material-v0.3.0
