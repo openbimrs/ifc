@@ -363,6 +363,8 @@ item in any case, `#12` for a reference, `$` for `NULL` (`--null` names
 another text). Where nothing says which type to write, the value names it:
 `IFCLABEL(F90)` for a property no object states yet, or a SELECT attribute.
 
+Pass `--seed <U128>` to `edit` or `import-table` to produce reproducible `GlobalId` values for newly created entities (malformed seed exits 2; a seed whose generated `GlobalId`s already exist in the file is refused with exit 3).
+
 `--dry-run` lists the changes, one line per value: the entity, the path,
 the entity a path such as `type.Name` reaches, and the value before and
 after; nothing is written. Otherwise the edited model goes to `--output`

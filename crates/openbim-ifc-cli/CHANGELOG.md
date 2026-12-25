@@ -11,6 +11,7 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ## [0.6.3] - 2026-12-25
 
 ### Changed
@@ -102,6 +103,12 @@ Semver: minor (additive).
 - Relationship listings build the reverse index once per run instead of once per object.
 
 Semver: patch.
+=======
+### Added (#568)
+
+- `--seed <U128>` option for `edit` and `import-table` to produce
+  reproducible `GlobalId` values for newly created entities.
+>>>>>>> fb908431 (cli: add --seed option for reproducible edit and import-table)
 
 ## [0.6.0] - 2026-10-28
 

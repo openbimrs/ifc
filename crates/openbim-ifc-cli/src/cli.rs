@@ -493,6 +493,9 @@ pub(crate) struct EditArgs {
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
+    /// Seed for reproducible GlobalIds on newly created entities.
+    #[arg(long, value_name = "U128")]
+    pub(crate) seed: Option<u128>,
     #[command(flatten)]
     pub(crate) output: OutputArgs,
     #[command(flatten)]
@@ -576,6 +579,9 @@ pub(crate) struct ImportTableArgs {
     /// Report format.
     #[arg(long, value_enum, default_value_t = TextFormat::Human)]
     pub(crate) format: TextFormat,
+    /// Seed for reproducible GlobalIds on newly created entities.
+    #[arg(long, value_name = "U128")]
+    pub(crate) seed: Option<u128>,
     #[command(flatten)]
     pub(crate) output: OutputArgs,
     #[command(flatten)]
