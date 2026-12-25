@@ -1,6 +1,6 @@
 //! Running a batch's operations against the overlay.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -13,6 +13,7 @@ use super::identity::{derived_global_id, Scope};
 use super::overlay::Overlay;
 use super::owner::OwnerPolicy;
 use super::report::{CopyReport, ReassignReport, RemovalReport};
+use super::shared::Shared;
 use super::{AssignTypeOptions, AuthorOp, AuthoringFailure as F, NamedValues};
 
 /// The batch's state: the overlay, and what each operation produced.
@@ -48,6 +49,8 @@ pub(super) struct Planner<'m, 's> {
     /// Relationships whose whole record a type assignment checked: further
     /// objects join them by an append (see `relate`).
     pub(super) rechecked: HashSet<EntityId>,
+    /// Who uses the entities many use (#743).
+    pub(super) shared: RefCell<Shared>,
     /// Whose changes these are, when the caller asks for it (#485).
     pub(super) owner: Option<OwnerPolicy>,
 }
@@ -73,6 +76,7 @@ impl<'m, 's> Planner<'m, 's> {
             batch_global_ids: HashMap::new(),
             malformed_global_ids: OnceCell::new(),
             rechecked: HashSet::new(),
+            shared: RefCell::default(),
             owner: None,
         }
     }

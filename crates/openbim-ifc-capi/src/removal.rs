@@ -5,9 +5,10 @@
 //! Each answers with a `RemovalReport` record tape: removed (`LIST` of
 //! `RemovedEntity`: id `REF`, type name `TEXT`), kept (`LIST` of
 //! `KeptEntity`: id, type name, reason `TEXT` -- `shared`,
-//! `related-object`, `definition` or `protected` -- and users, a `LIST` of
-//! `REF`), detached (`LIST` of `REF`), rebased (`LIST` of `REF`), applied
-//! (`BOOL`, false for a dry run).
+//! `related-object`, `definition` or `protected` --, users, a `LIST` of
+//! the first 32 by id as `REF`, and the `INTEGER` count of all users),
+//! detached (`LIST` of `REF`), rebased (`LIST` of `REF`), applied (`BOOL`,
+//! false for a dry run).
 //!
 //! The buffer protocol never applies a removal it cannot report: the call
 //! plans it first, and a size query or a short buffer answers
@@ -83,7 +84,8 @@ unsafe fn removal_export(
 /// The answer is a `RemovalReport` tape: removed (`LIST` of
 /// `RemovedEntity`: id `REF`, type name `TEXT`), kept (`LIST` of
 /// `KeptEntity`: id, type name, reason `TEXT` -- `shared`,
-/// `related-object`, `definition`, `protected` -- users `LIST` of `REF`),
+/// `related-object`, `definition`, `protected` -- users `LIST` of `REF`,
+/// the first 32 by id, and the `INTEGER` count of all),
 /// detached and rebased (`LIST`s of `REF`), applied (`BOOL`, false for a
 /// dry run). A size query or a short buffer plans the removal and answers
 /// `BufferTooSmall` without applying it.
@@ -191,7 +193,8 @@ pub unsafe extern "C" fn openbim_ifc_v0_1_model_remove_representation(
 /// The answer is a `RemovalReport` tape: removed (`LIST` of
 /// `RemovedEntity`: id `REF`, type name `TEXT`), kept (`LIST` of
 /// `KeptEntity`: id, type name, reason `TEXT` -- `shared`,
-/// `related-object`, `definition`, `protected` -- users `LIST` of `REF`),
+/// `related-object`, `definition`, `protected` -- users `LIST` of `REF`,
+/// the first 32 by id, and the `INTEGER` count of all),
 /// detached and rebased (`LIST`s of `REF`), applied (`BOOL`, false for a
 /// dry run). A size query or a short buffer plans the removal and answers
 /// `BufferTooSmall` without applying it.

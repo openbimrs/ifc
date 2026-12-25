@@ -9,6 +9,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Changed (#743)
+
+- A removal report lists the first 32 users of a kept entity instead of all, and counts them all: `KeptEntity.UserCount`.
+
+Semver: minor (breaking for code that read the users as complete).
+
 ## [0.14.1] - 2026-12-25
 
 ### Fixed (#812)

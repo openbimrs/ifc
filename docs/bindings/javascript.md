@@ -1041,7 +1041,8 @@ the property and quantity sets only it is defined by with their
 properties, its material usage (not the material definitions), its
 openings (each with the same cascade), its ports, and every relationship
 left without an end. It keeps, and reports with a reason, what other
-entities still use (`shared`, with the users: a property set another wall
+entities still use (`shared`, with the first 32 users and the
+number of all: a property set another wall
 uses, a door type's representation maps, a style or point used elsewhere),
 objects of their own (`related-object`: the type, the container, the
 fillings of a removed opening) and definitions it never deletes

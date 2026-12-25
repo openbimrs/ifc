@@ -18,6 +18,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive).
 
+### Changed (#743)
+
+- `KeptEntity::users` lists the first 32 users by id (`KeptEntity::MAX_USERS`) instead of all; the new `user_count` counts them all. A batch that removes products sharing a resource no longer costs every user per product: 10,000 of 100,000 walls in one storey take seconds instead of more than ten minutes.
+
+Semver: minor (breaking for code that read `users` as complete).
+
 ### Changed (#657)
 
 - `product_measures` of a gross Body with a boolean or a clip is many times faster when the product is turned or far from the origin.

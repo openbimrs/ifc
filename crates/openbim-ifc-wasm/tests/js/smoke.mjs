@@ -1149,7 +1149,7 @@ test("removeProduct reports, applies and refuses with stable codes", () => {
     assert.deepEqual(dry.removed[0], { id: 100n, typeName: "IFCDOOR" }, name);
     assert.deepEqual(
       dry.kept.find((kept) => kept.id === 112n),
-      { id: 112n, typeName: "IFCREPRESENTATIONMAP", reason: "shared", users: [111n] },
+      { id: 112n, typeName: "IFCREPRESENTATIONMAP", reason: "shared", users: [111n], userCount: 1 },
       name,
     );
     const done = model.removeProduct(100n);

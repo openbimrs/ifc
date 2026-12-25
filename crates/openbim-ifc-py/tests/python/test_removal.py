@@ -29,7 +29,7 @@ class RemoveProduct(unittest.TestCase):
                 self.assertFalse(dry.applied)
                 self.assertEqual(len(model), before)
                 self.assertEqual(dry.removed[0], RemovedEntity(100, "IFCDOOR"))
-                self.assertIn(KeptEntity(112, "IFCREPRESENTATIONMAP", "shared", (111,)), dry.kept)
+                self.assertIn(KeptEntity(112, "IFCREPRESENTATIONMAP", "shared", (111,), 1), dry.kept)
 
                 done = model.remove_product(100)
                 self.assertTrue(done.applied)

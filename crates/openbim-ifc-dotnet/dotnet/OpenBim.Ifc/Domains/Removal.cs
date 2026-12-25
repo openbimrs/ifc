@@ -27,9 +27,11 @@ public sealed record RemovedEntity(
 /// <param name="Id">Its id.</param>
 /// <param name="TypeName">Its type, upper case.</param>
 /// <param name="Reason"><c>shared</c> (<paramref name="Users"/> still need it), <c>related-object</c> (a type, container or filling), <c>definition</c> (a material, classification reference, unit, context or owner history, which only a purge removes) or <c>protected</c> (a purge skipped it).</param>
-/// <param name="Users">For <c>shared</c>, the entities that stay and use it.</param>
+/// <param name="Users">For <c>shared</c>, the entities that stay and use it: the first 32 by id.</param>
+/// <param name="UserCount">How many entities stay and use it, those not in <paramref name="Users"/> too.</param>
 public sealed record KeptEntity(
     ulong Id,
     string TypeName,
     string Reason,
-    EquatableList<ulong> Users);
+    EquatableList<ulong> Users,
+    long UserCount);
