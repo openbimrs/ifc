@@ -19,6 +19,7 @@
 //! | `authoring.preview.one_wall` | `Model::preview` of `apply_authoring` of one wall into a model of N walls: the change is looked at and rolled back, the revision included (#595) |
 //! | `authoring.preview.clone` | `Model::clone` of the model of N walls and `apply_authoring` of one wall into the clone: what a preview cost before `Model::preview` |
 //! | `authoring.remove.tenth` | `Transaction::commit_reversible` of the removal of every tenth wall of N, thirteen entities each (#601) |
+//! | `authoring.remove.products` | `apply_authoring` of one `RemoveProduct` per tenth wall of N, all in one storey (#743) |
 //! | `authoring.undo.remove` | `Inverse::apply` of the inverse of that removal |
 //! | `authoring.append.into_n` | `apply_append` of 1,000 materials, half of them equal to one of the N the target holds (#599) |
 //! | `authoring.property_edit.into_n` | `Inverse::record` of one `PropertyEdit` on a wall of N (#598); with the feature `properties` |
@@ -403,6 +404,9 @@ fn main() {
 
         if wanted(&options, edits::REMOVE) || wanted(&options, edits::UNDO_REMOVE) {
             edits::remove(&options, &mut out, &workload, walls);
+        }
+        if wanted(&options, edits::REMOVE_PRODUCTS) {
+            edits::remove_products(&mut out, &workload, walls);
         }
         if wanted(&options, edits::APPEND) {
             edits::append(&mut out, &workload, walls);

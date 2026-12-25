@@ -821,7 +821,7 @@ size_t removed = tape_field(&report, 0, 0), kept = tape_field(&report, 0, 1);
 printf("removes %u entities\n", report.nodes[removed].child_count);
 for (uint32_t k = 0, i = (uint32_t)kept + 1; k < report.nodes[kept].child_count;
      k++, i = (uint32_t)tape_next(&report, i)) {
-  /* KeptEntity: id, type name, reason, users */
+  /* KeptEntity: id, type name, reason, users, user count */
   if (report.nodes[tape_field(&report, i, 2)].str_len == 6) { /* "shared" */
     tape_print(&report, tape_field(&report, i, 0));
     printf(" %.*s is shared with ", TAPE_STR(&report, tape_field(&report, i, 1)));

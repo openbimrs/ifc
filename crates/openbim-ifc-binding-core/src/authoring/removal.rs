@@ -91,8 +91,10 @@ pub struct KeptEntity {
     /// history, which only a purge removes) or `protected` (a purge
     /// skipped it: an `IfcRoot` or the owner history, unless asked).
     pub reason: String,
-    /// For `shared`, the entities that stay and use it.
+    /// For `shared`, the entities that stay and use it: the first 32 by id.
     pub users: Vec<u64>,
+    /// How many entities stay and use it, those not in `users` too.
+    pub user_count: usize,
 }
 
 /// What a removal or purge did, or, for a dry run, would do.
@@ -132,6 +134,7 @@ impl ToRecord for KeptEntity {
                 ("type_name", Field::Text(self.type_name.clone())),
                 ("reason", Field::Text(self.reason.clone())),
                 ("users", Field::ids(self.users.iter().copied())),
+                ("user_count", Field::Count(self.user_count)),
             ],
         )
     }
@@ -263,6 +266,7 @@ impl IfcModel {
                     type_name: entity.type_name,
                     reason: entity.reason.as_str().to_owned(),
                     users: entity.users.into_iter().map(|user| user.0).collect(),
+                    user_count: entity.user_count,
                 })
                 .collect(),
             detached: report.detached.into_iter().map(|id| id.0).collect(),

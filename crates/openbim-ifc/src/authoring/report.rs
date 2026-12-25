@@ -46,8 +46,16 @@ pub struct KeptEntity {
     /// Why it stays.
     pub reason: KeepReason,
     /// For [`KeepReason::Shared`], the entities that still use it and
-    /// stay; empty otherwise.
+    /// stay: the first [`Self::MAX_USERS`] of them by id (#743). Empty
+    /// otherwise.
     pub users: Vec<EntityId>,
+    /// How many still use it and stay, those not in `users` too.
+    pub user_count: usize,
+}
+
+impl KeptEntity {
+    /// The most `users` a report lists.
+    pub const MAX_USERS: usize = 32;
 }
 
 /// Why a reached entity was kept.

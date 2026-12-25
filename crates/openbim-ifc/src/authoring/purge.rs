@@ -52,6 +52,7 @@ impl Planner<'_, '_> {
                     type_name: entity.type_name.to_string(),
                     reason: KeepReason::Protected,
                     users: Vec::new(),
+                    user_count: 0,
                 });
             }
         }
