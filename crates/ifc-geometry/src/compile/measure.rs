@@ -43,6 +43,7 @@ use axiolid_primitive::Primitive;
 use axiolid_profile::Profile;
 use ifc_model::{EntityId, Model};
 
+use super::finest::{finest, Finest};
 use super::{attribute_net_refusal, bounds, default_backend, refused};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
@@ -174,16 +175,19 @@ fn measure(
     let options = ExecutionOptions::new(tolerance);
     let backend = default_backend();
     let compiled = if is_costly_to_bound(&lowered) {
-        backend
+        Finest(&backend)
             .compile_mesh_reported(&lowered.graph, lowered.root, &options)
             .map(|outcome| (outcome, None))
     } else {
-        backend
-            .compile_mesh_with_deviation(&lowered.graph, lowered.root, &options)
-            .map(|(outcome, report)| (outcome, report.bound))
+        finest(&options, |options| {
+            backend.compile_mesh_with_deviation(&lowered.graph, lowered.root, options)
+        })
+        .map(|(outcome, report)| (outcome, report.bound))
     };
     let (outcome, bound) = compiled.map_err(|error| match &net {
-        Some(net) => attribute_net_refusal(&backend, &lowered, net, &options, product, error),
+        Some(net) => {
+            attribute_net_refusal(&Finest(&backend), &lowered, net, &options, product, error)
+        }
         None => refused(product, error, &lowered.provenance),
     })?;
 
@@ -211,9 +215,11 @@ fn measure(
     let solid = outcome.closure == MeshClosure::Solid;
     let exact = solid
         .then(|| {
-            let (body, report) = ReferenceExactCompiler::new()
-                .compile_exact_with_report(&lowered.graph, lowered.root, &options)
-                .ok()?;
+            let compiler = ReferenceExactCompiler::new();
+            let (body, report) = finest(&options, |options| {
+                compiler.compile_exact_with_report(&lowered.graph, lowered.root, options)
+            })
+            .ok()?;
             let measured = axiolid_measure::exact_properties(&body, tolerance).ok()?;
             // Zero where no boolean ran.
             let deviation = Some(report.linear().max(report.rounding_floor()));

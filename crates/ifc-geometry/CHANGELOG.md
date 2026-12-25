@@ -12,6 +12,18 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#812)
+
+- Every function that compiles a mesh and `measure_product` merged points of an outline that lay within the tolerance, a millimetre as a rule. A flat sheet of 0.6 mm was refused, and one folded to an angle lost half its volume without an error. Points are now merged within a micrometre, or within as much more, up to the tolerance, as it takes to join an outline the file leaves open; `tolerance` is otherwise only how far the mesh may stray from a curved surface.
+
+Semver: patch.
+
+### Changed
+
+- Needs `axiolid-mesh-compile` 0.3.69.
+
+Semver: patch.
+
 ## [0.35.0] - 2026-12-25
 
 ### Changed

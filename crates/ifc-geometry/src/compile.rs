@@ -49,6 +49,7 @@
 
 mod bounds;
 mod directrix;
+mod finest;
 mod instances;
 mod items;
 mod layers;
@@ -103,6 +104,8 @@ use axiolid_core::Aabb;
 use axiolid_mesh_compile_contract::MeshCompiler;
 use ifc_model::{EntityId, Model};
 
+use finest::Finest;
+
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
 use crate::lower::{
@@ -142,6 +145,10 @@ pub fn default_backend() -> ReferenceMeshCompiler<BoolmeshBoolean> {
 /// in the model's current length unit, so [`Tolerance::MILLIMETRE`] (1e-3) is
 /// a millimetre here regardless of what the file declared. Deriving a
 /// tolerance from the file's unit scale would double-apply the conversion.
+///
+/// It is how far the mesh may stray from a curved surface, not the size of the
+/// smallest detail: points of an outline are one only within a micrometre, or
+/// within as much more as it takes to join an outline the file leaves open.
 ///
 /// # Errors
 ///
@@ -201,6 +208,7 @@ pub fn compile_product_mesh_with<B: MeshCompiler>(
     };
     let lowered = session.finish(root)?;
 
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
     backend
         .compile_mesh(&lowered.graph, lowered.root, &options)
@@ -292,6 +300,7 @@ pub fn compile_product_mesh_reported_with<B: MeshCompiler>(
     };
     let lowered = session.finish(root)?;
 
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
     backend
         .compile_mesh_reported(&lowered.graph, lowered.root, &options)
@@ -439,6 +448,7 @@ fn net_mesh<B: MeshCompiler>(
     let openings = net.openings();
     let taken_as_applied = net.taken_as_applied.iter().map(|a| a.opening).collect();
     let lowered = session.finish(net.root)?;
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
 
     match backend.compile_mesh_reported(&lowered.graph, lowered.root, &options) {
@@ -568,7 +578,7 @@ pub fn product_bounds_with<B: MeshCompiler>(
         Some(aabb) => (aabb, BoundsSource::Exact),
         None => {
             let options = ExecutionOptions::new(tolerance);
-            let mesh = backend
+            let mesh = Finest(backend)
                 .compile_mesh(&lowered.graph, lowered.root, &options)
                 .map_err(|error| refused(product, error, &lowered.provenance))?;
             (bounds::triangles(&mesh), BoundsSource::Tessellated)

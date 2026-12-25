@@ -431,8 +431,9 @@ fn a_backend_refusal_names_the_product() {
     };
     let error = compile_product_item_meshes_with(&refusing, &model, EntityId(10), TOL)
         .expect_err("one refused leaf refuses the call");
-    // The frame compiled first; the pane, last, refused it all.
-    assert_eq!(refusing.calls.load(Ordering::SeqCst), 2);
+    // The frame compiled first; the pane, last, refused it all, at each of the
+    // four merge distances (#812).
+    assert_eq!(refusing.calls.load(Ordering::SeqCst), 1 + 4);
     assert!(
         matches!(error, GeometryError::CompilationRefused { entity, .. } if entity == EntityId(10)),
         "got {error:?}"
