@@ -39,6 +39,13 @@ FILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
 #34=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#35);
 #35=IFCINDEXEDPOLYCURVE(#36,$,$);
 #36=IFCCARTESIANPOINTLIST2D(((0.,0.),(0.4,0.),(0.4,0.0006),(0.0006,0.0006),(0.0006,0.3),(0.,0.3),(0.,0.)));
+#70=IFCCABLECARRIERSEGMENT('0YvctVUKr0kugbFTf53O70',$,'Tray',$,$,#12,#71,$,$);
+#71=IFCPRODUCTDEFINITIONSHAPE($,$,(#72));
+#72=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#73));
+#73=IFCEXTRUDEDAREASOLID(#74,#8,#9,1.);
+#74=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#75);
+#75=IFCINDEXEDPOLYCURVE(#76,$,$);
+#76=IFCCARTESIANPOINTLIST2D(((0.,0.),(0.1,0.),(0.1,0.06),(0.0991,0.06),(0.0991,0.0009),(0.0009,0.0009),(0.0009,0.06),(0.,0.06),(0.,0.)));
 #40=IFCOPENINGELEMENT('0YvctVUKr0kugbFTf53O40',$,'Hole',$,$,#41,#44,$,.OPENING.);
 #41=IFCLOCALPLACEMENT(#12,#42);
 #42=IFCAXIS2PLACEMENT3D(#43,$,$);
@@ -66,6 +73,8 @@ ENDSEC;\nEND-ISO-10303-21;\n";
 
 const FLAT: EntityId = EntityId(20);
 const FOLDED: EntityId = EntityId(30);
+/// A cable tray of 100 x 60 mm in sheet of 0.9 mm.
+const TRAY: EntityId = EntityId(70);
 
 /// Volume by the divergence theorem.
 fn volume(mesh: &ProductMesh) -> f64 {
@@ -87,7 +96,8 @@ fn volume(mesh: &ProductMesh) -> f64 {
 }
 
 /// The flat sheet was refused. The folded one was worse: its outline lost the
-/// two short edges and no more, and half its volume without an error.
+/// two short edges and no more, and half its volume without an error; the tray
+/// lost a side.
 #[test]
 fn sheets_thinner_than_a_millimetre_keep_their_shape() {
     let model = model();
@@ -97,6 +107,7 @@ fn sheets_thinner_than_a_millimetre_keep_their_shape() {
     for (product, body, expected) in [
         (FLAT, gross, 0.0006 * 0.4),
         (FOLDED, gross, folded),
+        (TRAY, gross, 0.0009 * (0.1 + 2.0 * 0.0591)),
         (FOLDED, net, folded - 0.0006 * 0.01),
     ] {
         let options = ProductMeshOptions::default().body(body);
