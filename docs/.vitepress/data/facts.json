@@ -130,10 +130,10 @@
           "url": "https://crates.io/crates/ifc-geometry"
         }
       ],
-      "released": "0.35.1",
+      "released": "0.36.0",
       "released_date": "2026-12-25",
       "status": "partial",
-      "version": "0.35.1"
+      "version": "0.36.0"
     },
     "ifc-georef": {
       "description": "Georeferencing: map conversion, coordinate reference systems, site placement.",
@@ -205,10 +205,10 @@
           "url": "https://crates.io/crates/ifc-properties"
         }
       ],
-      "released": "0.11.1",
+      "released": "0.11.2",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.11.1"
+      "version": "0.11.2"
     },
     "ifc-resource": {
       "description": "Construction resources: labour, equipment, material, crew, subcontract.",
@@ -363,9 +363,15 @@
     "ifc-units": {
       "description": "What one unit of an IFC file means in SI: SI, conversion-based and derived units, resolved exactly or refused.",
       "group": "core",
-      "registries": [],
-      "released": null,
-      "released_date": null,
+      "registries": [
+        {
+          "package": "ifc-units",
+          "registry": "crates.io",
+          "url": "https://crates.io/crates/ifc-units"
+        }
+      ],
+      "released": "0.1.0",
+      "released_date": "2026-12-25",
       "status": "implemented",
       "version": "0.1.0"
     },
@@ -409,10 +415,10 @@
           "url": "https://crates.io/crates/openbim-ifc"
         }
       ],
-      "released": "0.44.1",
+      "released": "0.45.0",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.44.1"
+      "version": "0.45.0"
     },
     "openbim-ifc-binding-core": {
       "description": "Host-independent core shared by the openbim-ifc language bindings (WebAssembly, C ABI, Python).",
@@ -430,13 +436,13 @@
         {
           "package": "openbim_ifc",
           "registry": "GitHub release",
-          "url": "https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.23"
+          "url": "https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.24"
         }
       ],
-      "released": "0.1.23",
+      "released": "0.1.24",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.1.23"
+      "version": "0.1.24"
     },
     "openbim-ifc-cli": {
       "description": "The openbim-ifc command: validate, convert, inspect, query and edit IFC files (STEP, ifcXML and ifcZIP), and exchange their values as CSV, TSV or XLSX tables, from a shell or CI.",
@@ -448,10 +454,10 @@
           "url": "https://crates.io/crates/openbim-ifc-cli"
         }
       ],
-      "released": "0.6.2",
+      "released": "0.6.3",
       "released_date": "2026-12-25",
       "status": "partial",
-      "version": "0.6.2"
+      "version": "0.6.3"
     },
     "openbim-ifc-dotnet": {
       "description": "The OpenBim.Ifc NuGet package: .NET bindings for openbim-ifc over its versioned C ABI.",
@@ -463,10 +469,10 @@
           "url": "https://www.nuget.org/packages/OpenBim.Ifc"
         }
       ],
-      "released": "0.14.1",
+      "released": "0.15.0",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.14.1"
+      "version": "0.15.0"
     },
     "openbim-ifc-py": {
       "description": "Python bindings for openbim-ifc: read, edit and write IFC STEP files from Python.",
@@ -478,10 +484,10 @@
           "url": "https://pypi.org/project/openbim-ifc/"
         }
       ],
-      "released": "0.17.1",
+      "released": "0.18.0",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.17.1"
+      "version": "0.18.0"
     },
     "openbim-ifc-wasm": {
       "description": "WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from JavaScript.",
@@ -493,10 +499,10 @@
           "url": "https://www.npmjs.com/package/@openbim/ifc"
         }
       ],
-      "released": "0.17.1",
+      "released": "0.18.0",
       "released_date": "2026-12-25",
       "status": "implemented",
-      "version": "0.17.1"
+      "version": "0.18.0"
     }
   },
   "crates": {

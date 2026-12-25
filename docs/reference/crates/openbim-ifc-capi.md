@@ -11,8 +11,8 @@ Versioned, memory-safe C ABI for openbim-ifc: read, edit and write IFC STEP file
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.1.23 (2026-12-25) |
-| Registries | [GitHub release `openbim_ifc`](https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.23) |
+| Latest release | 0.1.24 (2026-12-25) |
+| Registries | [GitHub release `openbim_ifc`](https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.24) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_capi/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-capi/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-capi) |
 
@@ -67,12 +67,18 @@ than altering a `v0_1_` one.
 
 ## Changes
 
-Latest release, 0.1.23 (2026-12-25):
+Latest release, 0.1.24 (2026-12-25):
 
-### Fixed (#812)
+### Added (#818)
 
-- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+- `openbim_ifc_v0_1_model_product_sections`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
 
-Semver: patch.
+Semver: minor (additive).
+
+### Changed (#743)
+
+- A removal report lists the first 32 users of a kept entity instead of all, and counts them all: an `INTEGER` at the end of the `KeptEntity` record.
+
+Semver: minor (breaking for code that read the users as complete).
 
 Full history: [`crates/openbim-ifc-capi/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-capi/CHANGELOG.md)

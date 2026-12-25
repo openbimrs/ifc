@@ -11,6 +11,14 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-25
+
+### Changed
+
+- Built on `openbim-ifc` 0.45: `export` refuses products of a file whose length or angle unit contradicts itself, and reads units defined through others (#590).
+
+Semver: patch.
+
 ## [0.6.2] - 2026-12-25
 
 ### Changed
@@ -309,7 +317,8 @@ Semver: patch.
 
 Semver: a new crate, first release 0.1.0.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.6.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.6.3...HEAD
+[0.6.3]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.3
 [0.6.2]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.2
 [0.6.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.1
 [0.6.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.0

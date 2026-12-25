@@ -6,11 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate follows Semantic Versioning independently of its siblings:
 a release here does not imply a release of any other crate in the family.
 
-Changes up to and including 0.2.0 are recorded family-wide in the
-[repository changelog](../../CHANGELOG.md); that file is the archive for
-everything released before per-crate changelogs began.
-
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-25
 
 ### Added (#590)
 

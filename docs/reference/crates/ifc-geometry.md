@@ -11,7 +11,7 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 | | |
 | --- | --- |
 | Status | <span class="status-partial">Partial</span> |
-| Latest release | 0.35.1 (2026-12-25) |
+| Latest release | 0.36.0 (2026-12-25) |
 | Registries | [crates.io `ifc-geometry`](https://crates.io/crates/ifc-geometry) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `geometry-select` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_geometry/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-geometry) |
@@ -46,18 +46,24 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 
 ## Changes
 
-Latest release, 0.35.1 (2026-12-25):
+Latest release, 0.36.0 (2026-12-25):
 
-### Fixed (#812)
+### Changed (#590)
 
-- Every function that compiles a mesh and `measure_product` merged points of an outline that lay within the tolerance, a millimetre as a rule. A flat sheet of 0.6 mm was refused, and one folded to an angle lost half its volume without an error. Points are now merged within a micrometre, or within as much more, up to the tolerance, as it takes to join an outline the file leaves open; `tolerance` is otherwise only how far the mesh may stray from a curved surface.
+- `units::resolve` reads units through the new crate `ifc-units`, as `ifc-properties` does. A length or angle unit defined through another conversion-based unit now resolves. One with a wrong number of attributes, or with `Dimensions` that contradict its type, is refused as `UnitUnreadable`; both were read before. A broken unit of another kind still does not matter.
 
-Semver: patch.
+Semver: minor (some files are refused that were not).
 
-### Changed
+### Added (#513)
 
-- Needs `axiolid-mesh-compile` 0.3.69.
+- Feature `section`: `section_product` cuts a product's Body, gross or net of its openings, by a `SectionPlane` and gives the pieces as closed outlines with holes, each naming the representation item it was cut from.
 
-Semver: patch.
+Semver: minor (additive).
+
+### Changed (#657)
+
+- `lower_product_representation` lowers a `Body` that holds a boolean, a clip or an `IfcCsgSolid` in the product's frame, under one `Instance` of its world transform, as `lower_product_net` does since #655. The gross meshes, item meshes, bounds and measures follow. Shapes are the same; measuring turned walls with cuts flush with their faces is 6 times faster at the origin and 70 times and more at survey coordinates.
+
+Semver: minor (the lowered graph has another root for these Bodies).
 
 Full history: [`crates/ifc-geometry/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-geometry/CHANGELOG.md)

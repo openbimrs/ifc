@@ -8,6 +8,8 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-25
+
 ### Added (#818)
 
 - `openbim_ifc_v0_1_model_product_sections`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.

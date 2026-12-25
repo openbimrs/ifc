@@ -11,7 +11,7 @@ Property sets, quantities, and unit resolution. No geometry.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.11.1 (2026-12-25) |
+| Latest release | 0.11.2 (2026-12-25) |
 | Registries | [crates.io `ifc-properties`](https://crates.io/crates/ifc-properties) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `properties` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_properties/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-properties) |
@@ -45,24 +45,16 @@ standard Psets are data here rather than hand-written tables.
 
 ## Changes
 
-Latest release, 0.11.1 (2026-12-25):
+Latest release, 0.11.2 (2026-12-25):
 
-### Added (#486)
+### Added (#590)
 
-- `add_simple_property_template` and `add_simple_property_template_with_owner_history` with `SimpleTemplateDraft`: an `IfcSimplePropertyTemplate`, refusing `Enumerators` and `Expression` on the template types the standard does not allow them for.
+- `project_length_scale`: metres per project length unit, refused only for what makes that factor doubtful.
 
-Semver: minor (additive).
+### Changed (#590)
 
-### Added (#594)
-
-- `ConversionUnit::symbol`: the symbol to show with a value (`mm`, `m²`, `kPa`, `°C`, `W/(m²·K)`, `ft`), for an `IfcSIUnit`, a named conversion-based unit and an `IfcDerivedUnit` by its elements. `None` where there is no agreed one (gallon, ton) and where a unit's name contradicts its dimensions or its factor (`minute` as a plane angle).
+- The unit resolver moved to the new crate `ifc-units`, which `ifc-geometry` uses too. `exact_unit` and the others answer as before.
 
 Semver: minor (additive).
-
-### Changed (#685)
-
-- After a lenient read, a unit the project does not declare is refused as `IncompleteModel` instead of `NoProjectUnit` when a skipped record names an id a kept record holds: the skip may have swallowed the record that declares it.
-
-Semver: patch (a stricter verdict on damaged models).
 
 Full history: [`crates/ifc-properties/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-properties/CHANGELOG.md)

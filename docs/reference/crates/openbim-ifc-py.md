@@ -11,7 +11,7 @@ Python bindings for openbim-ifc: read, edit and write IFC STEP files from Python
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.17.1 (2026-12-25) |
+| Latest release | 0.18.0 (2026-12-25) |
 | Registries | [PyPI `openbim-ifc`](https://pypi.org/project/openbim-ifc/) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_py/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-py/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-py) |
@@ -42,12 +42,18 @@ This crate adds calling-convention glue only. IFC behaviour belongs in
 
 ## Changes
 
-Latest release, 0.17.1 (2026-12-25):
+Latest release, 0.18.0 (2026-12-25):
 
-### Fixed (#812)
+### Added (#818)
 
-- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+- `IfcModel.product_sections` with `SectionPlane`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
 
-Semver: patch.
+Semver: minor (additive).
+
+### Changed (#743)
+
+- A removal report lists the first 32 users of a kept entity instead of all, and counts them all: `KeptEntity.user_count`.
+
+Semver: minor (breaking for code that read the users as complete).
 
 Full history: [`crates/openbim-ifc-py/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-py/CHANGELOG.md)

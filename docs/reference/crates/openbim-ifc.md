@@ -11,7 +11,7 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.44.1 (2026-12-25) |
+| Latest release | 0.45.0 (2026-12-25) |
 | Registries | [crates.io `openbim-ifc`](https://crates.io/crates/openbim-ifc) |
 | API documentation | [rustdoc](/api/rustdoc/ifc/index.html){target="_self"} · [docs.rs](https://docs.rs/openbim-ifc) |
 | Source | [`crates/openbim-ifc/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc) |
@@ -113,11 +113,29 @@ Facade for the openBIM IFC crates: pick codecs and domains as features.
 
 ## Changes
 
-Latest release, 0.44.1 (2026-12-25):
+Latest release, 0.45.0 (2026-12-25):
 
-### Fixed (#812)
+### Changed (#590)
 
-- `product_meshes` and its variants, `product_measures` and the other compiled geometry refused a body with an outline thinner than 1 mm, such as the sheet metal of a duct, or gave it a wrong shape without an error: an angle of 0.6 mm sheet had half its volume.
+- Geometry and properties read units with one implementation, the new crate `ifc-units`. Door and window operations and georeferencing no longer refuse a file for a broken unit that is neither a length nor an angle.
+
+Semver: minor.
+
+### Added (#513)
+
+- Feature `section`: `product_sections` cuts Bodies by a plane, for floor plans and cross-sections. The outlines are closed, have holes, name their representation item and are in the plane's own coordinates; curved surfaces are cut within a millimetre.
+
+Semver: minor (additive).
+
+### Changed (#743)
+
+- `KeptEntity::users` lists the first 32 users by id (`KeptEntity::MAX_USERS`) instead of all; the new `user_count` counts them all. A batch that removes products sharing a resource no longer costs every user per product: 10,000 of 100,000 walls in one storey take seconds instead of more than ten minutes.
+
+Semver: minor (breaking for code that read `users` as complete).
+
+### Changed (#657)
+
+- `product_measures` of a gross Body with a boolean or a clip is many times faster when the product is turned or far from the origin.
 
 Semver: patch.
 

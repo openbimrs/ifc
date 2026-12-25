@@ -11,7 +11,7 @@ WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from J
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.17.1 (2026-12-25) |
+| Latest release | 0.18.0 (2026-12-25) |
 | Registries | [npm `@openbim/ifc`](https://www.npmjs.com/package/@openbim/ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_wasm/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-wasm/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-wasm) |
@@ -83,12 +83,18 @@ suites here cover only the JS conversion itself.
 
 ## Changes
 
-Latest release, 0.17.1 (2026-12-25):
+Latest release, 0.18.0 (2026-12-25):
 
-### Fixed (#812)
+### Added (#818)
 
-- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+- `IfcModel.productSections`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
 
-Semver: patch.
+Semver: minor (additive).
+
+### Changed (#743)
+
+- A removal report lists the first 32 users of a kept entity instead of all, and counts them all: `KeptEntity.userCount`.
+
+Semver: minor (breaking for code that read the users as complete).
 
 Full history: [`crates/openbim-ifc-wasm/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-wasm/CHANGELOG.md)

@@ -11,7 +11,7 @@ The openbim-ifc command: validate, convert, inspect, query and edit IFC files (S
 | | |
 | --- | --- |
 | Status | <span class="status-partial">Partial</span> |
-| Latest release | 0.6.2 (2026-12-25) |
+| Latest release | 0.6.3 (2026-12-25) |
 | Registries | [crates.io `openbim-ifc-cli`](https://crates.io/crates/openbim-ifc-cli) |
 | API documentation | [docs.rs](https://docs.rs/openbim-ifc-cli) |
 | Source | [`crates/openbim-ifc-cli/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-cli) |
@@ -36,12 +36,12 @@ and formats the result. Nothing here interprets IFC on its own.
 
 ## Changes
 
-Latest release, 0.6.2 (2026-12-25):
+Latest release, 0.6.3 (2026-12-25):
 
 ### Changed
 
-- The prebuilt binaries, Debian packages and the Homebrew formula include the geometry backend, so `export` writes glTF, GLB and OBJ without a build from source. `cargo install` still needs `--features mesh`.
+- Built on `openbim-ifc` 0.45: `export` refuses products of a file whose length or angle unit contradicts itself, and reads units defined through others (#590).
 
-Semver: minor (additive).
+Semver: patch.
 
 Full history: [`crates/openbim-ifc-cli/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-cli/CHANGELOG.md)

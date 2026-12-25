@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-25
+
 ### Changed (#590)
 
 - `units::resolve` reads units through the new crate `ifc-units`, as `ifc-properties` does. A length or angle unit defined through another conversion-based unit now resolves. One with a wrong number of attributes, or with `Dimensions` that contradict its type, is refused as `UnitUnreadable`; both were read before. A broken unit of another kind still does not matter.
@@ -2736,7 +2738,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.35.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.36.0...HEAD
+[0.36.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.36.0
 [0.35.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.1
 [0.35.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.0
 [0.34.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.1
