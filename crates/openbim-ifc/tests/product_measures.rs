@@ -483,3 +483,21 @@ fn a_finely_faceted_small_part_keeps_its_footprint() {
         }
     }
 }
+
+/// A step in the outline shorter than the tolerance is not merged away: two
+/// plates of 10 mm, one shifted by 0.9 mm both ways.
+#[test]
+fn a_small_step_in_the_outline_counts() {
+    for site in SITES {
+        let text = StepCodec.write_bytes(&model(site)).expect("writes");
+        let text = String::from_utf8(text).expect("text").replace(
+            "#73=IFCSPHERE(#8,500.);",
+            "#73=IFCTRIANGULATEDFACESET(#900,$,.F.,((1,2,3),(1,3,4),(5,6,7),(5,7,8)),$);
+#900=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(10.,0.,0.),(10.,10.,0.),(0.,10.,0.),\
+(0.9,0.9,5.),(10.9,0.9,5.),(10.9,10.9,5.),(0.9,10.9,5.)));",
+        );
+        let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+        let found = measure(&model, 70, LayerBody::Gross).footprint_area.value;
+        close(found, (200.0 - 9.1 * 9.1) * 1e-6, 1e-10);
+    }
+}

@@ -385,14 +385,16 @@ fn footprint(
     }
     let plan = PlaneFrame::new(Point3::ZERO, Vec3::X, Vec3::Y, Tolerance::MILLIMETRE)
         .expect("the world axes are orthonormal");
-    // Two things go wrong at the tolerance asked for. A triangle seen nearly
+    // Three things go wrong at the tolerance asked for. A triangle seen nearly
     // edge-on has corners nearer than it, and the whole mesh is refused for
-    // it, as a horizontal pipe is (axiolid/kernel#564). And a triangle of less
+    // it, as a horizontal pipe is (axiolid/kernel#564). A triangle of less
     // than its square is left out, which loses the whole of a small, finely
-    // faceted part. Both pass at a finer one; how fine depends on the
-    // narrowest triangle, so the first that takes in everything counts.
+    // faceted part. And edges of the outline shorter than it are merged, which
+    // cuts the corners of a fine circle. All pass at a finer one; how fine
+    // depends on the narrowest triangle, so the first that takes in everything
+    // counts.
     let mut refusal = None;
-    for finer in [1.0, 1e-3, 1e-4, 1e-5, 1e-6] {
+    for finer in [1e-3, 1e-4, 1e-5, 1e-6] {
         let Ok(fine) = Tolerance::new(tolerance.linear() * finer, tolerance.angular()) else {
             continue;
         };
