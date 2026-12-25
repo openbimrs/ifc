@@ -9,6 +9,8 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-25
+
 ### Added (#818)
 
 - `IfcModel.ProductSections` with `SectionPlane`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.

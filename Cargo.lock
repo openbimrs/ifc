@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-geometry"
-version = "0.35.1"
+version = "0.36.0"
 dependencies = [
  "axiolid-construct",
  "axiolid-contracts",
@@ -1152,7 +1152,7 @@ dependencies = [
 
 [[package]]
 name = "ifc-properties"
-version = "0.11.1"
+version = "0.11.2"
 dependencies = [
  "ifc-model",
  "ifc-schema",
@@ -1411,7 +1411,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openbim-ifc"
-version = "0.44.1"
+version = "0.45.0"
 dependencies = [
  "calamine",
  "flate2",
@@ -1460,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-capi"
-version = "0.1.23"
+version = "0.1.24"
 dependencies = [
  "cbindgen",
  "openbim-ifc",
@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-cli"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "clap",
  "openbim-ifc",
@@ -1482,11 +1482,11 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-dotnet"
-version = "0.14.1"
+version = "0.15.0"
 
 [[package]]
 name = "openbim-ifc-py"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "openbim-ifc-binding-core",
  "pyo3",
@@ -1496,7 +1496,7 @@ dependencies = [
 
 [[package]]
 name = "openbim-ifc-wasm"
-version = "0.17.1"
+version = "0.18.0"
 dependencies = [
  "js-sys",
  "openbim-ifc-binding-core",

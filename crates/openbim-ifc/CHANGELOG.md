@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-25
+
 ### Changed (#590)
 
 - Geometry and properties read units with one implementation, the new crate `ifc-units`. Door and window operations and georeferencing no longer refuse a file for a broken unit that is neither a length nor an angle.
@@ -1953,7 +1955,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.44.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.45.0...HEAD
+[0.45.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.45.0
 [0.44.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.1
 [0.44.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.0
 [0.43.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.43.0

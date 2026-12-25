@@ -8,6 +8,8 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 ### Added (#818)
 
 - `IfcModel.productSections`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
@@ -789,7 +791,8 @@ Published to npm by hand, before the release workflow existed.
 - `scripts/build-node-pkg.sh` builds a Node package with the pinned
   `wasm-bindgen` CLI and runs the Node smoke and corpus suites.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.17.1...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.18.0...HEAD
+[0.18.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.18.0
 [0.17.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.17.1
 [0.17.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.17.0
 [0.16.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.16.0

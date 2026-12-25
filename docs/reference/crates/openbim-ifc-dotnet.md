@@ -11,7 +11,7 @@ The OpenBim.Ifc NuGet package: .NET bindings for openbim-ifc over its versioned 
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.14.1 (2026-12-25) |
+| Latest release | 0.15.0 (2026-12-25) |
 | Registries | [NuGet `OpenBim.Ifc`](https://www.nuget.org/packages/OpenBim.Ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_dotnet/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-dotnet/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-dotnet) |
@@ -44,12 +44,18 @@ The behaviour is tested from C# against the packed `.nupkg` by
 
 ## Changes
 
-Latest release, 0.14.1 (2026-12-25):
+Latest release, 0.15.0 (2026-12-25):
 
-### Fixed (#812)
+### Added (#818)
 
-- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+- `IfcModel.ProductSections` with `SectionPlane`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
 
-Semver: patch.
+Semver: minor (additive).
+
+### Changed (#743)
+
+- A removal report lists the first 32 users of a kept entity instead of all, and counts them all: `KeptEntity.UserCount`.
+
+Semver: minor (breaking for code that read the users as complete).
 
 Full history: [`crates/openbim-ifc-dotnet/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-dotnet/CHANGELOG.md)

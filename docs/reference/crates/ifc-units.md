@@ -11,9 +11,9 @@ What one unit of an IFC file means in SI: SI, conversion-based and derived units
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | not released (`main` is 0.1.0) |
-| Registries | not published yet; build from source |
-| API documentation | [rustdoc](/api/rustdoc/ifc_units/index.html){target="_self"} |
+| Latest release | 0.1.0 (2026-12-25) |
+| Registries | [crates.io `ifc-units`](https://crates.io/crates/ifc-units) |
+| API documentation | [rustdoc](/api/rustdoc/ifc_units/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-units) |
 | Source | [`crates/ifc-units/`](https://github.com/openbimrs/ifc/tree/main/crates/ifc-units) |
 
 ## Overview
@@ -40,5 +40,11 @@ have a scale in one and none in the other by accident.
 - [`ifc-schema`](./ifc-schema)
 
 ## Changes
+
+Latest release, 0.1.0 (2026-12-25):
+
+### Added (#590)
+
+- `UnitReader`, `length_and_angle` and the SI tables, taken out of `ifc-properties` so that `ifc-geometry` and `ifc-properties` read units with one implementation.
 
 Full history: [`crates/ifc-units/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-units/CHANGELOG.md)
