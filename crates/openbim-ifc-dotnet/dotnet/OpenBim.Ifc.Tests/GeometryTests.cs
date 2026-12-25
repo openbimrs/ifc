@@ -97,6 +97,39 @@ public class GeometryTests
     }
 
     [Fact]
+    public void SectionsAreOptInAndOtherwiseClosedOutlines()
+    {
+        using var model = IfcModel.Parse(Fixtures.Bytes(Wall));
+        try
+        {
+            // docs:snippet dotnet-geometry-sections
+            // A floor plan: every Body, less its openings, cut 1 m above the floor.
+            var plan = SectionPlane.Horizontal(elevation: 1.0);
+            foreach (var product in model.ProductSections(plan, net: true))
+            {
+                foreach (var region in product.Regions)
+                {
+                    // Rings of (x, y) in metres; Item leads to the style or material.
+                    Console.WriteLine($"{product.TypeName} #{region.Item}: {region.Outer.Count} corners");
+                }
+            }
+            // docs:end
+            var wall = Assert.Single(model.ProductSections(plan));
+            Assert.Null(wall.Refusal);
+            var cut = Assert.Single(wall.Regions);
+            Assert.Equal(4, cut.Outer.Count);
+            Assert.All(cut.Outer, point => Assert.Equal(2, point.Count));
+            Assert.Empty(cut.Holes);
+            var flat = plan with { XAxis = plan.Normal };
+            Assert.Equal("invalid-value", Assert.Throws<IfcException>(() => model.ProductSections(flat)).Code);
+        }
+        catch (IfcException error)
+        {
+            Fixtures.LeftOut(error);
+        }
+    }
+
+    [Fact]
     public void MeasuresAreOptInAndOtherwiseMetres()
     {
         using var model = IfcModel.Parse(Fixtures.Bytes(Wall));

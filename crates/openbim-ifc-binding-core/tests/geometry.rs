@@ -260,6 +260,34 @@ mod mesh {
     }
 
     #[test]
+    fn a_plan_cuts_the_wall_and_misses_the_rest() {
+        use openbim_ifc_binding_core::{BindingError, SectionPlane, ToRecord};
+        let model = fixture();
+        // Half way up the wall's 2.8 m; its base is at 3 m.
+        let plane = SectionPlane::horizontal(4.4);
+        let sections = model.product_sections(&plane, None, false).unwrap();
+        let wall = &sections[0];
+        assert_eq!((wall.id, wall.regions.len()), (36, 1));
+        assert_eq!(wall.regions[0].outer.len(), 4);
+        // An axis only: nothing cut, nothing refused. A text: refused.
+        let axis = sections.iter().find(|s| s.id == 53).unwrap();
+        assert!(axis.regions.is_empty() && axis.refusal.is_none());
+        let text = sections.iter().find(|s| s.id == 65).unwrap();
+        assert!(text.refusal.is_some());
+        // Nothing voids it.
+        let net = model.product_sections(&plane, Some(&[36]), true).unwrap();
+        assert_eq!(net[0], *wall);
+        assert_eq!(wall.to_record().fields.len(), 7);
+
+        let mut flat = plane;
+        flat.x_axis = flat.normal;
+        assert!(matches!(
+            model.product_sections(&flat, None, false),
+            Err(BindingError::InvalidValue(_))
+        ));
+    }
+
+    #[test]
     fn the_wall_meshes_in_its_own_frame_and_the_text_is_refused() {
         let meshes = fixture().product_meshes(None).unwrap();
         let ids: Vec<u64> = meshes.iter().map(|m| m.id).collect();
@@ -614,6 +642,11 @@ fn meshes_refuse_without_the_feature() {
     );
     assert_eq!(
         model.product_measures(None, false),
+        Err(BindingError::FeatureDisabled("mesh"))
+    );
+    let plane = openbim_ifc_binding_core::SectionPlane::horizontal(1.0);
+    assert_eq!(
+        model.product_sections(&plane, None, false),
         Err(BindingError::FeatureDisabled("mesh"))
     );
 }

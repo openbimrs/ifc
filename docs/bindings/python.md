@@ -796,6 +796,33 @@ product stands on. A shape the file does not declare a solid has no volume;
 `undeclared_volume` says what it encloses when its triangles happen to close. These
 are not the `Qto_*` quantities the file states.
 
+`product_sections(plane, ids, net=False)` cuts Bodies by a plane, for floor plans
+and cross-sections ([#513](https://github.com/openbimrs/ifc/issues/513)), from the
+same `mesh` feature:
+
+<!-- SNIPPET:py-geometry-sections -->
+
+```python
+model = openbim_ifc.open(path)
+# A floor plan: every Body, less its openings, cut 1 m above the floor.
+floor = 3.0
+for product in model.product_sections(SectionPlane.horizontal(floor + 1.0), net=True):
+    for region in product.regions:
+        # Rings of (x, y) in metres; `item` leads to the style or material.
+        print(f"{product.type_name} #{region.item}: {len(region.outer)} corners")
+# A cross-section looks along any other normal.
+across = SectionPlane((512002.0, 5403001.0, 3.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+(wall,) = model.product_sections(across, [36])
+```
+
+<!-- /SNIPPET -->
+
+A cut shows where a solid has material on both sides of the plane, so a face
+that lies in it is not cut. Curved surfaces are cut within a millimetre. Regions
+of different items may overlap where the items do. An item whose faces close
+although the file does not declare it a solid is cut and listed in `undeclared`; one
+whose faces do not close refuses the product.
+
 `model.product_geometry(ids=None, encoding="json")` hands over each
 product's Body as Axiolid's neutral geometry graph instead
 ([#367](https://github.com/openbimrs/ifc/issues/367)): exact extrusions,
@@ -1262,6 +1289,7 @@ class, record and function of the package with its docstring and types.
 | `model.product_geometry(ids: Optional[Iterable[int]] = None, encoding: str = 'json') -> List[ProductGeometry]` | Each product's Body as Axiolid's neutral geometry graph, exact, for `ids` or every product with a shape, in Axiolid's versioned wire format: `{"format": "axiolid-geometry-graph", "version": "1.0", "graph": {"nodes": [...], "roots": [...]}}` (the lowest version the content needs, `"1.0"` to `"1.4"`), in world coordinates, metres. `encoding` `"json"` gives the payload as a `str`, `"cbor"` as `bytes`; any other raises `ValueError`. A product that cannot be lowered carries a typed `refusal`; the call raises only `unsupported-schema` or `feature-disabled`. |
 | `model.product_meshes(ids: Optional[Iterable[int]] = None, representation: str = 'Body', contexts: Optional[Iterable[str]] = None) -> List[ProductMesh]` | Each product's Body as triangles from the reference backend, for `ids` or every product with a shape; a product that cannot be meshed carries a typed `refusal`. `representation` meshes another one instead (#458): `"Surface"`, or any name :meth:`product_curves` takes; its curves are left to that call, and `closure` says `"solid"` or `"surface"`. Only a Body mesh carries a colour. `contexts` names the representation contexts to take it from, best first (#457): `"#12"`, `"ContextType/ContextIdentifier/TargetView"` with parts left empty or off (`"Model/Body"`, `"/Fine"`) or `"*"` for any; without, the first Body authored. Needs a wheel built with the `mesh` feature; the published wheel raises `feature-disabled`. |
 | `model.product_measures(ids: Optional[Iterable[int]] = None, net: bool = False) -> List[ProductMeasures]` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or every product with a shape; `net` leaves out the openings. Not the `Qto_*` quantities the file states. A product that cannot be measured carries a typed `refusal`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
+| `model.product_sections(plane: SectionPlane, ids: Optional[Iterable[int]] = None, net: bool = False) -> List[ProductSection]` | Bodies cut by `plane` (#513), for floor plans and cross-sections: closed outlines with holes, in the plane's own coordinates and metres, for `ids` or every product with a shape; `net` leaves out the openings. Curved surfaces are cut within a millimetre; a face that lies in the plane is not cut. A product that cannot be cut carries a typed `refusal`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
 | `model.product_layer_meshes(ids: Optional[Iterable[int]] = None, net: bool = False, reference_only_applied: bool = False) -> List[ProductLayers]` | The Body of each layered wall, slab or plate as one mesh per material layer (#700), for `ids` or every product with a layer set usage and a shape. A product has one `positions` and one `indices` array, and each of its `layers` names its range of both. `net` leaves out the openings; one that states only a `Reference` shape refuses the product, unless `reference_only_applied` takes the Body to carry it already. A product that cannot be split carries a typed `refusal` and, when one layer is why, its index in `refused_layer`. Needs a wheel built with the `mesh` feature; another raises `feature-disabled`. |
 | `model.product_curves(ids: Optional[Iterable[int]] = None, representation: str = 'Plan') -> List[ProductCurves]` | Each product's curves as polylines from the reference backend (#458), for `ids` or every product with a shape. `representation` is `"Plan"` (the best drawing curves: `Plan`, `Annotation`, `FootPrint`, then `Axis`, preferring a `PLAN_VIEW` context), or `"Axis"`, `"FootPrint"`, `"Annotation"`, `"Body"`, `"Surface"` or `"Reference"`; another name raises `invalid-value`. A product whose curves cannot be compiled carries a typed `refusal`: a curve the reference compiler has no certified polyline for (an implicit curve, an offset of an offset) is `unsupported`; trimmed, composite, offset and intrinsic curves compile (#506). Text literals and annotation fill areas beside the curves (a dimension's value) are listed in `skipped`, not refused (#512). Needs a wheel built with the `mesh` feature. |
 | `model.systems() -> Systems` | Every system with its members and served structures, and the memberships the reader could not honour. |

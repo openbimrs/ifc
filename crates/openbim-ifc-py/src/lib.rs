@@ -22,6 +22,7 @@ mod reports;
 mod resources;
 mod schedule;
 mod schema_info;
+mod sections;
 mod structural;
 mod styles;
 mod tools;
@@ -64,6 +65,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     units::register(module)?;
     schema_info::register(module)?;
     alignments::register(module)?;
+    sections::register(module)?;
     tools::register(module)?;
     styles::register(module)?;
     structural::register(module)?;

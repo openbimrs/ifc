@@ -30,6 +30,7 @@ mod removal;
 mod resources;
 mod schedule;
 mod schema_info;
+mod sections;
 mod selector;
 mod structural;
 mod styles;

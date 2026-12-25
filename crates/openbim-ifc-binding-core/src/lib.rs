@@ -144,6 +144,7 @@ pub use geometry::graph::{
 };
 pub use geometry::layers::{LayerMesh, ProductLayers};
 pub use geometry::measures::{Measured, ProductMeasures};
+pub use geometry::sections::{ProductSection, SectionPlane, SectionRegion};
 pub use geometry::{
     GeometryRefusal, ProductMesh, ProductPlacement, SelectedRepresentation, SurfaceColour,
 };

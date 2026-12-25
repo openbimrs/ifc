@@ -773,6 +773,37 @@ product stands on. A shape the file does not declare a solid has no volume;
 `undeclaredVolume` says what it encloses when its triangles happen to close. These
 are not the `Qto_*` quantities the file states.
 
+`productSections(plane, ids?, net?)` cuts Bodies by a plane, for floor plans and
+cross-sections ([#513](https://github.com/openbimrs/ifc/issues/513)), from the
+same `@openbim/ifc/mesh` entry:
+
+<!-- SNIPPET:js-geometry-sections -->
+
+```js
+const model = IfcModel.parse(bytes);
+// A floor plan: every Body, less its openings, cut 1 m above the floor.
+const floor = 3;
+for (const product of model.productSections({ elevation: floor + 1 }, undefined, true)) {
+  for (const { item, outer, holes } of product.regions) {
+    // Rings of [x, y] in metres; `item` leads to the style or material.
+    console.log(product.typeName, item, outer.length, holes.length);
+  }
+}
+// A cross-section looks along any other normal.
+const [wall] = model.productSections(
+  { origin: [512002, 5403001, 3], normal: [1, 0, 0], xAxis: [0, 1, 0] },
+  [36n],
+);
+```
+
+<!-- /SNIPPET -->
+
+A cut shows where a solid has material on both sides of the plane, so a face
+that lies in it is not cut. Curved surfaces are cut within a millimetre. Regions
+of different items may overlap where the items do. An item whose faces close
+although the file does not declare it a solid is cut and listed in `undeclared`; one
+whose faces do not close refuses the product.
+
 `crates/openbim-ifc-wasm/examples/viewer/` draws a file's meshes with
 plain WebGL2 and no build step beyond the module. Its `viewer.mjs` imports
 `@openbim/ifc/mesh/web`, and the page's import map says where that is:
@@ -1525,6 +1556,7 @@ class, interface and type the package's `.d.ts` declares.
 | `model.workingDays(calendar: bigint, from: string, to: string): WorkingDay[]` | yes | The days from `from` to `to` (`YYYY-MM-DD`, both included) that the `IfcWorkCalendar` `calendar` works, with their hours. Refused with `unsupported` for a recurrence by count, which the standard does not define, and `invalid-model` for a calendar that contradicts itself or states no working times. |
 | `model.offsetWorkingDays(calendar: bigint, date: string, days: number): string` | yes | The `days`-th working day after `date`, before it when negative. Refused with `out-of-range` when 100 years go by without another one. |
 | `model.criticalPath(start: string, schedule: bigint \| undefined): CriticalPath` | yes | Early and late dates, float and the critical path of the tasks of `schedule`, or of every task, when work can begin on `start`. Everything is planned in whole days, from the tasks' durations, their calendars and the sequences; dates the file states are not constraints. A calendar assigned to a schedule counts only when that schedule is named: without it, a task that has none of its own works every day. Refused with `invalid-model`, naming the task or sequence, for one that cannot be planned: a loop, no duration, or one that is not whole days. |
+| `model.productSections(plane: SectionPlane, ids: bigint[] \| BigUint64Array \| undefined, net: boolean \| undefined): ProductSection[]` | yes | Bodies cut by a plane (#513), for floor plans and cross-sections: each product's `regions` as closed outlines with holes, in the plane's own coordinates and metres, for `ids` or, without, every product with a shape. `net` leaves out the openings. Curved surfaces are cut within a millimetre; a face that lies in the plane is not cut. A plane without two directions throws `invalid-value`. Opt-in with the meshes: import `@openbim/ifc/mesh`. |
 | `model.select(query: string, base: bigint[] \| BigUint64Array \| undefined): bigint[]` | yes | The ids selector `query` selects, ascending (#464); with `base`, from those entities alone. |
 | `model.getValue(id: bigint, path: string): IfcSelectedValue` | yes | The value `path` reads from entity `id`: `"type.Name"`, `"Pset_WallCommon.FireRating"`, `"materials.Name"`, `"occurrences.count"`. |
 | `model.setValue(id: bigint, path: string, value: IfcValue \| IfcPlainValue): void` | yes | Write `value` at `path` of entity `id` as one checked transaction: an attribute coerced as `setAttributeByName` coerces a plain value, or a property from a typed value, or a plain one when the property already states its type. A refused write changes nothing. |

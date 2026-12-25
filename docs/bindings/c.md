@@ -705,6 +705,47 @@ product stands on. A shape the file does not declare a solid has no volume;
 `undeclared volume` says what it encloses when its triangles happen to close. These
 are not the `Qto_*` quantities the file states.
 
+`openbim_ifc_v0_1_model_product_sections(model, plane, ids, id_count, flags, ...)`
+cuts Bodies by a plane, for floor plans and cross-sections
+([#513](https://github.com/openbimrs/ifc/issues/513)), from the same `mesh`
+feature. The plane is nine numbers: a point, the normal and the x axis of the
+outlines. The tape has a `ProductSection` record per product:
+
+<!-- SNIPPET:c-geometry-sections -->
+
+```c
+/* A floor plan 1 m above the floor: a point, the normal, the x axis. In a
+ * library built with the `mesh` feature. */
+const double plane[9] = {0, 0, 1, 0, 0, 1, 1, 0, 0};
+size_t products = 0, node_count = 0, string_len = 0;
+openbim_ifc_v0_1_model_product_sections(model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET,
+                                        &products, NULL, 0, &node_count, NULL, 0,
+                                        &string_len);
+OpenbimIfcValueNode *nodes = calloc(node_count + 1, sizeof *nodes);
+uint8_t *strings = malloc(string_len + 1);
+if (openbim_ifc_v0_1_model_product_sections(
+        model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET, &products, nodes, node_count,
+        &node_count, strings, string_len, &string_len) == OPENBIM_IFC_STATUS_OK) {
+  /* Depth first: the list, the first ProductSection (id, global id, type
+   * name, regions, ...), then its first region (item, outline, holes). */
+  if (nodes[5].child_count > 0) {
+    corners = nodes[8].child_count; /* each a list of x and y */
+    printf("#%lld: %zu corners, from %.1f, %.1f\n", (long long)nodes[7].int_value, corners,
+           nodes[10].real_value, nodes[11].real_value);
+  }
+}
+free(strings);
+free(nodes);
+```
+
+<!-- /SNIPPET -->
+
+A cut shows where a solid has material on both sides of the plane, so a face
+that lies in it is not cut. Curved surfaces are cut within a millimetre. Regions
+of different items may overlap where the items do. An item whose faces close
+although the file does not declare it a solid is cut and listed in the list after the openings; one
+whose faces do not close refuses the product.
+
 The exact neutral representation
 ([#367](https://github.com/openbimrs/ifc/issues/367)) is each product's
 Body as Axiolid's geometry graph, serialised in Axiolid's versioned wire

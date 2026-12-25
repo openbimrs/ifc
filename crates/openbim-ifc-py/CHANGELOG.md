@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#818)
+
+- `IfcModel.product_sections` with `SectionPlane`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
+
+Semver: minor (additive).
+
 ### Changed (#743)
 
 - A removal report lists the first 32 users of a kept entity instead of all, and counts them all: `KeptEntity.user_count`.

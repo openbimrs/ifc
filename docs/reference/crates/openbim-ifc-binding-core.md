@@ -52,7 +52,7 @@ view of `openbim-ifc`; if a binding needs more, the facade grows first.
 | `ifcxml` | yes | `openbim-ifc/ifcxml` |
 | `js-random` |  | `openbim-ifc/js-random` |
 | `material` | yes | `openbim-ifc/material` |
-| `mesh` |  | `placements`, `openbim-ifc/mesh`, `openbim-ifc/measure` |
+| `mesh` |  | `placements`, `openbim-ifc/mesh`, `openbim-ifc/measure`, `openbim-ifc/section` |
 | `placements` | yes | `openbim-ifc/geometry-select` |
 | `plan-exchange` | yes | `openbim-ifc/plan-exchange` |
 | `properties` | yes | `openbim-ifc/properties` |

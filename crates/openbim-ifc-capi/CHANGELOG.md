@@ -8,6 +8,12 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+### Added (#818)
+
+- `openbim_ifc_v0_1_model_product_sections`: Bodies cut by a plane, for floor plans and cross-sections, as closed outlines with holes per representation item. With the `mesh` feature.
+
+Semver: minor (additive).
+
 ### Changed (#743)
 
 - A removal report lists the first 32 users of a kept entity instead of all, and counts them all: an `INTEGER` at the end of the `KeptEntity` record.

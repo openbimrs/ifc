@@ -541,6 +541,33 @@ product stands on. A shape the file does not declare a solid has no volume;
 `UndeclaredVolume` says what it encloses when its triangles happen to close. These
 are not the `Qto_*` quantities the file states.
 
+`ProductSections(plane, ids, net)` cuts Bodies by a plane, for floor plans and
+cross-sections ([#513](https://github.com/openbimrs/ifc/issues/513)), from the
+same `mesh` feature:
+
+<!-- SNIPPET:dotnet-geometry-sections -->
+
+```csharp
+// A floor plan: every Body, less its openings, cut 1 m above the floor.
+var plan = SectionPlane.Horizontal(elevation: 1.0);
+foreach (var product in model.ProductSections(plan, net: true))
+{
+    foreach (var region in product.Regions)
+    {
+        // Rings of (x, y) in metres; Item leads to the style or material.
+        Console.WriteLine($"{product.TypeName} #{region.Item}: {region.Outer.Count} corners");
+    }
+}
+```
+
+<!-- /SNIPPET -->
+
+A cut shows where a solid has material on both sides of the plane, so a face
+that lies in it is not cut. Curved surfaces are cut within a millimetre. Regions
+of different items may overlap where the items do. An item whose faces close
+although the file does not declare it a solid is cut and listed in `Undeclared`; one
+whose faces do not close refuses the product.
+
 `ProductGeometry(ids, encoding)` returns each product's Body as Axiolid's
 neutral geometry graph ([#367](https://github.com/openbimrs/ifc/issues/367)),
 exact, for your own kernel: a `ProductGraph` per product, its
@@ -940,6 +967,7 @@ and `MeshedProduct` included, from its XML documentation comments.
 | `IReadOnlyList<UnreachableProduct> UnreachableProducts()` | Products no viewer will draw, with a stable reason, in id order. |
 | `IReadOnlyList<ProductPlacement> ProductPlacements(IReadOnlyList<ulong>? ids = null)` | Each product's world placement (a column-major 4x4 in metres) and the Body representation a viewer draws, for `ids` or, when null, every product with a shape, in id order (#328). |
 | `IReadOnlyList<ProductMeasures> ProductMeasures(IReadOnlyList<ulong>? ids = null, bool net = false)` | What each product's Body measures (#470): volume, surface area, the area seen from above and the world bounds, in metres, for `ids` or, when null, every product with a shape, in id order; `net` leaves out the openings. |
+| `IReadOnlyList<ProductSection> ProductSections(SectionPlane plane, IReadOnlyList<ulong>? ids = null, bool net = false)` | Bodies cut by `plane` (#513), for floor plans and cross-sections: closed outlines with holes in the plane's own coordinates, metres, for `ids` or, when null, every product with a shape, in id order; `net` leaves out the openings. |
 | `IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)` | Each product's Body as Axiolid's neutral geometry graph (#367), for `ids` or, when null, every product with a shape, in id order, encoded as `encoding` in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface). |
 | `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids = null)` | Each product's Body as triangles from the reference backend, for `ids` or, when null, every product with a shape, in id order (#328). |
 | `IReadOnlyList<MeshedProduct> ProductMeshes(IReadOnlyList<ulong>? ids, string representation)` | The surfaces and solids of each product's `representation` as one mesh (#458): `Body` as `ProductMeshes(IReadOnlyList{ulong})`, or `Surface`, `Plan`, `Axis`, `FootPrint`, `Annotation`, `Reference`. |

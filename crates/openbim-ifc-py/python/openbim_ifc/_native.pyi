@@ -210,6 +210,14 @@ class NativeModel:
     @staticmethod
     def handle(index: int) -> int: ...
     def dangling_references(self) -> List[Tuple[int, int]]: ...
+def product_sections(
+    model: NativeModel,
+    origin: Tuple[float, float, float],
+    normal: Tuple[float, float, float],
+    x_axis: Tuple[float, float, float],
+    ids: Optional[List[int]] = ...,
+    net: bool = ...,
+) -> List[Dict[str, Any]]: ...
 def run_tool(
     model: NativeModel,
     name: str,

@@ -348,6 +348,37 @@ public sealed unsafe class IfcModel : IDisposable
         }).One());
     }
 
+    /// <summary>Bodies cut by <paramref name="plane"/> (#513), for floor plans and cross-sections: closed outlines with holes in the plane's own coordinates, metres, for <paramref name="ids"/> or, when null, every product with a shape, in id order; <paramref name="net"/> leaves out the openings.</summary>
+    /// <remarks>Curved surfaces are cut within a millimetre; a face that lies in the plane is not cut. A product that cannot be cut is a record with a typed <see cref="OpenBim.Ifc.ProductSection.Refusal"/>, not an exception. A plane without two directions throws <see cref="IfcException"/> with code <c>invalid-value</c>. Needs a native library built with the <c>mesh</c> feature; the packaged one throws <c>feature-disabled</c>.</remarks>
+    public IReadOnlyList<ProductSection> ProductSections(SectionPlane plane, IReadOnlyList<ulong>? ids = null, bool net = false)
+    {
+        if (plane is null)
+        {
+            throw new ArgumentNullException(nameof(plane));
+        }
+        var numbers = plane.Origin.Concat(plane.Normal).Concat(plane.XAxis).ToArray();
+        if (plane.Origin.Count != 3 || plane.Normal.Count != 3 || plane.XAxis.Count != 3)
+        {
+            throw new ArgumentException("Origin, normal and x axis have three numbers each.", nameof(plane));
+        }
+        var selection = ids?.ToArray();
+        if (selection is { Length: 0 })
+        {
+            return Array.Empty<ProductSection>();
+        }
+        using var lease = handle.Acquire();
+        var m = lease.Model;
+        return RecordDecoder.DecodeList<ProductSection>(Tape(m, (n, nc, nr, s, sc, sr) =>
+        {
+            nuint count;
+            fixed (double* at = numbers)
+            fixed (ulong* p = selection)
+            {
+                return NativeMethods.openbim_ifc_v0_1_model_product_sections(m, at, p, (nuint)(selection?.Length ?? 0), net ? 1u : 0u, &count, n, nc, nr, s, sc, sr);
+            }
+        }).One());
+    }
+
     /// <summary>Each product's Body as Axiolid's neutral geometry graph (#367), for <paramref name="ids"/> or, when null, every product with a shape, in id order, encoded as <paramref name="encoding"/> in Axiolid's wire format (1.0; 1.1 when a station carries a seam-snapping window, 1.2 when a run's sections do, 1.3 when an offset run continues to a basis end the kernel measures, 1.4 when a polygonal bounded half-space clips, 1.5 when a graph holds a ruled surface).</summary>
     /// <remarks>Exact (extrusions, sweeps, B-splines, unevaluated booleans), in world coordinates, metres, for a host's own kernel. A product that cannot be lowered has a typed <see cref="OpenBim.Ifc.ProductGeometry.Refusal"/>. Needs a native library built with the <c>graph</c> feature; the packaged one throws <see cref="IfcException"/> with code <c>feature-disabled</c>.</remarks>
     public IReadOnlyList<ProductGraph> ProductGeometry(IReadOnlyList<ulong>? ids = null, GeometryEncoding encoding = GeometryEncoding.Json)
