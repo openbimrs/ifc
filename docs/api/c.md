@@ -1893,7 +1893,8 @@ included) that nothing references. `flags`:
 The answer is a `RemovalReport` tape: removed (`LIST` of
 `RemovedEntity`: id `REF`, type name `TEXT`), kept (`LIST` of
 `KeptEntity`: id, type name, reason `TEXT` -- `shared`,
-`related-object`, `definition`, `protected` -- users `LIST` of `REF`),
+`related-object`, `definition`, `protected` -- users `LIST` of `REF`,
+the first 32 by id, and the `INTEGER` count of all),
 detached and rebased (`LIST`s of `REF`), applied (`BOOL`, false for a
 dry run). A size query or a short buffer plans the removal and answers
 `BufferTooSmall` without applying it.
@@ -1934,7 +1935,8 @@ end -- keeping what is shared, as one checked transaction. `flags`:
 The answer is a `RemovalReport` tape: removed (`LIST` of
 `RemovedEntity`: id `REF`, type name `TEXT`), kept (`LIST` of
 `KeptEntity`: id, type name, reason `TEXT` -- `shared`,
-`related-object`, `definition`, `protected` -- users `LIST` of `REF`),
+`related-object`, `definition`, `protected` -- users `LIST` of `REF`,
+the first 32 by id, and the `INTEGER` count of all),
 detached and rebased (`LIST`s of `REF`), applied (`BOOL`, false for a
 dry run). A size query or a short buffer plans the removal and answers
 `BufferTooSmall` without applying it.

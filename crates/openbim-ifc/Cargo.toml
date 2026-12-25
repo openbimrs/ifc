@@ -43,6 +43,7 @@ mesh = "Triangle meshes per product (`product_meshes`, `product_meshes_for` a re
 colour = "The surface colour of each product's Body (`product_colours`): the item's styled item, its styled presentation layer, else its material's styled representation (layer, profile and constituent sets resolved per item), with the source and a typed refusal; and what decides it, a material also while unstyled (`ColourResolver::product_decider`). Kernel-free."
 geometry-select = "Representation selection only: contexts, plan/body choice, placements and units, with no geometry kernel."
 measure = "Volume, surface area, footprint area and bounds per product (`product_measures`), gross or net of openings, each measure with its source (exact boundary or triangles) and certified deviation. Opt-in; `mesh` with Axiolid's measurement."
+section = "Bodies cut by a plane (`product_sections`), gross or net of openings, as closed outlines with holes per representation item: floor plans and cross-sections. Opt-in; `mesh` with Axiolid's plane section."
 material = "Material views (`ifc-material`): layer sets, profile sets, constituents, usage; together with `geometry-select`, each layered wall's, slab's or plate's material layer bounds in its object frame (`material_layer_bounds`), and with `mesh` its Body split into one mesh per layer (`material_layer_meshes`)."
 material-templates = "Material views together with the property template catalogue."
 property-catalog = "The PSD/QTO template catalogue (`ifc-template-catalog`), every edition embedded."
@@ -265,6 +266,8 @@ mesh = ["geometry", "ifc-geometry?/compile-reference-backend", "colour"]
 # Volume, areas and bounds per product (#470): `mesh` plus Axiolid's
 # measurement.
 measure = ["mesh", "ifc-geometry?/measure"]
+# Bodies cut by a plane (#513).
+section = ["mesh", "ifc-geometry?/section"]
 # The surface colour of each product's Body (#449, `product_colours`): the
 # item's styled item, its styled presentation layer, else its material's
 # styled representation. Joins `style`, `material` and `geometry-select`;
@@ -315,7 +318,7 @@ domains = [
     "author",
     "spatial",
 ]
-full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "georef", "alignment", "plan-exchange", "recipe", "generate", "alignment-design", "costing", "doctor", "cobie", "cost-sheet", "js-random", "validate-express"]
+full = ["codecs", "zip", "schema", "domains", "selector", "sheet-xlsx", "property-catalog", "material-templates", "geometry", "geometry-wire", "mesh", "measure", "section", "georef", "alignment", "plan-exchange", "recipe", "generate", "alignment-design", "costing", "doctor", "cobie", "cost-sheet", "js-random", "validate-express"]
 
 [dev-dependencies]
 # `Schema::from_express` for the documented authoring example; production

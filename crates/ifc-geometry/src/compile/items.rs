@@ -3,10 +3,11 @@
 
 use axiolid_contracts::ExecutionOptions;
 use axiolid_mesh_compile_contract::MeshCompiler;
-use axiolid_model::GeometryNode;
+use axiolid_model::{GeometryNode, NodeId};
 use ifc_model::{EntityId, Model};
 
 use super::finest::Finest;
+use super::output::holds_curve;
 use super::{refused, MeshClosure, Tolerance, TriMesh};
 use crate::error::{GeometryError, GeometryResult};
 use crate::lower::items::lower_product_leaves;
@@ -98,11 +99,38 @@ pub fn compile_product_item_meshes_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<Vec<ItemMesh>>> {
+    gross_items(backend, model, product, Curves::Refuse, tolerance)
+}
+
+/// What to do with a leaf that is a curve and has no mesh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Curves {
+    /// Refuse the product, as the stated functions do.
+    Refuse,
+    /// Leave it out: a caller that wants areas or volumes has no use for it.
+    #[cfg(feature = "section")]
+    LeaveOut,
+}
+
+impl Curves {
+    fn keeps(self, session: &LoweringSession<'_>, leaf: NodeId) -> bool {
+        self == Self::Refuse || !holds_curve(session, leaf, 0)
+    }
+}
+
+pub(super) fn gross_items<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    curves: Curves,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<Vec<ItemMesh>>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(leaves) = lower_product_leaves(&mut session, product)? else {
+    let Some(mut leaves) = lower_product_leaves(&mut session, product)? else {
         return Ok(None);
     };
+    leaves.retain(|leaf| curves.keeps(&session, leaf.root));
     if leaves.is_empty() {
         return Ok(Some(Vec::new()));
     }
@@ -205,11 +233,24 @@ pub fn compile_product_item_meshes_net_with<B: MeshCompiler>(
     options: NetOptions,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ItemNetMeshes>> {
+    net_items(backend, model, product, options, Curves::Refuse, tolerance)
+}
+
+pub(super) fn net_items<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    options: NetOptions,
+    curves: Curves,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ItemNetMeshes>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(net) = lower_product_net_leaves(&mut session, product, options)? else {
+    let Some(mut net) = lower_product_net_leaves(&mut session, product, options)? else {
         return Ok(None);
     };
+    net.leaves
+        .retain(|leaf| curves.keeps(&session, leaf.root()));
     let mut items = Vec::with_capacity(net.leaves.len());
     if !net.leaves.is_empty() {
         let mut roots: Vec<_> = net.leaves.iter().map(|leaf| leaf.root()).collect();

@@ -1089,6 +1089,7 @@ dependencies = [
  "axiolid-mesh-boolean-boolmesh",
  "axiolid-mesh-compile",
  "axiolid-mesh-compile-contract",
+ "axiolid-mesh-section-contract",
  "axiolid-model",
  "axiolid-overlay",
  "axiolid-predicates",

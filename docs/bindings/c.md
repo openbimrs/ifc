@@ -971,7 +971,7 @@ its one flag.
 product, or a type object, with everything it solely owns, as one checked
 transaction, and answers a `RemovalReport` tape: removed (`LIST` of
 `RemovedEntity`: id, type name), kept (`LIST` of `KeptEntity`: id, type
-name, reason, users), detached, rebased (`LIST`s of `REF`) and applied
+name, reason, the first 32 users, count of all), detached, rebased (`LIST`s of `REF`) and applied
 (`BOOL`). `OPENBIM_IFC_REMOVE_DRY_RUN` only reports. The buffer protocol
 never applies a removal it cannot report: a size query or a short buffer
 plans it, answers `BUFFER_TOO_SMALL` with the sizes and leaves the model
@@ -986,7 +986,8 @@ the property and quantity sets only it is defined by with their
 properties, its material usage (not the material definitions), its
 openings (each with the same cascade), its ports, and every relationship
 left without an end. It keeps, and reports with a reason, what other
-entities still use (`shared`, with the users: a property set another wall
+entities still use (`shared`, with the first 32 users and the
+number of all: a property set another wall
 uses, a door type's representation maps, a style or point used elsewhere),
 objects of their own (`related-object`: the type, the container, the
 fillings of a removed opening) and definitions it never deletes

@@ -504,6 +504,8 @@ fn ifc_crates_never_depend_on_geometry_execution_crates() {
                 "axiolid-mesh-boolean-boolmesh",
                 "axiolid-mesh-compile",
                 "axiolid-mesh-compile-contract",
+                // Behind `section`, which enables `compile` (#513).
+                "axiolid-mesh-section-contract",
             ]
         } else {
             &[]

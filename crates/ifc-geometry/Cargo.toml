@@ -93,6 +93,14 @@ measure = [
     "dep:axiolid-project",
 ]
 
+# A Body cut by a plane (#513): the reference backend with Axiolid's plane
+# section of a mesh. Both crates are in its graph already.
+section = [
+    "compile-reference-backend",
+    "dep:axiolid-mesh-section-contract",
+    "dep:axiolid-reference",
+]
+
 [dependencies]
 ifc-model.workspace = true
 # No default features: the release features above choose the tables (#306).
@@ -122,6 +130,8 @@ axiolid-surface = { workspace = true, optional = true }
 axiolid-contracts = { workspace = true, optional = true }
 axiolid-mesh-compile = { workspace = true, optional = true }
 axiolid-mesh-compile-contract = { workspace = true, optional = true }
+axiolid-mesh-section-contract = { workspace = true, optional = true }
+axiolid-reference = { workspace = true, optional = true }
 axiolid-mesh-boolean-boolmesh = { workspace = true, optional = true }
 # Version floor only (>= 0.3.18, set in the workspace): the reference
 # compiler above depends on it; 0.3.0 cuts offset half-space clips in the

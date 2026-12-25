@@ -642,7 +642,7 @@ fn is_curve(session: &LoweringSession<'_>, node: NodeId) -> bool {
 }
 
 /// Whether a curve lies anywhere under `node`.
-fn holds_curve(session: &LoweringSession<'_>, node: NodeId, depth: usize) -> bool {
+pub(super) fn holds_curve(session: &LoweringSession<'_>, node: NodeId, depth: usize) -> bool {
     if depth > MAX_DEPTH {
         return false;
     }

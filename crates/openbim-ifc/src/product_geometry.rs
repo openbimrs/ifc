@@ -32,6 +32,7 @@ mod layer_meshes;
 mod layers;
 mod measures;
 mod mesh;
+mod sections;
 #[cfg(feature = "colour")]
 pub use colour::{
     product_colours, ColourDecider, ColourError, ColourResolver, ColourSource, SurfaceColour,
@@ -64,6 +65,8 @@ pub use mesh::{
     product_meshes, product_meshes_for, product_meshes_in_contexts, product_meshes_with, LayerBody,
     ProductMesh, ProductMeshOptions,
 };
+#[cfg(feature = "section")]
+pub use sections::{product_sections, ProductSection, SectionPlane, SectionRegion};
 
 /// One product's world placement and selected Body representation.
 #[derive(Debug, Clone, PartialEq)]

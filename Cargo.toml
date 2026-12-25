@@ -230,6 +230,8 @@ axiolid-contracts = { version = "0.3.1" }
 # rings and crossing cylinders (axiolid/kernel#563).
 axiolid-mesh-compile = { version = "0.3.69" }
 axiolid-mesh-compile-contract = { version = "0.3.4" }
+# A mesh cut by a plane (#513), implemented in `axiolid-reference`.
+axiolid-mesh-section-contract = { version = "0.3.11" }
 # 0.3.5: batch booleans keep their memory budget (axiolid/kernel#259).
 # 0.3.6: a boolean whose result outgrows its operands keeps its memory
 # budget (axiolid/kernel#308); the release `axiolid-mesh-compile` 0.3.25 is

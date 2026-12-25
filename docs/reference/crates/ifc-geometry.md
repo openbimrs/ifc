@@ -34,6 +34,7 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 | `ifc4x3` | yes | `ifc-schema/ifc4x3`, `ifc-units/ifc4x3` |
 | `lowering` | yes | `dep:ifc-alignment`, `dep:axiolid-core`, `dep:axiolid-curve`, `dep:axiolid-mesh`, `dep:axiolid-model`, `dep:axiolid-topology`, `dep:axiolid-primitive`, `dep:axiolid-profile`, `dep:axiolid-surface` |
 | `measure` |  | `compile-reference-backend`, `dep:axiolid-measure`, `dep:axiolid-overlay`, `dep:axiolid-project` |
+| `section` |  | `compile-reference-backend`, `dep:axiolid-mesh-section-contract`, `dep:axiolid-reference` |
 | `wire` |  | `lowering`, `axiolid-model/serde` |
 
 ## Depends on

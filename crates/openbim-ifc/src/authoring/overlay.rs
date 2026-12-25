@@ -48,6 +48,9 @@ pub(super) struct Overlay<'m> {
     /// Per record and slot, the references its list holds, read on the first
     /// membership question and dropped when the record is rewritten.
     lists: HashMap<EntityId, HashMap<usize, HashSet<EntityId>>>,
+    /// The records created, rewritten or removed, in that order; one appears
+    /// once per change.
+    rewritten: Vec<EntityId>,
 }
 
 impl<'m> Overlay<'m> {
@@ -62,6 +65,7 @@ impl<'m> Overlay<'m> {
             created_by_type: HashMap::new(),
             retyped: HashMap::new(),
             lists: HashMap::new(),
+            rewritten: Vec::new(),
         }
     }
 
@@ -88,6 +92,7 @@ impl<'m> Overlay<'m> {
     }
 
     pub(super) fn create(&mut self, id: EntityId, entity: Entity) {
+        self.rewritten.push(id);
         self.lists.remove(&id);
         if let Some(old) = self.created.remove(&id) {
             self.unlink(id, &old);
@@ -103,6 +108,7 @@ impl<'m> Overlay<'m> {
 
     /// Replace an entity the batch created or the base holds.
     pub(super) fn replace(&mut self, id: EntityId, entity: Entity) {
+        self.rewritten.push(id);
         self.lists.remove(&id);
         if self.created.contains_key(&id) {
             let old = self.created.remove(&id).expect("checked");
@@ -133,6 +139,7 @@ impl<'m> Overlay<'m> {
     }
 
     pub(super) fn remove(&mut self, id: EntityId) {
+        self.rewritten.push(id);
         self.lists.remove(&id);
         if let Some(old) = self.created.remove(&id) {
             self.unlink(id, &old);
@@ -177,6 +184,7 @@ impl<'m> Overlay<'m> {
                 self.replace(id, entity);
             }
         }
+        self.rewritten.push(id);
         let held = self.lists.entry(id).or_default().remove(&slot);
         let record = match self.created.get_mut(&id) {
             Some(record) => record,
@@ -290,6 +298,26 @@ impl<'m> Overlay<'m> {
             )
             .chain(self.retyped.get(type_name).into_iter().flatten().copied())
             .collect()
+    }
+
+    /// The records created, rewritten or removed so far, in order.
+    pub(super) fn rewritten(&self) -> &[EntityId] {
+        &self.rewritten
+    }
+
+    /// Whether `by`, one of [`Self::rewritten`], references `target` now.
+    pub(super) fn rewritten_refers(&self, by: EntityId, target: EntityId) -> bool {
+        by != target
+            && self
+                .batch_referrers
+                .get(&target)
+                .is_some_and(|holders| holders.contains(&by))
+    }
+
+    /// No fewer than [`Self::referrers`] finds, without looking at them.
+    pub(super) fn referrers_at_most(&self, target: EntityId) -> usize {
+        self.base.reverse_index().referrers(target).len()
+            + self.batch_referrers.get(&target).map_or(0, BTreeSet::len)
     }
 
     /// Every entity holding a reference to `target`, in id order: the base
