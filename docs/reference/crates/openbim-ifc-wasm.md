@@ -11,7 +11,7 @@ WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from J
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.17.0 (2026-12-25) |
+| Latest release | 0.17.1 (2026-12-25) |
 | Registries | [npm `@openbim/ifc`](https://www.npmjs.com/package/@openbim/ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_wasm/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-wasm/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-wasm) |
@@ -83,105 +83,12 @@ suites here cover only the JS conversion itself.
 
 ## Changes
 
-Latest release, 0.17.0 (2026-12-25):
+Latest release, 0.17.1 (2026-12-25):
 
-### Added (#801)
+### Fixed (#812)
 
-- `exportTable` and `importTable` with `format: "xlsx"` in the `@openbim/ifc/mesh` entry.
+- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
 
-### Fixed (#801)
-
-- A build with `sheet-xlsx` crashed when it wrote a workbook.
-
-Semver: minor (additive).
-
-### Added (#801)
-
-- `IfcModel.runTool` and `runToolWith`, in the `@openbim/ifc/mesh` entry: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.entityInfo`, `typeInfo` and `referencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.styles`, feature `styles`, on by default: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.structuralAnalysis`, feature `structural`, on by default: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.resources` and `inventories`, feature `resources`, on by default: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.approvals`, `constraints` and `controls`, feature `governance`, on by default: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `IfcModel.schedule`, `workingDays`, `offsetWorkingDays` and `criticalPath`, feature `schedule`, on by default: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
-
-- `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
-
-- `IfcModel.patchFrom` and `applyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
-
-Semver: minor (additive).
-
-### Added (#700)
-
-- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
-
-Semver: minor (additive).
-
-### Changed (#535)
-
-- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
-
-Semver: minor (more findings).
-
-### Added (#457)
-
-- `productMeshes` takes `contexts`, the representation contexts to mesh from.
-
-### Added (#470)
-
-- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product. It adds 1.2 MB (0.43 MB gzip) to that entry; the default entry is unchanged.
-
-### Changed (breaking) (#574)
-
-- The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.
-
-### Added (#637, #639, #721)
-
-- `author` operations `reassignClass` and `removeRelationship`.
-- `setProperties(edits, { si: true })` and `setProperty(..., setType, { si: true })` read numbers in SI.
-
-Semver: minor (0.x breaking).
+Semver: patch.
 
 Full history: [`crates/openbim-ifc-wasm/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-wasm/CHANGELOG.md)

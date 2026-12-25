@@ -433,7 +433,7 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
-        run: cargo build --release --locked -p openbim-ifc-cli --target "$TARGET"
+        run: cargo build --release --locked -p openbim-ifc-cli --features mesh --target "$TARGET"
       - name: Smoke-test the binary
         shell: bash
         env:
@@ -444,6 +444,8 @@ jobs:
           "$bin" --version
           "$bin" validate test/fixtures/synthetic-bindings/binding_geometry.ifc
           "$bin" info test/fixtures/synthetic-properties/synthetic_properties.ifc
+          "$bin" export test/fixtures/synthetic-bindings/binding_geometry.ifc smoke.glb --include IfcWall
+          [ -s smoke.glb ]
       - name: Pack
         shell: bash
         env:

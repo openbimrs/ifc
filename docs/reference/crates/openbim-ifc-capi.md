@@ -11,8 +11,8 @@ Versioned, memory-safe C ABI for openbim-ifc: read, edit and write IFC STEP file
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.1.22 (2026-12-25) |
-| Registries | [GitHub release `openbim_ifc`](https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.22) |
+| Latest release | 0.1.23 (2026-12-25) |
+| Registries | [GitHub release `openbim_ifc`](https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-capi-v0.1.23) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_capi/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-capi/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-capi) |
 
@@ -67,85 +67,12 @@ than altering a `v0_1_` one.
 
 ## Changes
 
-Latest release, 0.1.22 (2026-12-25):
+Latest release, 0.1.23 (2026-12-25):
 
-### Added (#801)
+### Fixed (#812)
 
-- `openbim_ifc_v0_1_model_run_tool` and `openbim_ifc_v0_1_tool_outcome_report`, `_file` and `_destroy`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
+- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
 
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_entity_info`, `openbim_ifc_v0_1_model_type_info` and `openbim_ifc_v0_1_entity_referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_resources` and `_model_inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_approvals`, `_model_constraints` and `_model_controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
-
-Semver: minor (additive).
-
-### Added (#491)
-
-- `openbim_ifc_v0_1_model_schedule`, `_model_working_days`, `_model_offset_working_days` and `_model_critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
-
-- `openbim_ifc_v0_1_model_author` operations `REMOVE_PRODUCTS`, `NEST`, `REORDER_NESTING`, `ADD_MEMBERS`, `SURVEY_POINT` and `PLACE_PRODUCT`.
-
-- `openbim_ifc_v0_1_model_patch_from` and `openbim_ifc_v0_1_model_apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
-
-Semver: minor (additive).
-
-### Added (#700)
-
-- `openbim_ifc_v0_1_model_product_layer_meshes` and the `openbim_ifc_v0_1_layers_*` calls: one mesh per material layer of a wall, slab or plate, gross or net of openings. Feature `mesh`.
-
-Semver: minor (additive; no `v0_1` symbol changed).
-
-### Changed (#535)
-
-- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
-
-Semver: minor (more findings).
-
-### Added (#457)
-
-- `openbim_ifc_v0_1_model_product_meshes_in`: meshes from named representation contexts. No `v0_1` symbol changed.
-
-### Added (#470)
-
-- `openbim_ifc_v0_1_model_product_measures` and `OPENBIM_IFC_MEASURE_NET` (feature `mesh`): volume, areas and bounds per product. No `v0_1` symbol changed.
-
-### Added (#637, #639, #721)
-
-- The authoring tape carries `REASSIGN_CLASS` and `REMOVE_RELATIONSHIP`.
-- The tape of `openbim_ifc_v0_1_model_set_properties` may start with a bare `ENUM SI`: its numbers are then SI values. No symbol changed.
-
-Semver: minor (additive).
+Semver: patch.
 
 Full history: [`crates/openbim-ifc-capi/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-capi/CHANGELOG.md)
