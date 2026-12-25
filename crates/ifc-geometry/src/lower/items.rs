@@ -20,8 +20,10 @@ use ifc_model::EntityId;
 
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::representation::{Representation, RepresentationPurpose};
+use crate::lower::context::place_in_world;
 use crate::lower::dispatch::lower_representation_item;
 use crate::lower::mapped::{mapped_occurrence, representation_items, KIND};
+use crate::lower::net::boolean_body::body_holds_boolean;
 use crate::lower::session::LoweringSession;
 use crate::transform::Transform;
 
@@ -37,8 +39,31 @@ pub(crate) struct LeafRoot {
 
 /// Lower each leaf item of `product`'s Body to its own root, in authored order.
 ///
-/// `Ok(None)` when the product has no Body representation or frame.
+/// `Ok(None)` when the product has no Body representation or frame. In the
+/// frame [`lower_product_representation`](super::context::lower_product_representation)
+/// lowers the Body in, each leaf of one with a boolean under its own
+/// `Instance` (#657).
 pub(crate) fn lower_product_leaves(
+    session: &mut LoweringSession<'_>,
+    product: EntityId,
+) -> GeometryResult<Option<Vec<LeafRoot>>> {
+    if !body_holds_boolean(session, product) {
+        return lower_product_leaves_in_world(session, product);
+    }
+    let Some(world) = session.frame(product, RepresentationPurpose::Body)? else {
+        return Ok(None);
+    };
+    let Some(mut leaves) = lower_product_leaves_in(session, product, Transform::identity())? else {
+        return Ok(None);
+    };
+    for leaf in &mut leaves {
+        leaf.root = place_in_world(session, leaf.root, world, leaf.item)?;
+    }
+    Ok(Some(leaves))
+}
+
+/// [`lower_product_leaves`] in world coordinates, whatever the Body holds.
+pub(crate) fn lower_product_leaves_in_world(
     session: &mut LoweringSession<'_>,
     product: EntityId,
 ) -> GeometryResult<Option<Vec<LeafRoot>>> {

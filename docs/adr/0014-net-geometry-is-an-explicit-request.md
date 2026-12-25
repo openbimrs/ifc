@@ -148,7 +148,20 @@ there is no `Instance` when that transform is the identity. Only
 `BodyKind::Csg` items select this path: an `Instance` compile adds the
 certified `PLACEMENT_ROUNDING` deviation (Exact to Within) to every placed
 body, which every other opening-less Body would pay for nothing. The gross
-entry points are unchanged; #657 covers the gross path.
+entry points were unchanged here; the amendment for #657 covers them.
+
+## Amendment (2026-12-25): a gross Body with a boolean, in its frame (#657)
+
+**The amended rule:** the gross entry points lower a Body that holds an
+`IfcBooleanResult`, an `IfcBooleanClippingResult` or an `IfcCsgSolid` as #655
+lowers it for the net ones: in the product's frame, under one `Instance` of
+its world transform. The item meshes, bounds and measures follow. Every other
+gross Body stays in world coordinates, and which shape is gross is unchanged.
+
+The lid of #655 no longer appears on the gross path with today's kernel. What
+remains is the cost: with coinciding faces a rounding error apart, the exact
+boolean behind a measure takes 6 times as long at the origin and 70 times and
+more at survey coordinates, for the same volume.
 
 ## Amendment (2026-11-03): per-layer parts are cut in the host's frame (#455)
 

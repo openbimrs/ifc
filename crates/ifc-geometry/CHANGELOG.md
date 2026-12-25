@@ -18,6 +18,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (some files are refused that were not).
 
+### Changed (#657)
+
+- `lower_product_representation` lowers a `Body` that holds a boolean, a clip or an `IfcCsgSolid` in the product's frame, under one `Instance` of its world transform, as `lower_product_net` does since #655. The gross meshes, item meshes, bounds and measures follow. Shapes are the same; measuring turned walls with cuts flush with their faces is 6 times faster at the origin and 70 times and more at survey coordinates.
+
+Semver: minor (the lowered graph has another root for these Bodies).
+
 ## [0.35.1] - 2026-12-25
 
 ### Fixed (#812)

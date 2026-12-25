@@ -18,6 +18,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor.
 
+### Changed (#657)
+
+- `product_measures` of a gross Body with a boolean or a clip is many times faster when the product is turned or far from the origin.
+
+Semver: patch.
+
 ## [0.44.1] - 2026-12-25
 
 ### Fixed (#812)

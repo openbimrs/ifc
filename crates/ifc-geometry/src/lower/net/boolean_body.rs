@@ -9,7 +9,7 @@ use crate::lower::LoweringSession;
 /// Whether an item of `product`'s selected Body is an `IfcBooleanResult`,
 /// an `IfcBooleanClippingResult` or an `IfcCsgSolid`. Any read failure
 /// answers `false`.
-pub(super) fn body_holds_boolean(session: &LoweringSession<'_>, product: EntityId) -> bool {
+pub(crate) fn body_holds_boolean(session: &LoweringSession<'_>, product: EntityId) -> bool {
     let model = session.model();
     let Ok(Some(representation)) = session.select(product, RepresentationPurpose::Body) else {
         return false;

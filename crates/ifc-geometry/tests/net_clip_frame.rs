@@ -17,7 +17,9 @@ use axiolid_mesh_boolean_boolmesh::BoolmeshBoolean;
 use axiolid_mesh_compile::ReferenceMeshCompiler;
 use axiolid_mesh_compile_contract::MeshClosure;
 use axiolid_model::{GeometryNode, SolidOperation};
-use ifc_geometry::compile::compile_product_mesh_net_with;
+use ifc_geometry::compile::{
+    compile_product_item_meshes_with, compile_product_mesh_net_with, compile_product_mesh_with,
+};
 use ifc_geometry::lower::{
     lower_product_net, product_world_transform, LoweredGeometry, LoweringSession,
 };
@@ -264,5 +266,35 @@ fn the_turned_clipped_wall_meshes_without_a_lid() {
             0,
             "{degrees} {body:?}: a lid covers the slot"
         );
+    }
+}
+
+/// The gross entry points lower such a Body the same way (#657), so their
+/// meshes, whole and per item, are the net ones to the bit.
+#[test]
+fn the_gross_mesh_of_the_turned_clipped_wall_has_no_lid() {
+    let backend = ReferenceMeshCompiler::new(BoolmeshBoolean);
+    for degrees in [0.0, 10.0, 33.0] {
+        let model = wall(AT, degrees, Body::Clip);
+        let scale = units::resolve(&model).expect("project units");
+        let world = product_world_transform(&model, &scale, WALL)
+            .expect("placed")
+            .to_geom();
+        let gross = compile_product_mesh_with(&backend, &model, WALL, Tolerance::MILLIMETRE)
+            .expect("meshes")
+            .expect("has a Body");
+        let items = compile_product_item_meshes_with(&backend, &model, WALL, Tolerance::MILLIMETRE)
+            .expect("meshes")
+            .expect("has a Body");
+        assert_eq!(items.len(), 1);
+        for mesh in [&gross, &items[0].mesh] {
+            assert_eq!(lid_triangles(mesh, world), 0, "{degrees}: a lid");
+            assert!((volume(mesh) - NET).abs() < 1e-9, "{degrees}");
+            assert!(axiolid_mesh::audit::audit_mesh(mesh, Tolerance::ZERO).is_closed_two_manifold());
+        }
+        let net = compile_product_mesh_net_with(&backend, &model, WALL, Tolerance::MILLIMETRE)
+            .expect("meshes")
+            .expect("has a Body");
+        assert_eq!(gross.positions, net.mesh.positions, "{degrees}");
     }
 }

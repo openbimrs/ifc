@@ -24,6 +24,7 @@ use crate::error::{GeometryError, GeometryResult};
 pub use crate::input::product::geometric_products;
 use crate::input::representation::{Representation, RepresentationPurpose};
 use crate::lower::dispatch::lower_representation_item;
+use crate::lower::net::{boolean_body::body_holds_boolean, place};
 use crate::lower::session::LoweringSession;
 use crate::transform::Transform;
 
@@ -43,7 +44,44 @@ pub fn lower_product_items(
 }
 
 /// Select and lower a product representation for an explicit consumer path.
+///
+/// The items are placed in world coordinates, except in a `Body` that holds a
+/// boolean, a clip or an `IfcCsgSolid`: that is lowered in the product's frame
+/// under one `Instance` of its world transform (#657). In world coordinates
+/// faces that coincide in the file end up a rounding error apart, and a cut
+/// flush with a turned wall kept a lid.
 pub fn lower_product_representation(
+    session: &mut LoweringSession<'_>,
+    product: EntityId,
+    purpose: RepresentationPurpose,
+) -> GeometryResult<Option<NodeId>> {
+    if purpose != RepresentationPurpose::Body || !body_holds_boolean(session, product) {
+        return lower_product_representation_in_world(session, product, purpose);
+    }
+    let Some(world) = session.frame(product, purpose)? else {
+        return Ok(None);
+    };
+    lower_product_representation_in(session, product, purpose, Transform::identity())?
+        .map(|body| place_in_world(session, body, world, product))
+        .transpose()
+}
+
+/// `node` under an `Instance` of `world`, attributed to `entity`; itself when
+/// `world` is the identity.
+pub(crate) fn place_in_world(
+    session: &mut LoweringSession<'_>,
+    node: NodeId,
+    world: Transform,
+    entity: EntityId,
+) -> GeometryResult<NodeId> {
+    let transform = (world != Transform::identity()).then(|| world.to_geom());
+    place(session, node, transform, entity)
+}
+
+/// [`lower_product_representation`] with every item in world coordinates,
+/// whatever the Body holds: for a net Body that shares no frame with its
+/// openings.
+pub(crate) fn lower_product_representation_in_world(
     session: &mut LoweringSession<'_>,
     product: EntityId,
     purpose: RepresentationPurpose,
