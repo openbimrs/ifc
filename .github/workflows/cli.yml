@@ -100,7 +100,7 @@ jobs:
       - name: Build the static binary
         env:
           TARGET: ${{ matrix.target }}
-        run: cargo build --locked -p openbim-ifc-cli --target "$TARGET"
+        run: cargo build --locked -p openbim-ifc-cli --features mesh --target "$TARGET"
       - name: Pack, inspect, install and remove the .deb
         env:
           TARGET: ${{ matrix.target }}

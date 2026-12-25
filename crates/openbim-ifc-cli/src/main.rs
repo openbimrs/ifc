@@ -92,8 +92,8 @@ fn main() -> ExitCode {
         cli::Command::Export(args) => export::run(&args, &mut out),
         #[cfg(not(feature = "mesh"))]
         cli::Command::Export(_) => Err(error::CliError::Unsupported(
-            "this build has no geometry backend; install it with `cargo install openbim-ifc-cli \
-             --features mesh`"
+            "this build has no geometry backend; the downloads have one, or use \
+             `cargo install openbim-ifc-cli --features mesh`"
                 .to_owned(),
         )),
         cli::Command::Info(args) => info::run(&args, &mut out),
