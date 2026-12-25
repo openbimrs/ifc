@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#743)
+
+- `KeptEntity::users` lists the first 32 users by id (`KeptEntity::MAX_USERS`) instead of all; the new `user_count` counts them all. A batch that removes products sharing a resource no longer costs every user per product: 10,000 of 100,000 walls in one storey take seconds instead of more than ten minutes.
+
+Semver: minor (breaking for code that read `users` as complete).
+
 ### Fixed (#812)
 
 - `product_meshes` and its variants, `product_measures` and the other compiled geometry refused a body with an outline thinner than 1 mm, such as the sheet metal of a duct, or gave it a wrong shape without an error: an angle of 0.6 mm sheet had half its volume.

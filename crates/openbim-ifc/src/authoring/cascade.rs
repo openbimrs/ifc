@@ -55,7 +55,7 @@ use super::{AuthoringFailure as F, RemoveProductOptions};
 
 /// The cascade's state.
 #[derive(Default)]
-struct Cascade {
+pub(super) struct Cascade {
     /// Entities decided to go.
     removed: BTreeSet<EntityId>,
     /// Removed entities whose references are not followed yet.
@@ -84,6 +84,10 @@ struct Cascade {
 }
 
 impl Cascade {
+    pub(super) fn ends_and_removed(&mut self) -> (&mut Ends, &BTreeSet<EntityId>) {
+        (&mut self.ends, &self.removed)
+    }
+
     fn add(&mut self, id: EntityId) {
         if self.removed.insert(id) {
             self.queue.push(id);
@@ -373,7 +377,10 @@ impl Planner<'_, '_> {
 
     /// [`Self::count_needed`], checked against the full count in debug builds.
     fn is_needed(&self, kinds: &Kinds<'_>, cascade: &mut Cascade, id: EntityId) -> bool {
-        let needed = self.count_needed(kinds, cascade, id);
+        let needed = match self.many_need(kinds, cascade, id) {
+            Some(needed) => needed,
+            None => self.count_needed(kinds, cascade, id),
+        };
         debug_assert_eq!(
             needed,
             !self.users(kinds, &cascade.removed, id).is_empty(),
@@ -423,7 +430,7 @@ impl Planner<'_, '_> {
     }
 
     /// Whether `by`, which stays and is no relationship, still needs `id`.
-    fn needs(&self, kinds: &Kinds<'_>, by: &Entity, id: EntityId) -> bool {
+    pub(super) fn needs(&self, kinds: &Kinds<'_>, by: &Entity, id: EntityId) -> bool {
         match kinds.of(&by.type_name) {
             Kind::LayerAssignment => false,
             Kind::StyledItem => kinds.reference(by, "Item") != Some(id),
@@ -447,7 +454,7 @@ impl Planner<'_, '_> {
     }
 
     /// The entities that stay and still need `id` once `removed` goes.
-    fn users(
+    pub(super) fn users(
         &self,
         kinds: &Kinds<'_>,
         removed: &BTreeSet<EntityId>,
@@ -757,25 +764,6 @@ impl Planner<'_, '_> {
             rebased: cascade.rebased,
             ..RemovalReport::default()
         };
-        for (id, reason) in cascade.reached {
-            if removed.contains(&id) {
-                continue;
-            }
-            let Some(entity) = self.view.get(id) else {
-                continue;
-            };
-            let users = if reason == KeepReason::Shared {
-                self.users(kinds, &removed, id)
-            } else {
-                Vec::new()
-            };
-            report.kept.push(KeptEntity {
-                id,
-                type_name: entity.type_name.to_string(),
-                reason,
-                users,
-            });
-        }
         for id in &removed {
             if let Some(entity) = self.view.get(*id) {
                 report.removed.push(RemovedEntity {
@@ -784,8 +772,25 @@ impl Planner<'_, '_> {
                 });
             }
         }
-        for id in removed {
-            self.view.remove(id);
+        for id in &removed {
+            self.view.remove(*id);
+        }
+        for (id, reason) in cascade.reached {
+            let Some(entity) = self.view.get(id) else {
+                continue;
+            };
+            let (users, user_count) = if reason == KeepReason::Shared {
+                self.first_users(kinds, id)
+            } else {
+                (Vec::new(), 0)
+            };
+            report.kept.push(KeptEntity {
+                id,
+                type_name: entity.type_name.to_string(),
+                reason,
+                users,
+                user_count,
+            });
         }
         Ok(report)
     }

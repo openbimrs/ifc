@@ -2,11 +2,15 @@
 //!
 //! Each row starts from a model that keeps its indexes, as an editor's does.
 
-use ifc::{apply_append, AppendOptions, Entity, EntityId, Model, Transaction, Value};
+use ifc::{
+    apply_append, apply_authoring, AppendOptions, AuthorOp, Entity, EntityId, Model,
+    RemoveProductOptions, Transaction, Value,
+};
 
 use super::{checksum, record_of, stats, walls, Options, Recorder};
 
 pub(crate) const REMOVE: &str = "authoring.remove.tenth";
+pub(crate) const REMOVE_PRODUCTS: &str = "authoring.remove.products";
 pub(crate) const UNDO_REMOVE: &str = "authoring.undo.remove";
 pub(crate) const APPEND: &str = "authoring.append.into_n";
 #[cfg(feature = "properties")]
@@ -76,6 +80,46 @@ pub(crate) fn remove(options: &Options, out: &mut Recorder, workload: &str, wall
         assert_eq!(checksum(&after), sum, "undo restores the model");
         out.push(record_of(workload, UNDO_REMOVE, before, samples, None, sum));
     }
+}
+
+/// One `RemoveProduct` per tenth wall in one batch. The walls share the
+/// storey, its placement and the context.
+pub(crate) fn remove_products(out: &mut Recorder, workload: &str, walls: usize) {
+    eprintln!("{workload}: remove products");
+    let schema = ifc::schema::ifc4x3();
+    let (model, _) = walls::model(walls);
+    model.reverse_index();
+    let before = model.len();
+    let ops: Vec<AuthorOp> = model
+        .ids_of_type("IFCWALL")
+        .iter()
+        .step_by(10)
+        .map(|wall| AuthorOp::RemoveProduct {
+            product: *wall,
+            options: RemoveProductOptions::default(),
+        })
+        .collect();
+    let samples = stats::time(
+        out.plan,
+        || model.clone(),
+        |mut m| {
+            let applied = apply_authoring(&mut m, schema, &ops, 9);
+            (m, applied)
+        },
+        |(m, applied)| {
+            assert!(applied.is_ok(), "{applied:?}");
+            assert!(m.len() < before);
+        },
+    );
+    let sum = checksum(&model);
+    out.push(record_of(
+        workload,
+        REMOVE_PRODUCTS,
+        before,
+        samples,
+        None,
+        sum,
+    ));
 }
 
 fn materials(names: impl Iterator<Item = String>) -> (Model, Vec<EntityId>) {

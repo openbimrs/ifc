@@ -1364,13 +1364,15 @@ class KeptEntity:
     (a type, container or filling: an object of its own), ``definition`` (a
     material, classification reference, unit, context or owner history,
     which only a purge removes) or ``protected`` (a purge skipped it: an
-    ``IfcRoot`` or the owner history, unless asked).
+    ``IfcRoot`` or the owner history, unless asked). ``users`` lists the
+    first 32 by id; ``user_count`` counts them all.
     """
 
     id: int
     type_name: str
     reason: str
     users: Tuple[int, ...]
+    user_count: int
 
 
 @dataclass(frozen=True)

@@ -158,6 +158,7 @@ mod remove;
 mod report;
 mod represent;
 mod shape_type;
+mod shared;
 #[cfg(feature = "properties")]
 mod si;
 mod si_refusal;

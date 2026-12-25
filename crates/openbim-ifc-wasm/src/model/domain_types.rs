@@ -331,7 +331,10 @@ export interface KeptEntity {
   typeName: string;
   /** `shared` (`users` still need it), `related-object`, `definition` (only a purge removes it) or `protected` (a purge skipped it). */
   reason: "shared" | "related-object" | "definition" | "protected";
+  /** For `shared`, the entities that stay and use it: the first 32 by id. */
   users: bigint[];
+  /** How many entities stay and use it, those not in `users` too. */
+  userCount: number;
 }
 
 /** What `IfcModel.removeProduct`, `IfcModel.removeRepresentation` or `IfcModel.purge` did, or, for a dry run, would do. */
