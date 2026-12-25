@@ -48,6 +48,7 @@ pub mod curves;
 pub mod graph;
 pub mod layers;
 pub mod measures;
+pub mod sections;
 
 /// Why one product has no placement, representation, graph or mesh.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -144,7 +144,7 @@ graph = ["placements", "openbim-ifc/geometry-wire"]
 # reference compile backend. Opt-in in every host and never default: it
 # links an execution provider (ADR 0004, ADR 0012): +2.1 MB (+0.76 MB
 # gzip) to the default browser build.
-mesh = ["placements", "openbim-ifc/mesh", "openbim-ifc/measure"]
+mesh = ["placements", "openbim-ifc/mesh", "openbim-ifc/measure", "openbim-ifc/section"]
 # Random `GlobalId`s (`new_guid`, #463) and batch seeds (#573) on
 # `wasm32-unknown-unknown` from the JavaScript host's
 # `crypto.getRandomValues` (the facade's `js-random`). Natively they are

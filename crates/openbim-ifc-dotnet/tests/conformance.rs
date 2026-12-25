@@ -356,9 +356,11 @@ const RENAMED: &[(&str, &str)] = &[("IfcSystem", "System"), ("SystemsView", "Sys
 
 /// Core records with no C# record: the C ABI returns no `PropertyEditResult`
 /// or `AuthoringResult` (`set_properties` and `author` write one id per edit
-/// or operation instead); `PropertyEdit` is C# input, not a tape record;
-/// `Example` is the core's own unit test.
+/// or operation instead); `Example` is the core's own unit test.
 const NOT_DECODED: &[&str] = &["PropertyEditResult", "AuthoringResult", "Example"];
+
+/// C# records a caller passes in, which no tape carries.
+const INPUTS: &[&str] = &["PropertyEdit", "SectionPlane"];
 
 #[test]
 fn every_domain_record_has_the_cores_fields_in_order() {
@@ -367,7 +369,7 @@ fn every_domain_record_has_the_cores_fields_in_order() {
     let cs = csharp_records();
     let mut problems = Vec::new();
     for (name, fields) in &cs {
-        if name == "PropertyEdit" {
+        if INPUTS.contains(&name.as_str()) {
             continue;
         }
         let core_name = RENAMED

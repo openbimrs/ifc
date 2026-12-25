@@ -1020,6 +1020,36 @@ static int documented_graph(OpenbimIfcModel model) {
   return products == 1 ? 0 : 1;
 }
 
+/* The floor-plan example published on the docs site's C page (#818). */
+static int documented_sections(OpenbimIfcModel model) {
+  size_t corners = 0;
+  // docs:snippet c-geometry-sections
+  /* A floor plan 1 m above the floor: a point, the normal, the x axis. In a
+   * library built with the `mesh` feature. */
+  const double plane[9] = {0, 0, 1, 0, 0, 1, 1, 0, 0};
+  size_t products = 0, node_count = 0, string_len = 0;
+  openbim_ifc_v0_1_model_product_sections(model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET,
+                                          &products, NULL, 0, &node_count, NULL, 0,
+                                          &string_len);
+  OpenbimIfcValueNode *nodes = (OpenbimIfcValueNode *)calloc(node_count + 1, sizeof *nodes);
+  uint8_t *strings = (uint8_t *)malloc(string_len + 1);
+  if (openbim_ifc_v0_1_model_product_sections(
+          model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET, &products, nodes, node_count,
+          &node_count, strings, string_len, &string_len) == OPENBIM_IFC_STATUS_OK) {
+    /* Depth first: the list, the first ProductSection (id, global id, type
+     * name, regions, ...), then its first region (item, outline, holes). */
+    if (nodes[5].child_count > 0) {
+      corners = nodes[8].child_count; /* each a list of x and y */
+      printf("#%lld: %zu corners, from %.1f, %.1f\n", (long long)nodes[7].int_value, corners,
+             nodes[10].real_value, nodes[11].real_value);
+    }
+  }
+  free(strings);
+  free(nodes);
+  // docs:end
+  return corners == 4 ? 0 : 1;
+}
+
 /* Geometry (#328, #367): placements in every build, graphs and meshes when
  * compiled in. */
 static int geometry(void) {
@@ -1157,6 +1187,13 @@ static int geometry(void) {
   }
   int failed = documented_geometry(model);
   if (graphs_enabled) failed |= documented_graph(model);
+  const double flat[9] = {0, 0, 1, 0, 0, 1, 1, 0, 0};
+  status = openbim_ifc_v0_1_model_product_sections(model, flat, NULL, 0, 0, &count, NULL, 0,
+                                                   &node_count, NULL, 0, &string_len);
+  if (status != OPENBIM_IFC_STATUS_FEATURE_DISABLED) failed |= documented_sections(model);
+  status = openbim_ifc_v0_1_model_product_sections(model, NULL, NULL, 0, 0, &count, NULL, 0,
+                                                   &node_count, NULL, 0, &string_len);
+  CHECK(status == OPENBIM_IFC_STATUS_NULL_POINTER, "a cut needs a plane");
   OK(openbim_ifc_v0_1_model_destroy(model));
   return failed;
 }

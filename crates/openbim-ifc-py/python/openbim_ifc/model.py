@@ -60,6 +60,8 @@ from .geometry import (
     ProductMeasures,
     ProductMesh,
     ProductPlacement,
+    ProductSection,
+    SectionPlane,
 )
 from .records import (
     DuplicateGlobalId,
@@ -400,6 +402,29 @@ class IfcModel(ModelAccess):
         feature; another raises ``feature-disabled``."""
         wire = self._native.product_measures(None if ids is None else list(ids), net)
         return [geometry._measures(row) for row in wire]
+
+    def product_sections(
+        self,
+        plane: SectionPlane,
+        ids: Optional[Iterable[int]] = None,
+        net: bool = False,
+    ) -> List[ProductSection]:
+        """Bodies cut by ``plane`` (#513), for floor plans and cross-sections:
+        closed outlines with holes, in the plane's own coordinates and metres,
+        for ``ids`` or every product with a shape; ``net`` leaves out the
+        openings. Curved surfaces are cut within a millimetre; a face that lies
+        in the plane is not cut. A product that cannot be cut carries a typed
+        ``refusal``. Needs a wheel built with the ``mesh`` feature; another
+        raises ``feature-disabled``."""
+        wire = _native.product_sections(
+            self._native,
+            plane.origin,
+            plane.normal,
+            plane.x_axis,
+            None if ids is None else list(ids),
+            net,
+        )
+        return [geometry._section(row) for row in wire]
 
     def product_layer_meshes(
         self,

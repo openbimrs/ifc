@@ -81,6 +81,48 @@ public sealed record ProductMeasures(
     EquatableList<ulong> Openings,
     GeometryRefusal? Refusal);
 
+/// <summary>A cutting plane in world metres (#818). Seen against <paramref name="Normal"/>, <paramref name="XAxis"/> points right.</summary>
+/// <param name="Origin">A point of the plane, the origin of the outlines' coordinates: x, y and z.</param>
+/// <param name="Normal">Its normal, of any length.</param>
+/// <param name="XAxis">The direction of the outlines' x axis; its part along the normal is taken off.</param>
+public sealed record SectionPlane(
+    EquatableList<double> Origin,
+    EquatableList<double> Normal,
+    EquatableList<double> XAxis)
+{
+    /// <summary>The horizontal plane at <paramref name="elevation"/>, seen from above, with the world's x and y axes: a floor plan.</summary>
+    public static SectionPlane Horizontal(double elevation) => new(
+        new EquatableList<double>(new[] { 0.0, 0.0, elevation }),
+        new EquatableList<double>(new[] { 0.0, 0.0, 1.0 }),
+        new EquatableList<double>(new[] { 1.0, 0.0, 0.0 }));
+}
+
+/// <summary>One connected piece of a cut. A ring is a list of points, each x and y in the plane in metres, and does not repeat the first.</summary>
+/// <param name="Item">The representation item it was cut from; a style or material is found by it.</param>
+/// <param name="Outer">Its outline, counter-clockwise.</param>
+/// <param name="Holes">Its holes, clockwise.</param>
+public sealed record SectionRegion(
+    ulong Item,
+    EquatableList<EquatableList<double>> Outer,
+    EquatableList<EquatableList<EquatableList<double>>> Holes);
+
+/// <summary>One product's Body cut by a plane (#513). A product without a Body has no regions and no refusal.</summary>
+/// <param name="Id">The product's entity id.</param>
+/// <param name="GlobalId">Its <c>GlobalId</c>.</param>
+/// <param name="TypeName">Its entity type, upper-case.</param>
+/// <param name="Regions">The pieces; empty when the plane misses the Body or only touches it.</param>
+/// <param name="Openings">The openings subtracted; empty for a gross cut.</param>
+/// <param name="Undeclared">The items cut although the file does not declare them solids, as their faces close.</param>
+/// <param name="Refusal">Why it could not be cut.</param>
+public sealed record ProductSection(
+    ulong Id,
+    string? GlobalId,
+    string TypeName,
+    EquatableList<SectionRegion> Regions,
+    EquatableList<ulong> Openings,
+    EquatableList<ulong> Undeclared,
+    GeometryRefusal? Refusal);
+
 /// <summary>One product's geometry graph, without its payload (<see cref="ProductGraph"/> carries it).</summary>
 /// <param name="Id">The product's entity id.</param>
 /// <param name="GlobalId">Its <c>GlobalId</c>.</param>

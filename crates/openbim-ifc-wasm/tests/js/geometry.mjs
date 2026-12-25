@@ -214,6 +214,14 @@ if (!mesh) {
     );
   });
 
+  test("sections are opt-in with the meshes: this build refuses them", () => {
+    const model = IfcModel.parse(bytes);
+    assert.throws(
+      () => model.productSections({ elevation: 1 }),
+      (error) => error.name === "IfcError" && error.code === "feature-disabled",
+    );
+  });
+
   test("layers are opt-in with the meshes: this build refuses them", () => {
     const model = IfcModel.parse(layered);
     assert.throws(
@@ -406,6 +414,41 @@ if (!mesh) {
     assert.deepEqual([wall.openings, wall.refusal, wall.undeclaredVolume], [[], undefined, undefined]);
     assert.equal(wall.boundsMin.length, 3);
     near([wall.boundsMax[2] - wall.boundsMin[2]], [2.8], "height");
+  });
+
+  test("a plan is a horizontal cut (#818)", () => {
+    const log = [];
+    const console = { log: (...args) => log.push(args) };
+    // docs:snippet js-geometry-sections
+    const model = IfcModel.parse(bytes);
+    // A floor plan: every Body, less its openings, cut 1 m above the floor.
+    const floor = 3;
+    for (const product of model.productSections({ elevation: floor + 1 }, undefined, true)) {
+      for (const { item, outer, holes } of product.regions) {
+        // Rings of [x, y] in metres; `item` leads to the style or material.
+        console.log(product.typeName, item, outer.length, holes.length);
+      }
+    }
+    // A cross-section looks along any other normal.
+    const [wall] = model.productSections(
+      { origin: [512002, 5403001, 3], normal: [1, 0, 0], xAxis: [0, 1, 0] },
+      [36n],
+    );
+    // docs:end
+    assert.equal(log[0][0], "IFCWALL");
+    assert.deepEqual(log[0].slice(2), [4, 0]);
+    assert.deepEqual([wall.id, wall.refusal, wall.undeclared], [36n, undefined, []]);
+    for (const plane of [
+      { origin: [0, 0, 0], normal: [0, 0, 1], xAxis: [0, 0, 1] },
+      { origin: [0, 0], normal: [0, 0, 1], xAxis: [1, 0, 0] },
+      { elevation: "1" },
+      { elevation: Number.NaN },
+    ]) {
+      assert.throws(
+        () => model.productSections(plane),
+        (error) => error.code === "invalid-value",
+      );
+    }
   });
 
   test("a layered wall has a range per material layer (#700)", () => {

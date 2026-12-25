@@ -23,6 +23,8 @@ from openbim_ifc import (
     ProductGeometry,
     ProductLayers,
     ProductMeasures,
+    ProductSection,
+    SectionPlane,
     ProductMesh,
     ProductPlacement,
     ProductPolyline,
@@ -354,6 +356,37 @@ class MeshTests(unittest.TestCase):
         self.assertEqual((wall.openings, wall.refusal, wall.undeclared_volume), ((), None, None))
         assert wall.bounds_min is not None and wall.bounds_max is not None
         self.assertAlmostEqual(wall.bounds_max[2] - wall.bounds_min[2], 2.8, places=6)
+
+    @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
+    def test_sections_are_opt_in(self) -> None:
+        with self.assertRaises(IfcError) as raised:
+            model().product_sections(SectionPlane.horizontal(1.0))
+        self.assertEqual(raised.exception.code, "feature-disabled")
+
+    @unittest.skipUnless(MESH, "needs a wheel built with --features mesh")
+    def test_a_plan_is_a_horizontal_cut(self) -> None:
+        printed = []
+        print = printed.append  # noqa: A001
+        path = FIXTURE
+        # docs:snippet py-geometry-sections
+        model = openbim_ifc.open(path)
+        # A floor plan: every Body, less its openings, cut 1 m above the floor.
+        floor = 3.0
+        for product in model.product_sections(SectionPlane.horizontal(floor + 1.0), net=True):
+            for region in product.regions:
+                # Rings of (x, y) in metres; `item` leads to the style or material.
+                print(f"{product.type_name} #{region.item}: {len(region.outer)} corners")
+        # A cross-section looks along any other normal.
+        across = SectionPlane((512002.0, 5403001.0, 3.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+        (wall,) = model.product_sections(across, [36])
+        # docs:end
+        self.assertTrue(printed[0].startswith("IFCWALL #"))
+        self.assertTrue(printed[0].endswith(": 4 corners"))
+        self.assertIsInstance(wall, ProductSection)
+        self.assertEqual((wall.id, wall.refusal, wall.undeclared), (36, None, ()))
+        with self.assertRaises(IfcError) as raised:
+            model.product_sections(SectionPlane((0, 0, 0), (0, 0, 1), (0, 0, 1)))
+        self.assertEqual(raised.exception.code, "invalid-value")
 
     @unittest.skipIf(MESH, "this wheel was built with the mesh feature")
     def test_layers_are_opt_in(self) -> None:

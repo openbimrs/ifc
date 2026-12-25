@@ -204,6 +204,48 @@ fn measures_are_the_core_records() {
     assert_eq!(read(2), Err(OpenbimIfcStatus::InvalidValue));
 }
 
+/// A plan of the fixture: the core's records with the feature, its refusal
+/// without; a null plane and an unknown flag are refused either way.
+#[test]
+fn sections_are_the_core_records() {
+    use openbim_ifc_binding_core::SectionPlane;
+    let bytes = fixture();
+    let core = IfcModel::parse(&bytes).unwrap();
+    let model = parse(&bytes);
+    let mut count = 0;
+    let count_out: *mut usize = &mut count;
+    let plan = [0.0, 0.0, 4.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0_f64];
+    // SAFETY (closure): `plane` is null or nine numbers; null ids with count 0
+    // select every product; the buffers are the helper's.
+    let read = |plane: *const f64, flags| {
+        tape(|n, nc, nr, s, sc, sr| unsafe {
+            openbim_ifc_v0_1_model_product_sections(
+                model,
+                plane,
+                null(),
+                0,
+                flags,
+                count_out,
+                n,
+                nc,
+                nr,
+                s,
+                sc,
+                sr,
+            )
+        })
+    };
+    for (flags, net) in [(0, false), (OPENBIM_IFC_SECTION_NET, true)] {
+        let found = read(plan.as_ptr(), flags);
+        match core.product_sections(&SectionPlane::horizontal(4.0), None, net) {
+            Ok(records) => assert_eq!(found.unwrap(), list(to_records(&records))),
+            Err(_) => assert_eq!(found, Err(OpenbimIfcStatus::FeatureDisabled)),
+        }
+    }
+    assert_eq!(read(null(), 0), Err(OpenbimIfcStatus::NullPointer));
+    assert_eq!(read(plan.as_ptr(), 2), Err(OpenbimIfcStatus::InvalidValue));
+}
+
 /// An unknown flag, and the applied one alone, are refused in every build; with
 /// the feature the set hands out the core's records and arrays (#700).
 #[test]

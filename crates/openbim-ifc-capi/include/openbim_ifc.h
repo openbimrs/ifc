@@ -308,6 +308,12 @@
 #define OPENBIM_IFC_REMOVE_UNTYPE_OCCURRENCES 2
 
 /**
+ * `openbim_ifc_v0_1_model_product_sections`: cut the Body less the openings
+ * that void it.
+ */
+#define OPENBIM_IFC_SECTION_NET 1
+
+/**
  * The selector grammar's major version (#464); a selector written for one
  * major version parses the same in every build of it.
  */
@@ -2571,6 +2577,47 @@ OpenbimIfcStatus openbim_ifc_v0_1_model_product_placements(OpenbimIfcModel model
                                                            uint8_t *strings,
                                                            size_t string_capacity,
                                                            size_t *out_strings_required);
+
+/**
+ * The Body of each of `ids` (`id_count` of them) or, with `ids` null and
+ * `id_count` 0, of every product with a shape, cut by a plane, in id order:
+ * floor plans and cross-sections. `plane` is nine numbers in world metres: a
+ * point of the plane, its normal and the direction of the outlines' x axis,
+ * which points right seen against the normal. A floor plan at elevation `z`
+ * is `{0, 0, z, 0, 0, 1, 1, 0, 0}`. `flags`: `OPENBIM_IFC_SECTION_NET`; 0 is
+ * the gross Body. The tape is a `LIST` of `ProductSection` records;
+ * `out_count` gets their number.
+ * `ProductSection`: id (`REF`), global id, type name, regions (`LIST` of
+ * `SectionRegion`, empty when the plane misses the Body or only touches it),
+ * openings subtracted (`LIST` of `REF`s), items cut although the file does
+ * not declare them solids, as their faces close (`LIST` of `REF`s), refusal
+ * (`GeometryRefusal` or `NULL`). `SectionRegion`: the representation item it
+ * was cut from (`REF`), its outline (`LIST` of points, counter-clockwise, the
+ * first not repeated), its holes (`LIST` of such lists, clockwise). A point is
+ * a `LIST` of 2 `REAL`s, metres in the plane from its origin. Curved surfaces
+ * are cut within a millimetre.
+ *
+ * `NullPointer` for a null plane; `InvalidValue` for an unknown flag or a
+ * plane whose x axis is along its normal; `UnsupportedSchema`;
+ * `FeatureDisabled` in a library built without the `mesh` feature (the
+ * default build).
+ *
+ * # Safety
+ * `plane` valid for nine reads; otherwise as for
+ * `openbim_ifc_v0_1_model_product_placements`.
+ */
+OpenbimIfcStatus openbim_ifc_v0_1_model_product_sections(OpenbimIfcModel model,
+                                                         const double *plane,
+                                                         const uint64_t *ids,
+                                                         size_t id_count,
+                                                         uint32_t flags,
+                                                         size_t *out_count,
+                                                         OpenbimIfcValueNode *nodes,
+                                                         size_t node_capacity,
+                                                         size_t *out_nodes_required,
+                                                         uint8_t *strings,
+                                                         size_t string_capacity,
+                                                         size_t *out_strings_required);
 
 /**
  * The property sets of `object`: a `LIST` of `PropertySet` records, its

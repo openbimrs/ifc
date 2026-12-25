@@ -246,6 +246,53 @@ class ProductMeasures:
 
 
 @dataclass(frozen=True)
+class SectionPlane:
+    """A cutting plane in world metres (#818): a point of it, its ``normal`` and
+    the direction of the outlines' x axis, which points right seen against the
+    normal. :meth:`horizontal` is a floor plan's."""
+
+    origin: Tuple[float, float, float]
+    normal: Tuple[float, float, float]
+    x_axis: Tuple[float, float, float]
+
+    @staticmethod
+    def horizontal(elevation: float) -> "SectionPlane":
+        """The horizontal plane at ``elevation``, seen from above, with the
+        world's x and y axes."""
+        return SectionPlane((0.0, 0.0, elevation), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
+
+
+@dataclass(frozen=True)
+class SectionRegion:
+    """One connected piece of a cut: the representation ``item`` it was cut
+    from, its ``outer`` ring counter-clockwise and its ``holes`` clockwise. A
+    ring is ``(x, y)`` points in the plane, metres, the first not repeated."""
+
+    item: int
+    outer: Tuple[Tuple[float, float], ...]
+    holes: Tuple[Tuple[Tuple[float, float], ...], ...]
+
+
+@dataclass(frozen=True)
+class ProductSection:
+    """One product's Body cut by a plane (#513).
+
+    ``regions`` is empty when the plane misses the Body or only touches it.
+    ``openings`` are those subtracted from a net Body, ``undeclared`` the items
+    cut although the file does not declare them solids, because their faces
+    close.
+    """
+
+    id: int
+    global_id: Optional[str]
+    type_name: str
+    regions: Tuple[SectionRegion, ...]
+    openings: Tuple[int, ...]
+    undeclared: Tuple[int, ...]
+    refusal: Optional[GeometryRefusal]
+
+
+@dataclass(frozen=True)
 class LayerMesh:
     """One material layer of a :class:`ProductLayers`, as a range of its arrays:
     vertices ``first_vertex`` to ``first_vertex + vertex_count`` and ``indices``
@@ -353,6 +400,29 @@ def _measures(data: Dict[str, Any]) -> ProductMeasures:
     )
 
 
+def _ring(points: Any) -> Tuple[Tuple[float, float], ...]:
+    return tuple((point[0], point[1]) for point in points)
+
+
+def _section(data: Dict[str, Any]) -> ProductSection:
+    return ProductSection(
+        id=data["id"],
+        global_id=data["global_id"],
+        type_name=data["type_name"],
+        regions=tuple(
+            SectionRegion(
+                item=region["item"],
+                outer=_ring(region["outer"]),
+                holes=tuple(_ring(hole) for hole in region["holes"]),
+            )
+            for region in data["regions"]
+        ),
+        openings=tuple(data["openings"]),
+        undeclared=tuple(data["undeclared"]),
+        refusal=_refusal(data["refusal"]),
+    )
+
+
 def _graph(data: Dict[str, Any]) -> ProductGeometry:
     return ProductGeometry(
         id=data["id"],
@@ -446,6 +516,9 @@ __all__ = [
     "ProductMesh",
     "ProductPlacement",
     "ProductPolyline",
+    "ProductSection",
+    "SectionPlane",
+    "SectionRegion",
     "SelectedRepresentation",
     "SurfaceColour",
 ]
