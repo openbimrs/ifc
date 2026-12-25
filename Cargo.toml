@@ -223,8 +223,9 @@ axiolid-contracts = { version = "0.3.1" }
 # boolean of a solid with a cavity of reversed faces, or of two equal cylinders
 # crossing at an angle, could be wrong without an error (axiolid/kernel#137,
 # #121). 0.3.66 compiles primitives exactly (axiolid/kernel#559), 0.3.67 swept
-# disks along lines and arcs, and hollow round extrusions.
-axiolid-mesh-compile = { version = "0.3.67" }
+# disks along lines and arcs, and hollow round extrusions, 0.3.68 bounds the
+# deviation of a cylinder's booleans several times faster (axiolid/kernel#563).
+axiolid-mesh-compile = { version = "0.3.68" }
 axiolid-mesh-compile-contract = { version = "0.3.4" }
 # 0.3.5: batch booleans keep their memory budget (axiolid/kernel#259).
 # 0.3.6: a boolean whose result outgrows its operands keeps its memory

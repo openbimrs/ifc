@@ -434,3 +434,70 @@ fn pipes_and_bent_bars_are_exact() {
         }
     }
 }
+
+/// Every triangle of a small, finely faceted part is smaller than the
+/// tolerance squared, and the projection leaves such triangles out: the
+/// footprint would be a part of it, or nothing, without an error.
+#[test]
+fn a_finely_faceted_small_part_keeps_its_footprint() {
+    // A bolt of 8 mm across and 20 mm long, its caps fans of `sides`.
+    for site in SITES {
+        for sides in [12_u32, 60, 360] {
+            let ring = |z: f64| {
+                (0..sides).map(move |i| {
+                    let angle = f64::from(i) * 2.0 * PI / f64::from(sides);
+                    format!("({:?},{:?},{z:?})", 4.0 * angle.cos(), 4.0 * angle.sin())
+                })
+            };
+            let points: Vec<String> = ["(0.,0.,0.)".into(), "(0.,0.,20.)".into()]
+                .into_iter()
+                .chain(ring(0.0))
+                .chain(ring(20.0))
+                // Half a micrometre beside the first corner: a sliver.
+                .chain(["(4.,0.0005,0.)".to_owned()])
+                .collect();
+            let faces: Vec<String> = (0..sides)
+                .flat_map(|i| {
+                    let (a, b) = (3 + i, 3 + (i + 1) % sides);
+                    let (c, d) = (a + sides, b + sides);
+                    [[1, b, a], [2, c, d], [a, b, d], [a, d, c]]
+                })
+                .chain([[1, 3 + 2 * sides, 3]])
+                .map(|[a, b, c]| format!("({a},{b},{c})"))
+                .collect();
+            let text = StepCodec.write_bytes(&model(site)).expect("writes");
+            let text = String::from_utf8(text).expect("text").replace(
+                "#73=IFCSPHERE(#8,500.);",
+                &format!(
+                    "#73=IFCTRIANGULATEDFACESET(#900,$,.T.,({}),$);
+#900=IFCCARTESIANPOINTLIST3D(({}));",
+                    faces.join(","),
+                    points.join(",")
+                ),
+            );
+            let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+            let found = measure(&model, 70, LayerBody::Gross).footprint_area.value;
+            let sides = f64::from(sides);
+            let polygon = sides / 2.0 * 0.004 * 0.004 * (2.0 * PI / sides).sin();
+            close(found, polygon, polygon * 1e-4);
+        }
+    }
+}
+
+/// A step in the outline shorter than the tolerance is not merged away: two
+/// plates of 10 mm, one shifted by 0.9 mm both ways.
+#[test]
+fn a_small_step_in_the_outline_counts() {
+    for site in SITES {
+        let text = StepCodec.write_bytes(&model(site)).expect("writes");
+        let text = String::from_utf8(text).expect("text").replace(
+            "#73=IFCSPHERE(#8,500.);",
+            "#73=IFCTRIANGULATEDFACESET(#900,$,.F.,((1,2,3),(1,3,4),(5,6,7),(5,7,8)),$);
+#900=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(10.,0.,0.),(10.,10.,0.),(0.,10.,0.),\
+(0.9,0.9,5.),(10.9,0.9,5.),(10.9,10.9,5.),(0.9,10.9,5.)));",
+        );
+        let model = StepCodec.read_bytes(text.as_bytes()).expect("parses");
+        let found = measure(&model, 70, LayerBody::Gross).footprint_area.value;
+        close(found, (200.0 - 9.1 * 9.1) * 1e-6, 1e-10);
+    }
+}

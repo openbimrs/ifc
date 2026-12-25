@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed
+
+- `product_measures`: the footprint of a small, finely faceted part was too small or zero, without an error. A bolt of 8 mm across with 60 sides had none.
+
+Semver: patch.
+
 ### Changed (#470)
 
 - `measure_product` gives exact volumes and areas for pipes: extruded hollow circles, and swept disks along lines and arcs. Needs `axiolid-mesh-compile` 0.3.67.
