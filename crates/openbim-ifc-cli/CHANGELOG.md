@@ -11,6 +11,8 @@ documents) is this crate's public interface.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-25
+
 ### Added (#471)
 
 - `patch absolute-coordinates`: far-off coordinates out of the shapes, into the placements.
@@ -299,7 +301,8 @@ Semver: patch.
 
 Semver: a new crate, first release 0.1.0.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.6.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-cli-v0.6.1...HEAD
+[0.6.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.1
 [0.6.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.6.0
 [0.5.2]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.5.2
 [0.5.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-cli-v0.5.1

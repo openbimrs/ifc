@@ -11,7 +11,7 @@ The IFC entity graph: storage and structural queries, free of domain semantics a
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.4.8 (2026-11-09) |
+| Latest release | 0.4.9 (2026-12-25) |
 | Registries | [crates.io `ifc-model`](https://crates.io/crates/ifc-model) |
 | API documentation | [rustdoc](/api/rustdoc/ifc_model/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-model) |
 | Source | [`crates/ifc-model/`](https://github.com/openbimrs/ifc/tree/main/crates/ifc-model) |
@@ -29,14 +29,19 @@ serialization.
 
 ## Changes
 
-Latest release, 0.4.8 (2026-11-09):
+Latest release, 0.4.9 (2026-12-25):
 
-### Added (#709)
+### Added (#708)
 
-- `History::rollback`: undoes the newest entry exactly as `undo` does (same
-  revision check, same refusals, history unchanged on refusal) but drops it
-  instead of moving it to the redo stack, and clears redo as `push` does.
+- `ModelPatch`: the instances a change adds, changes and removes, from two versions (`between`) or a recorded change (`recorded`), and `Model::apply_patch`, which makes the first version the second, file order included. A patch that does not fit its base is a typed `PatchError` and changes nothing.
+- `Fingerprint`: a platform-independent hash of an entity, a header or a model.
 
 Semver: minor (additive).
+
+### Added (#601)
+
+- `Model::remove_many` removes many entities in one pass over the file order, the type buckets and the reverse index, with the result of `remove` for each in turn. A run of `Edit::Remove` in a `Transaction` uses it, and undo and redo restore a batch in one pass: 10,000 walls of 100,000 commit in 0.36 s instead of 83 s ([baseline](https://github.com/openbimrs/ifc/blob/main/benchmarks/baseline.md)).
+
+Semver: patch (additive).
 
 Full history: [`crates/ifc-model/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-model/CHANGELOG.md)

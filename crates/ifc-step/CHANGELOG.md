@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-25
+
 ### Added (#708)
 
 - `write_patch` and `read_patch`: a stable text form of an `ifc_model::ModelPatch`, one line per instance followed by the new records as a STEP file.
@@ -215,7 +217,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-step-v0.6.5...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-step-v0.6.6...HEAD
+[0.6.6]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.6
 [0.6.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.5
 [0.6.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.4
 [0.6.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-step-v0.6.3

@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-25
+
 ### Added (#491)
 
 - `draughting_rgb`, the numbers of a predefined colour, and `SurfaceSide::as_ifc` are public.
@@ -183,7 +185,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-style-v0.7.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-style-v0.7.1...HEAD
+[0.7.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-style-v0.7.1
 [0.7.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-style-v0.7.0
 [0.6.5]: https://github.com/openbimrs/ifc/releases/tag/ifc-style-v0.6.5
 [0.6.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-style-v0.6.4

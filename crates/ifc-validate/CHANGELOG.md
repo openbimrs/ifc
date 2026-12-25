@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-25
+
 ### Changed (#535)
 
 - INVERSE cardinality (`structure.inverse.cardinality`) is checked by default. A model that breaks one, such as an IFC2X3 placement two products share or a group without members, now has error findings. `ValidateOptions::inverse_cardinality(false)` turns it off, with EXPRESS rules too: `express` no longer switches it on.
@@ -395,7 +397,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-validate-v0.8.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-validate-v0.8.3...HEAD
+[0.8.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-validate-v0.8.3
 [0.8.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-validate-v0.8.2
 [0.8.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-validate-v0.8.1
 [0.8.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-validate-v0.8.0

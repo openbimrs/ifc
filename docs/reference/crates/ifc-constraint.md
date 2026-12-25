@@ -11,7 +11,7 @@ Bounded IFC4 metric, objective, and constraint relationships.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.4.2 (2026-10-28) |
+| Latest release | 0.5.0 (2026-12-25) |
 | Registries | [crates.io `ifc-constraint`](https://crates.io/crates/ifc-constraint) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `constraint` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_constraint/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-constraint) |
@@ -43,10 +43,18 @@ formulas, references, tables, or time series.
 
 ## Changes
 
-Latest release, 0.4.2 (2026-10-28):
+Latest release, 0.5.0 (2026-12-25):
 
-### Changed
+### Added (#491)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- `token()` of `ConstraintGrade`, `Benchmark`, `LogicalOperator` and `ObjectiveQualifier` is public.
+
+Semver: minor (additive).
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
 
 Full history: [`crates/ifc-constraint/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-constraint/CHANGELOG.md)

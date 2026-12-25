@@ -11,7 +11,7 @@ Schema conformance: WHERE rules, cardinality, GUID and reference integrity.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.8.2 (2026-10-28) |
+| Latest release | 0.8.3 (2026-12-25) |
 | Registries | [crates.io `ifc-validate`](https://crates.io/crates/ifc-validate) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `validate` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_validate/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-validate) |
@@ -43,10 +43,29 @@ so parsing is permissive and validation is an explicit, separate pass.
 
 ## Changes
 
-Latest release, 0.8.2 (2026-10-28):
+Latest release, 0.8.3 (2026-12-25):
 
-### Changed
+### Changed (#535)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- INVERSE cardinality (`structure.inverse.cardinality`) is checked by default. A model that breaks one, such as an IFC2X3 placement two products share or a group without members, now has error findings. `ValidateOptions::inverse_cardinality(false)` turns it off, with EXPRESS rules too: `express` no longer switches it on.
+
+Semver: minor (the default report has more findings).
+
+### Fixed (#771)
+
+- An enumeration constant in a slot of another type (`IfcTask.IsMilestone = .GROUP.`), and a text, number or boolean in an enumeration slot, are `type.scalar.mismatch` errors. They passed as conformant. **A file that has one is no longer conformant.**
+
+### Added (#570)
+
+- Native rules, so `is_conformant` checks them without the EXPRESS text: `IfcIShapeProfileDef` and `IfcTShapeProfileDef` flange, web and fillet rules (IFC2X3 `WR1` to `WR3`, named from IFC4), `IfcMaterialProfile.NormalizedPriority`, `IfcCardinalPointReference.GreaterThanZero`, and IFC4 `Ifc{Beam,Column,Member}StandardCase.HasMaterialProfileSetUsage`. **A file that breaks one of them is no longer conformant.**
+- The rule of a defined type may be registered (`RuleEntry::entity` is `None`, the id names the type).
+
+Semver: minor (more findings).
+
+### Changed (#600)
+
+- The INVERSE cardinality check and the EXPRESS rules read the reverse index the model already keeps, when there is one, instead of building another.
+
+Semver: patch.
 
 Full history: [`crates/ifc-validate/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-validate/CHANGELOG.md)

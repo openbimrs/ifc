@@ -11,7 +11,7 @@ Bounded IFC4 approval resource semantics.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.4.2 (2026-10-28) |
+| Latest release | 0.5.0 (2026-12-25) |
 | Registries | [crates.io `ifc-approval`](https://crates.io/crates/ifc-approval) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `approval` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_approval/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-approval) |
@@ -44,10 +44,12 @@ signatures, or policy decisions.
 
 ## Changes
 
-Latest release, 0.4.2 (2026-10-28):
+Latest release, 0.5.0 (2026-12-25):
 
-### Changed
+### Changed (#491)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
 
 Full history: [`crates/ifc-approval/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-approval/CHANGELOG.md)

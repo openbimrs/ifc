@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-25
+
 ### Fixed (#801)
 
 - `sheet-xlsx` on `wasm32-unknown-unknown`: writing a workbook panicked for want of a clock. It now links `rust_xlsxwriter`'s `wasm` feature there, which needs a JavaScript host.
@@ -1919,7 +1921,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.43.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.44.0...HEAD
+[0.44.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.0
 [0.43.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.43.0
 [0.42.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.42.0
 [0.41.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.41.0
