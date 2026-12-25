@@ -12,6 +12,16 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#590)
+
+- `project_length_scale`: metres per project length unit, refused only for what makes that factor doubtful.
+
+### Changed (#590)
+
+- The unit resolver moved to the new crate `ifc-units`, which `ifc-geometry` uses too. `exact_unit` and the others answer as before.
+
+Semver: minor (additive).
+
 ## [0.11.1] - 2026-12-25
 
 ### Added (#486)

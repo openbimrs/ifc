@@ -27,11 +27,11 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 | --- | --- | --- |
 | `compile` |  | `lowering`, `dep:axiolid-contracts`, `dep:axiolid-mesh-compile-contract`, `dep:axiolid-curve-evaluate-contract` |
 | `compile-reference-backend` |  | `compile`, `dep:axiolid-mesh-compile`, `dep:axiolid-mesh-boolean-boolmesh`, `dep:axiolid-construct`, `dep:axiolid-predicates` |
-| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
-| `ifc4` | yes | `ifc-schema/ifc4` |
-| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
-| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
-| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3`, `ifc-units/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4`, `ifc-units/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1`, `ifc-units/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2`, `ifc-units/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3`, `ifc-units/ifc4x3` |
 | `lowering` | yes | `dep:ifc-alignment`, `dep:axiolid-core`, `dep:axiolid-curve`, `dep:axiolid-mesh`, `dep:axiolid-model`, `dep:axiolid-topology`, `dep:axiolid-primitive`, `dep:axiolid-profile`, `dep:axiolid-surface` |
 | `measure` |  | `compile-reference-backend`, `dep:axiolid-measure`, `dep:axiolid-overlay`, `dep:axiolid-project` |
 | `section` |  | `compile-reference-backend`, `dep:axiolid-mesh-section-contract`, `dep:axiolid-reference` |
@@ -42,6 +42,7 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 - [`ifc-alignment`](./ifc-alignment)
 - [`ifc-model`](./ifc-model)
 - [`ifc-schema`](./ifc-schema)
+- [`ifc-units`](./ifc-units)
 
 ## Changes
 

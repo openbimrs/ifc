@@ -13,11 +13,11 @@
 //! ## Internal split
 //!
 //! - `assignment.rs`: project unit context.
-//! - `si.rs`: SI prefixes, per-release dimension tables, base-unit scales.
+//! - SI prefixes, dimension tables and base-unit scales are in `ifc-units`.
 
 mod assignment;
 mod authoring;
-pub(crate) mod si;
+pub(crate) use ifc_units::si;
 
 pub use assignment::{prefix_exponent, project_unit_for, project_units, unit, unit_type, UnitKind};
 // Deprecated (#232), still exported so 0.6 callers keep compiling.

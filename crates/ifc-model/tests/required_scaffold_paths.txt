@@ -1,5 +1,5 @@
-# Required IFC capability seams introduced by the progressive scaffold.
 # Paths are relative to the repository's crates/ directory and sorted bytewise.
+# Required IFC capability seams introduced by the progressive scaffold.
 ifc-alignment/src/cant/layout.rs
 ifc-alignment/src/cant/segment.rs
 ifc-alignment/src/curve/assemble.rs
@@ -68,7 +68,6 @@ ifc-properties/src/query/assignment.rs
 ifc-properties/src/template/property.rs
 ifc-properties/src/template/property_set.rs
 ifc-properties/src/unit/assignment.rs
-ifc-properties/src/unit/si.rs
 ifc-resource/src/actor/organization.rs
 ifc-resource/src/actor/person.rs
 ifc-resource/src/actor/role.rs
@@ -115,6 +114,7 @@ ifc-systems/src/port/definition.rs
 ifc-systems/src/system/group.rs
 ifc-systems/src/zone/definition.rs
 ifc-systems/src/zone/spatial_group.rs
+ifc-units/src/si.rs
 ifc-validate/src/report/finding.rs
 ifc-validate/src/report/path.rs
 ifc-validate/src/report/summary.rs

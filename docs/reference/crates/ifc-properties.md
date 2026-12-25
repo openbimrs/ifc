@@ -31,16 +31,17 @@ standard Psets are data here rather than hand-written tables.
 
 | Feature | Default | Enables |
 | --- | --- | --- |
-| `ifc2x3` | yes | `ifc-schema/ifc2x3` |
-| `ifc4` | yes | `ifc-schema/ifc4` |
-| `ifc4x1` | yes | `ifc-schema/ifc4x1` |
-| `ifc4x2` | yes | `ifc-schema/ifc4x2` |
-| `ifc4x3` | yes | `ifc-schema/ifc4x3` |
+| `ifc2x3` | yes | `ifc-schema/ifc2x3`, `ifc-units/ifc2x3` |
+| `ifc4` | yes | `ifc-schema/ifc4`, `ifc-units/ifc4` |
+| `ifc4x1` | yes | `ifc-schema/ifc4x1`, `ifc-units/ifc4x1` |
+| `ifc4x2` | yes | `ifc-schema/ifc4x2`, `ifc-units/ifc4x2` |
+| `ifc4x3` | yes | `ifc-schema/ifc4x3`, `ifc-units/ifc4x3` |
 
 ## Depends on
 
 - [`ifc-model`](./ifc-model)
 - [`ifc-schema`](./ifc-schema)
+- [`ifc-units`](./ifc-units)
 
 ## Changes
 

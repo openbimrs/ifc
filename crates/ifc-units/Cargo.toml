@@ -1,0 +1,35 @@
+[package]
+name = "ifc-units"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "What one unit of an IFC file means in SI: SI, conversion-based and derived units, resolved exactly or refused."
+readme = "README.md"
+
+# Published on the docs site by `cargo run -p xtask -- docs`.
+[package.metadata.openbim]
+# implemented | partial | scaffold -- a judgement, never inferred from size.
+# `gaps`: the open issues behind the status; a partial crate names one.
+status = "implemented"
+# core | domain | geometry | facade | binding
+group = "core"
+
+[dependencies]
+ifc-model.workspace = true
+# No default features: the release features choose the tables (#306).
+ifc-schema.workspace = true
+
+[features]
+default = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
+# One feature per bundled IFC release, forwarded to `ifc-schema` (#306).
+ifc2x3 = ["ifc-schema/ifc2x3"]
+ifc4 = ["ifc-schema/ifc4"]
+ifc4x1 = ["ifc-schema/ifc4x1"]
+ifc4x2 = ["ifc-schema/ifc4x2"]
+ifc4x3 = ["ifc-schema/ifc4x3"]
+
+[lints]
+workspace = true

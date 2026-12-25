@@ -12,7 +12,7 @@ independently. Dependencies point down the tiers described in
   trait, and knows no schema, codec or domain.
 - **L1, schema and codecs.** `ifc-schema` holds the bundled EXPRESS tables;
   `ifc-step` and `ifc-xml` implement `Codec`. Codecs never import domain
-  semantics.
+  semantics. `ifc-units` reads the project's units for the domain crates.
 - **L2, views, validation, authoring and geometry.** Each domain crate is a
   borrowed projection over the model, and sibling domains never depend on
   one another. `ifc-geometry`, `ifc-georef` and `ifc-alignment` lower
@@ -43,6 +43,7 @@ changes; the [capability matrix](/capabilities) says what each implements.
 | [`ifc-model`](/reference/crates/ifc-model) | <span class="status-implemented">Implemented</span> | — | The IFC entity graph: storage and structural queries, free of domain semantics and serialization. |
 | [`ifc-schema`](/reference/crates/ifc-schema) | <span class="status-implemented">Implemented</span> | — | IFC schema as data: entity table, supertype chain, attribute names. |
 | [`ifc-step`](/reference/crates/ifc-step) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model) | STEP physical file (ISO 10303-21) codec for the IFC model. |
+| [`ifc-units`](/reference/crates/ifc-units) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | What one unit of an IFC file means in SI: SI, conversion-based and derived units, resolved exactly or refused. |
 | [`ifc-validate`](/reference/crates/ifc-validate) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Schema conformance: WHERE rules, cardinality, GUID and reference integrity. |
 | [`ifc-xml`](/reference/crates/ifc-xml) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | ifcXML (ISO 10303-28) codec for the IFC model. |
 
@@ -58,7 +59,7 @@ changes; the [capability matrix](/capabilities) says what each implements.
 | [`ifc-element-type`](/reference/crates/ifc-element-type) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Element, resource, and process type definitions: the IfcTypeObject catalogue. |
 | [`ifc-material`](/reference/crates/ifc-material) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Material definitions: layer sets, profile sets, constituents, usage. |
 | [`ifc-occurrence`](/reference/crates/ifc-occurrence) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Built element and distribution occurrence classes and their type pairing. |
-| [`ifc-properties`](/reference/crates/ifc-properties) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Property sets, quantities, and unit resolution. No geometry. |
+| [`ifc-properties`](/reference/crates/ifc-properties) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema), [`ifc-units`](/reference/crates/ifc-units) | Property sets, quantities, and unit resolution. No geometry. |
 | [`ifc-resource`](/reference/crates/ifc-resource) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Construction resources: labour, equipment, material, crew, subcontract. |
 | [`ifc-schedule`](/reference/crates/ifc-schedule) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage. |
 | [`ifc-spatial`](/reference/crates/ifc-spatial) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | IFC spatial containment and objectified relationship traversal: project, site, building, storey, element. |
@@ -73,7 +74,7 @@ changes; the [capability matrix](/capabilities) says what each implements.
 | Crate | Status | Depends on | Description |
 | --- | --- | --- | --- |
 | [`ifc-alignment`](/reference/crates/ifc-alignment) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | IFC4x3 linear positioning: alignments, referents, linear placement, spirals. |
-| [`ifc-geometry`](/reference/crates/ifc-geometry) | <span class="status-partial">Partial</span> | [`ifc-alignment`](/reference/crates/ifc-alignment), [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | IFC semantic views lowered into the format-neutral geometry DAG. |
+| [`ifc-geometry`](/reference/crates/ifc-geometry) | <span class="status-partial">Partial</span> | [`ifc-alignment`](/reference/crates/ifc-alignment), [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema), [`ifc-units`](/reference/crates/ifc-units) | IFC semantic views lowered into the format-neutral geometry DAG. |
 | [`ifc-georef`](/reference/crates/ifc-georef) | <span class="status-implemented">Implemented</span> | [`ifc-model`](/reference/crates/ifc-model), [`ifc-schema`](/reference/crates/ifc-schema) | Georeferencing: map conversion, coordinate reference systems, site placement. |
 
 ### Language bindings
