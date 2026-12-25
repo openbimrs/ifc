@@ -1103,6 +1103,7 @@ dependencies = [
  "ifc-model",
  "ifc-schema",
  "ifc-step",
+ "ifc-units",
  "proc-macro2",
  "syn 2.0.119",
  "thiserror",
@@ -1155,6 +1156,7 @@ dependencies = [
  "ifc-model",
  "ifc-schema",
  "ifc-step",
+ "ifc-units",
 ]
 
 [[package]]
@@ -1253,6 +1255,14 @@ dependencies = [
  "quick-xml",
  "sha2",
  "thiserror",
+]
+
+[[package]]
+name = "ifc-units"
+version = "0.1.0"
+dependencies = [
+ "ifc-model",
+ "ifc-schema",
 ]
 
 [[package]]

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#590)
+
+- Geometry and properties read units with one implementation, the new crate `ifc-units`. Door and window operations and georeferencing no longer refuse a file for a broken unit that is neither a length nor an angle.
+
+Semver: minor.
+
 ## [0.44.1] - 2026-12-25
 
 ### Fixed (#812)

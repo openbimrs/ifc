@@ -27,7 +27,7 @@ use ifc_georef::{
     resolve_property_set_georeferencing, GeorefError, GeorefView, ProjectToMap,
 };
 use ifc_model::{EntityId, Model, RecordDamage};
-use ifc_properties::{exact_unit, ExactPropertyError, ExactUnitError};
+use ifc_properties::{ExactPropertyError, ExactUnitError};
 use ifc_schema::{for_version, SchemaVersion};
 
 /// Why a model's coordinate operations could not be resolved.
@@ -72,7 +72,7 @@ impl std::error::Error for GeoreferencingError {}
 /// ([`resolve_property_set_georeferencing`]): the `IfcProject`'s, or else
 /// one per `IfcSite` carrying them, ordered by host. Property sets of those
 /// names in an IFC4 or IFC4X3 file are not read. Both use the project
-/// length unit's exact SI scale ([`exact_unit`] of `IFCLENGTHMEASURE`).
+/// length unit's exact SI scale ([`ifc_properties::project_length_scale`]).
 ///
 /// # Errors
 ///
@@ -196,10 +196,5 @@ fn project_length_scale(model: &Model) -> Result<f64, GeoreferencingError> {
             }),
         ));
     }
-    let unit = exact_unit(model, "IFCLENGTHMEASURE", None)
-        .map_err(GeoreferencingError::ProjectLengthUnit)?;
-    if unit.offset != 0.0 {
-        return Err(GeoreferencingError::OffsetLengthUnit { unit: unit.unit });
-    }
-    Ok(unit.scale)
+    ifc_properties::project_length_scale(model).map_err(GeoreferencingError::ProjectLengthUnit)
 }

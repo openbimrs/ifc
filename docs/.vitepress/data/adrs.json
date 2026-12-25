@@ -136,5 +136,11 @@
     "slug": "0023-derived-indexes-are-maintained-once-built",
     "status": "Accepted",
     "title": "Derived indexes are maintained once built"
+  },
+  {
+    "number": "0024",
+    "slug": "0024-units-are-read-by-one-crate",
+    "status": "Accepted",
+    "title": "Units are read by one crate"
   }
 ]

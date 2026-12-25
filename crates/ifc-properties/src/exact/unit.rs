@@ -26,28 +26,23 @@
 //!
 //! ## Internal split
 //!
-//! - `damage.rs`: [`ifc_model::RecordDamage`]'s answers as this module's
-//!   errors (#615, #684).
-//! - `resolve.rs`: one unit entity to its SI scale and dimensions, following
-//!   conversion chains and derived elements under a depth budget.
+//! - `ifc-units`: the units themselves, shared with `ifc-geometry` (#590):
+//!   the project's assignment, conversion chains and derived elements.
+//! - `error.rs`: its refusals as this module's errors.
 //! - `from_si.rs`: SI input to the unit that applies (#487).
 
-mod damage;
+mod error;
 mod from_si;
-mod resolve;
 
 use std::{fmt, sync::Arc};
 
 use ifc_model::{EntityId, Model, Value};
 use ifc_schema::{for_version, SchemaVersion};
+use ifc_units::UnitReader;
 
 use super::measure::{measure_unit, MeasureUnit};
-use super::refs::{ref_at, refs_at};
 use super::release::{bind_release, Release};
-use super::value::select_accepts_entity;
 use super::ExactPropertyError;
-use damage::Damage;
-use resolve::{declared_unit_type, Resolver};
 
 pub use from_si::{si_conversion, si_to_project};
 
@@ -271,12 +266,12 @@ pub fn exact_unit(
             offset: 0.0,
         });
     };
-    let damage = Damage::of(model)?;
+    let mut units = reader(model, release)?;
     let (unit, from_project) = match explicit_unit {
         Some(unit) => (unit, false),
-        None => (project_unit(model, release, &damage, &expected)?, true),
+        None => (units.project_unit(&expected)?, true),
     };
-    let resolved = Resolver::new(model, release, &damage).resolve(unit)?;
+    let resolved = units.resolve(unit)?;
     if !resolved.unit_type.eq_ignore_ascii_case(&expected) {
         return Err(ExactUnitError::UnitTypeMismatch {
             unit,
@@ -284,93 +279,29 @@ pub fn exact_unit(
             found: resolved.unit_type,
         });
     }
-    damage.settle(ExactUnit {
+    Ok(units.settle(ExactUnit {
         unit: Some(unit),
         from_project,
         dimensions: resolved.dimensions,
         scale: resolved.scale,
         offset: resolved.offset,
-    })
+    })?)
 }
 
-/// The one unit of `unit_type` in the single project's unit assignment.
-fn project_unit(
-    model: &Model,
-    release: Release,
-    damage: &Damage,
-    unit_type: &Arc<str>,
-) -> Result<EntityId, ExactUnitError> {
-    let project = match model.ids_of_type("IFCPROJECT") {
-        [] => return Err(damage.no_project()),
-        [project] => *project,
-        [first, second, ..] => {
-            return Err(ExactUnitError::MultipleProjects {
-                first: *first,
-                second: *second,
-            })
-        }
-    };
-    let entity = model.get(project).expect("type index is current");
-    damage.check(project)?;
-    release.require_exact_slots(project, entity)?;
-    let slot = release
-        .schema
-        .attribute_names("IFCPROJECT")
-        .iter()
-        .position(|name| name.eq_ignore_ascii_case("UnitsInContext"))
-        .expect("IfcProject declares UnitsInContext in every bundled release");
-    let no_unit = || damage.undeclared(unit_type);
-    // Optional in IFC4, mandatory in IFC2X3; a `$` states no units either way.
-    if matches!(entity.attributes.get(slot), Some(ifc_model::Value::Null)) {
-        return Err(no_unit());
-    }
-    let assignment = ref_at(project, entity.attributes.get(slot), "UnitsInContext")?;
-    let assignment_entity = model
-        .get(assignment)
-        .ok_or(ExactPropertyError::MissingReference {
-            from: project,
-            to: assignment,
-        })?;
-    damage.check(assignment)?;
-    release.require_exact_slots(assignment, assignment_entity)?;
-    if !assignment_entity.is_type("IFCUNITASSIGNMENT") {
-        return Err(ExactUnitError::UnsupportedUnit {
-            unit: assignment,
-            type_name: assignment_entity.type_name.clone(),
-        });
-    }
-    let units = refs_at(assignment, assignment_entity.attributes.first(), "Units")?;
-    let mut found = None;
-    for unit in units {
-        let unit_entity = model
-            .get(unit)
-            .ok_or(ExactPropertyError::MissingReference {
-                from: assignment,
-                to: unit,
-            })?;
-        damage.check(unit)?;
-        release.require_exact_slots(unit, unit_entity)?;
-        if !select_accepts_entity(release.schema, "IFCUNIT", &unit_entity.type_name) {
-            return Err(ExactUnitError::UnsupportedUnit {
-                unit,
-                type_name: unit_entity.type_name.clone(),
-            });
-        }
-        let declared = declared_unit_type(release, unit, unit_entity)?;
-        if declared
-            .as_deref()
-            .is_some_and(|declared| declared.eq_ignore_ascii_case(unit_type))
-        {
-            if let Some(first) = found.replace(unit) {
-                return Err(ExactUnitError::DuplicateProjectUnit {
-                    unit_type: unit_type.clone(),
-                    first,
-                    second: unit,
-                });
-            }
-        }
-    }
-    found.ok_or_else(no_unit)
+fn reader(model: &Model, release: Release) -> Result<UnitReader<'_>, ExactUnitError> {
+    Ok(UnitReader::new(model, release.version, release.schema)?)
+}
+
+/// Metres per project length unit, refused only for what makes that factor
+/// doubtful: a broken unit of another kind does not matter, and the model need
+/// not declare a release (#590). The factor `ifc-geometry` places shapes with.
+///
+/// # Errors
+///
+/// The refusals of [`exact_unit`] that concern the project, its assignment and
+/// its length and plane angle units.
+pub fn project_length_scale(model: &Model) -> Result<f64, ExactUnitError> {
+    Ok(ifc_units::length_and_angle(model)?.length_to_metres)
 }
 
 /// The one unit of `unit_type` (an `IfcUnitEnum` or `IfcDerivedUnitEnum`
@@ -385,14 +316,9 @@ fn project_unit(
 /// [`exact_unit`].
 pub fn exact_project_unit(model: &Model, unit_type: &str) -> Result<EntityId, ExactUnitError> {
     let release = bind_release(model)?;
-    let damage = Damage::of(model)?;
-    let unit = project_unit(
-        model,
-        release,
-        &damage,
-        &Arc::from(unit_type.to_ascii_uppercase()),
-    )?;
-    damage.settle(unit)
+    let units = reader(model, release)?;
+    let unit = units.project_unit(&Arc::from(unit_type.to_ascii_uppercase()))?;
+    Ok(units.settle(unit)?)
 }
 
 /// What unit a measure type takes in a release: none, a named unit of an
@@ -462,14 +388,14 @@ pub fn measure_unit_type(
 /// prefix ...).
 pub fn resolve_unit(model: &Model, unit: EntityId) -> Result<ConversionUnit, UnitConversionError> {
     let release = bind_release(model).map_err(ExactUnitError::from)?;
-    let damage = Damage::of(model)?;
+    let mut units = reader(model, release)?;
     let entity = model.get(unit).ok_or(ExactUnitError::Structure(
         ExactPropertyError::MissingReference {
             from: unit,
             to: unit,
         },
     ))?;
-    damage.check(unit)?;
+    units.check(unit).map_err(ExactUnitError::from)?;
     let is_a = |ancestor| release.schema.is_a(&entity.type_name, ancestor);
     if is_a("IFCMONETARYUNIT") {
         return Err(UnitConversionError::MonetaryUnit { unit });
@@ -477,10 +403,10 @@ pub fn resolve_unit(model: &Model, unit: EntityId) -> Result<ConversionUnit, Uni
     if is_a("IFCCONTEXTDEPENDENTUNIT") {
         return Err(UnitConversionError::ContextDependentUnit { unit });
     }
-    let resolved = Resolver::new(model, release, &damage).resolve(unit)?;
+    let resolved = units.resolve(unit).map_err(ExactUnitError::from)?;
     let (mantissa, decimal_exponent) =
         normalise_decimal(resolved.mantissa, resolved.decimal_exponent);
-    Ok(damage.settle(ConversionUnit {
+    let unit = ConversionUnit {
         name: unit_label(model, unit).into(),
         symbol: unit_symbol(model, unit, resolved.dimensions, resolved.scale),
         unit_type: Some(resolved.unit_type),
@@ -488,7 +414,8 @@ pub fn resolve_unit(model: &Model, unit: EntityId) -> Result<ConversionUnit, Uni
         mantissa,
         decimal_exponent,
         offset: resolved.offset,
-    })?)
+    };
+    Ok(units.settle(unit).map_err(ExactUnitError::from)?)
 }
 
 /// Convert `value` from one of the model's units to another.

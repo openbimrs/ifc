@@ -1,5 +1,5 @@
 use super::*;
-use ifc_model::Entity;
+use ifc_model::{Entity, Value};
 
 fn id(n: u32) -> EntityId {
     EntityId(n.into())
@@ -87,14 +87,6 @@ fn millimetres_scale_coordinates_down_by_a_thousand() {
     assert_eq!(scale.length_to_metres, 1e-3);
     assert_eq!(scale.length(3000.0), 3.0);
     assert!(!scale.is_metric_identity());
-}
-
-#[test]
-fn handles_the_whole_si_prefix_table() {
-    assert_eq!(prefix_factor("KILO"), Some(1e3));
-    assert_eq!(prefix_factor("CENTI"), Some(1e-2));
-    assert_eq!(prefix_factor("MICRO"), Some(1e-6));
-    assert_eq!(prefix_factor("UNRECOGNIZED"), None);
 }
 
 /// Degrees arrive as a conversion-based unit of pi/180 radians.
@@ -288,7 +280,7 @@ fn inch_stated_in_millimetres_reads_the_unit_component() {
 }
 
 #[test]
-fn nested_conversion_unit_is_unsupported() {
+fn a_conversion_unit_defined_through_another_resolves() {
     let model = model_with(
         vec![
             (1, si("LENGTHUNIT", None, "METRE")),
@@ -311,13 +303,8 @@ fn nested_conversion_unit_is_unsupported() {
         ],
         &[5],
     );
-    match resolve(&model) {
-        Err(error @ GeometryError::Unsupported { .. }) => {
-            assert_eq!(error.entity(), Some(id(3)));
-            assert!(error.is_unsupported());
-        }
-        other => panic!("expected Unsupported, got {other:?}"),
-    }
+    let scale = resolve(&model).expect("units");
+    assert!((scale.length_to_metres - 0.3048).abs() < 1e-15);
 }
 
 #[test]

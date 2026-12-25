@@ -32,6 +32,7 @@
 use std::sync::Arc;
 
 use ifc_model::{EntityId, Model, Value};
+pub use ifc_units::si::prefix_exponent;
 
 const NAMED_UNIT_TYPE: usize = 1;
 const SI_PREFIX: usize = 2;
@@ -138,32 +139,6 @@ impl UnitKind {
             _ => None,
         }
     }
-}
-
-/// The decimal exponent of an `IfcSIPrefix`.
-///
-/// Returns `None` for an unrecognised constant rather than assuming 0: a
-/// silent 1.0 would misreport every value using it.
-pub fn prefix_exponent(prefix: &str) -> Option<i32> {
-    Some(match prefix {
-        "EXA" => 18,
-        "PETA" => 15,
-        "TERA" => 12,
-        "GIGA" => 9,
-        "MEGA" => 6,
-        "KILO" => 3,
-        "HECTO" => 2,
-        "DECA" => 1,
-        "DECI" => -1,
-        "CENTI" => -2,
-        "MILLI" => -3,
-        "MICRO" => -6,
-        "NANO" => -9,
-        "PICO" => -12,
-        "FEMTO" => -15,
-        "ATTO" => -18,
-        _ => return None,
-    })
 }
 
 /// Read one unit by id.

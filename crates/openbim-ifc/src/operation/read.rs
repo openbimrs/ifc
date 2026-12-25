@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use ifc_geometry::{product_world_transform, units, GeometryError, Transform};
 use ifc_model::{Entity, EntityId, Model, Value};
-use ifc_properties::{exact_unit, ExactPredefinedSet, ExactSource, ExactUnitError};
+use ifc_properties::{project_length_scale, ExactPredefinedSet, ExactSource, ExactUnitError};
 use ifc_schema::{Schema, TypeKind};
 
 /// Why an attribute could not be read exactly.
@@ -123,9 +123,7 @@ pub(crate) fn positive_length(
 
 /// Metres per project length unit, resolved exactly.
 fn length_scale(model: &Model) -> Result<f64, ReadError> {
-    exact_unit(model, "IFCPOSITIVELENGTHMEASURE", None)
-        .map(|unit| unit.scale)
-        .map_err(ReadError::Unit)
+    project_length_scale(model).map_err(ReadError::Unit)
 }
 
 /// The product's world transform in metres, scaled by the exact length

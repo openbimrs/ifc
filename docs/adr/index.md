@@ -39,5 +39,6 @@ for new records.
 | [0021](/adr/0021-bindings-carry-placements-and-opt-in-meshes) | Bindings carry placements by default and meshes on request | Accepted |
 | [0022](/adr/0022-undo-records-exact-inverses-in-the-model) | Undo records exact inverses in the model | Accepted |
 | [0023](/adr/0023-derived-indexes-are-maintained-once-built) | Derived indexes are maintained once built | Accepted |
+| [0024](/adr/0024-units-are-read-by-one-crate) | Units are read by one crate | Accepted |
 
 <!-- ADR:INDEX:END -->

@@ -314,7 +314,7 @@ gate_features() {
     # into test builds and hide a leak.
     all_bound="ifc4,ifcxml,zip,validate,unreachable,properties,spatial,classification,material,systems,cost,schedule,alignments,styles,structural,resources,governance,georef,author,placements"
     for crate in ifc-validate ifc-spatial ifc-geometry ifc-properties ifc-classification \
-        ifc-material ifc-systems ifc-cost ifc-schedule ifc-alignment ifc-structural ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef; do
+        ifc-material ifc-systems ifc-cost ifc-schedule ifc-alignment ifc-structural ifc-resource ifc-approval ifc-constraint ifc-control ifc-georef ifc-units; do
         cargo test -p "$crate" --no-default-features --features ifc4 --lib
         cargo clippy -p "$crate" --no-default-features --features ifc4 --all-targets -- -D warnings
     done

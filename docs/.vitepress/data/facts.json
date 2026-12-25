@@ -360,6 +360,15 @@
       "status": "implemented",
       "version": "0.4.6"
     },
+    "ifc-units": {
+      "description": "What one unit of an IFC file means in SI: SI, conversion-based and derived units, resolved exactly or refused.",
+      "group": "core",
+      "registries": [],
+      "released": null,
+      "released_date": null,
+      "status": "implemented",
+      "version": "0.1.0"
+    },
     "ifc-validate": {
       "description": "Schema conformance: WHERE rules, cardinality, GUID and reference integrity.",
       "group": "core",
@@ -492,7 +501,7 @@
   },
   "crates": {
     "by_status": {
-      "implemented": 31,
+      "implemented": 32,
       "partial": 2,
       "scaffold": 0
     },
@@ -510,6 +519,7 @@
           "ifc-model",
           "ifc-schema",
           "ifc-step",
+          "ifc-units",
           "ifc-validate",
           "ifc-xml"
         ],
@@ -567,6 +577,6 @@
         "title": "Command-line tool"
       }
     ],
-    "total": 33
+    "total": 34
   }
 }

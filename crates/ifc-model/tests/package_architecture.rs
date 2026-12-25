@@ -9,6 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Package};
 
 const GENERIC: &[&str] = &["ifc-model", "ifc-schema"];
+/// Reads the project's units for `ifc-geometry` and `ifc-properties` alike
+/// (#590). Any domain crate or bridge may use it; a codec has no units.
+const UNITS: &str = "ifc-units";
 const CODECS: &[&str] = &["ifc-step", "ifc-xml"];
 const BRIDGES: &[&str] = &["ifc-geometry", "ifc-georef", "ifc-alignment"];
 /// The only bridge-to-bridge dependencies, as `(dependent, dependency)`
@@ -283,6 +286,7 @@ fn step_and_express_syntax_live_below_ifc() {
 fn layer_allows(krate: &str, dependency: &str) -> bool {
     match krate {
         "ifc-model" | "ifc-schema" => false,
+        UNITS => GENERIC.contains(&dependency),
         "ifc-step" => dependency == "ifc-model",
         // A metadata-tier catalog (ADR 0017): it owns no model records, so it
         // may read the schema tables for applicability but never the model.
@@ -296,9 +300,11 @@ fn layer_allows(krate: &str, dependency: &str) -> bool {
         // still may not reach a sibling, and a non-bridge still may not
         // reach a bridge.
         _ if BRIDGES.contains(&krate) => {
-            GENERIC.contains(&dependency) || BRIDGE_EDGES.contains(&(krate, dependency))
+            GENERIC.contains(&dependency)
+                || dependency == UNITS
+                || BRIDGE_EDGES.contains(&(krate, dependency))
         }
-        _ => GENERIC.contains(&dependency),
+        _ => GENERIC.contains(&dependency) || dependency == UNITS,
     }
 }
 
@@ -338,6 +344,14 @@ fn the_layer_rule_permits_only_bridge_to_bridge() {
 
     // Semantic siblings remain independent of each other.
     assert!(!layer_allows("ifc-cost", "ifc-schedule"));
+
+    // The units need the records and the tables, and no domain.
+    assert!(layer_allows("ifc-units", "ifc-schema"));
+    assert!(!layer_allows("ifc-units", "ifc-properties"));
+    assert!(layer_allows("ifc-geometry", "ifc-units"));
+    assert!(layer_allows("ifc-properties", "ifc-units"));
+    assert!(!layer_allows("ifc-step", "ifc-units"));
+    assert!(!layer_allows("ifc-model", "ifc-units"));
 
     // The foundations depend on nothing in the IFC layer.
     assert!(!layer_allows("ifc-model", "ifc-schema"));
