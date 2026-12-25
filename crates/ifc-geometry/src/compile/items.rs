@@ -6,6 +6,7 @@ use axiolid_mesh_compile_contract::MeshCompiler;
 use axiolid_model::GeometryNode;
 use ifc_model::{EntityId, Model};
 
+use super::finest::Finest;
 use super::{refused, MeshClosure, Tolerance, TriMesh};
 use crate::error::{GeometryError, GeometryResult};
 use crate::lower::items::lower_product_leaves;
@@ -116,6 +117,7 @@ pub fn compile_product_item_meshes_with<B: MeshCompiler>(
     };
     let lowered = session.finish(root)?;
 
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
     leaves
         .into_iter()
@@ -215,6 +217,7 @@ pub fn compile_product_item_meshes_net_with<B: MeshCompiler>(
         roots.dedup();
         let lowered = session.finish_roots(roots)?;
         let (graph, provenance) = (&lowered.graph, &lowered.provenance);
+        let backend = &Finest(backend);
         let compile = ExecutionOptions::new(tolerance);
         for leaf in net.leaves {
             let outcome = backend

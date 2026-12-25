@@ -27,6 +27,7 @@ use axiolid_contracts::ExecutionOptions;
 use axiolid_mesh_compile_contract::MeshCompiler;
 use ifc_model::{EntityId, Model};
 
+use super::finest::Finest;
 use super::{refused, CompiledMesh, Tolerance};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::openings::openings_by_host;
@@ -158,6 +159,7 @@ pub fn compile_instanced_bodies_with<B: MeshCompiler>(
         })
         .collect();
 
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
     let sources = representations
         .into_iter()

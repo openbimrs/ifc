@@ -61,6 +61,7 @@ use ifc_model::{EntityId, Model};
 pub use axiolid_core::Point3;
 pub use axiolid_mesh_compile_contract::{ChordDeviation, MeshClosure, PolylineCompiler};
 
+use super::finest::Finest;
 use super::{refused, CompiledMesh, Tolerance};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
@@ -431,6 +432,7 @@ pub(super) fn purpose_mesh<B: MeshCompiler>(
         return Ok(None);
     };
     let lowered = &split.lowered;
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
     backend
         .compile_mesh_reported(&lowered.graph, root, &options)

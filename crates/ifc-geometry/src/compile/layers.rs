@@ -6,6 +6,7 @@ use axiolid_mesh_compile_contract::MeshCompiler;
 use axiolid_model::GeometryNode;
 use ifc_model::{EntityId, Model};
 
+use super::finest::Finest;
 use super::{attribute_net_refusal, refused, MeshClosure, Tolerance, TriMesh};
 use crate::error::{GeometryError, GeometryResult};
 use crate::lower::{lower_product_layers, LayerBody, LayerCut, LoweringSession};
@@ -100,6 +101,7 @@ pub fn compile_product_layer_meshes_with<B: MeshCompiler>(
     let present: Vec<_> = layered.parts.iter().flatten().copied().collect();
     let root = session.node_for(product, GeometryNode::Collection(present))?;
     let lowered = session.finish(root)?;
+    let backend = &Finest(backend);
     let options = ExecutionOptions::new(tolerance);
 
     let mut parts = Vec::with_capacity(layered.parts.len());

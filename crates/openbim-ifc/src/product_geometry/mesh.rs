@@ -27,7 +27,9 @@
 //!
 //! The tolerance is [`Tolerance::MILLIMETRE`]: lowering converts every
 //! length to metres, so it is a millimetre whatever unit the file declared
-//! (ADR 0004 leaves tolerance to the bridge for exactly that reason).
+//! (ADR 0004 leaves tolerance to the bridge for exactly that reason). It is
+//! how far a mesh may stray from a curved surface; thinner sheets keep their
+//! shape (#812).
 //!
 //! # Cost
 //!
