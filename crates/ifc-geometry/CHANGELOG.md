@@ -18,6 +18,8 @@ everything released before per-crate changelogs began.
 
 Semver: minor (the lowered graph has another root for these Bodies).
 
+## [0.35.1] - 2026-12-25
+
 ### Fixed (#812)
 
 - Every function that compiles a mesh and `measure_product` merged points of an outline that lay within the tolerance, a millimetre as a rule. A flat sheet of 0.6 mm was refused, and one folded to an angle lost half its volume without an error. Points are now merged within a micrometre, or within as much more, up to the tolerance, as it takes to join an outline the file leaves open; `tolerance` is otherwise only how far the mesh may stray from a curved surface.
@@ -2722,7 +2724,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.35.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-geometry-v0.35.1...HEAD
+[0.35.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.1
 [0.35.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.35.0
 [0.34.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.1
 [0.34.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-geometry-v0.34.0

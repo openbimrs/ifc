@@ -18,6 +18,8 @@ everything released before per-crate changelogs began.
 
 Semver: patch.
 
+## [0.44.1] - 2026-12-25
+
 ### Fixed (#812)
 
 - `product_meshes` and its variants, `product_measures` and the other compiled geometry refused a body with an outline thinner than 1 mm, such as the sheet metal of a duct, or gave it a wrong shape without an error: an angle of 0.6 mm sheet had half its volume.
@@ -1933,7 +1935,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.44.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-v0.44.1...HEAD
+[0.44.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.1
 [0.44.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.44.0
 [0.43.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.43.0
 [0.42.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-v0.42.0

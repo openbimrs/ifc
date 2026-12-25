@@ -11,7 +11,7 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 | | |
 | --- | --- |
 | Status | <span class="status-partial">Partial</span> |
-| Latest release | 0.35.0 (2026-12-25) |
+| Latest release | 0.35.1 (2026-12-25) |
 | Registries | [crates.io `ifc-geometry`](https://crates.io/crates/ifc-geometry) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `geometry-select` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_geometry/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-geometry) |
@@ -44,173 +44,18 @@ IFC semantic views lowered into the format-neutral geometry DAG.
 
 ## Changes
 
-Latest release, 0.35.0 (2026-12-25):
+Latest release, 0.35.1 (2026-12-25):
+
+### Fixed (#812)
+
+- Every function that compiles a mesh and `measure_product` merged points of an outline that lay within the tolerance, a millimetre as a rule. A flat sheet of 0.6 mm was refused, and one folded to an angle lost half its volume without an error. Points are now merged within a micrometre, or within as much more, up to the tolerance, as it takes to join an outline the file leaves open; `tolerance` is otherwise only how far the mesh may stray from a curved surface.
+
+Semver: patch.
 
 ### Changed
 
-- Needs `axiolid-project` 0.4.1 and `axiolid-overlay` 0.4.10.
+- Needs `axiolid-mesh-compile` 0.3.69.
 
 Semver: patch.
-
-### Fixed
-
-- `product_measures`: the footprint of a small, finely faceted part was too small or zero, without an error. A bolt of 8 mm across with 60 sides had none.
-
-Semver: patch.
-
-### Changed (#470)
-
-- `measure_product` gives exact volumes and areas for pipes: extruded hollow circles, and swept disks along lines and arcs. Needs `axiolid-mesh-compile` 0.3.67.
-
-Semver: patch.
-
-### Fixed (#470)
-
-- `measure_product` refused bent pipes and handrails, whose triangles seen nearly edge-on the projection rejects (axiolid/kernel#564).
-- Measuring a boolean of several round parts, or of a revolved or swept one, took seconds. Its footprint now states no deviation, as with a sphere; its volume and area keep theirs.
-
-Semver: patch.
-
-### Changed (#470)
-
-- `measure_product` gives exact volumes and areas for CSG primitives, alone and in booleans. The footprint of a boolean with a sphere or a torus states no deviation, because certifying one takes seconds. Needs `axiolid-mesh-compile` 0.3.66.
-
-Semver: patch.
-
-### Fixed (#749)
-
-- A body with an `IfcCenterLineProfileDef` is a closed solid. Its sides faced inwards, and one along a straight line of two points was refused. Needs `axiolid-construct` 0.4.5.
-
-### Added (#749)
-
-- A centre line along an arc, a B-spline or a composite of those, not only along an `IfcPolyline`.
-
-Semver: minor (additive).
-
-### Changed
-
-- The reference backend needs `axiolid-mesh-compile` 0.3.65, which brings `axiolid-brep-boolean` 0.1.22. Before, the exact boolean of a solid with a cavity of reversed faces, or of two equal cylinders crossing at an angle, could be wrong without an error (axiolid/kernel#137, #121). Of ours only `measure` uses exact booleans; meshes were not affected.
-- `measure` uses an exact volume only when the triangles of the same body allow it, and else gives theirs with its deviation.
-
-Semver: patch.
-
-### Fixed (#763)
-
-- `measure_product` measures a closed face set that holds triangles without area. Requires `axiolid-measure` 0.3.21 and `axiolid-mesh` 0.3.8 (axiolid/kernel#545).
-
-Semver: patch.
-
-### Added (#457)
-
-- `ContextSelector` and `ContextFilter`: the representation contexts to take a product's representation from, best first, by id, `ContextType`, `ContextIdentifier` or `TargetView`, also from text (`#12`, `Model/Body/SKETCH_VIEW`, `*`). `select_representation_in_contexts`, `LoweringSession::with_contexts`, `compile::compile_product_mesh_in_contexts_with` and `compile::measure_product_in_contexts` take one. Without it the choice is as before.
-- `RepresentationContext::resolved_type` and `TargetView::name`.
-
-Semver: minor (additive).
-
-### Added (#470)
-
-- Feature `measure`: `compile::measure_product` gives the volume, surface area, footprint area (seen along world Z) and bounds of a product's Body, gross or net of openings. Volume and area are exact where the exact compiler builds the body, else the mesh's; each `Measured` names its source and certified deviation. A shape the file does not declare a solid is `NoVolume::NotASolid`, which carries what its triangles enclose when they close.
-
-Semver: minor (additive).
-
-### Tests (#453)
-
-- `tests/mapped_operators.rs` pins mapped swept solids under mirroring and non-uniform `IfcCartesianTransformationOperator3D`s: volume, centroid, bounds and a right side out surface against closed forms. They already lowered exactly, through a non-rigid instance.
-
-### Changed
-
-- With `compile`: `axiolid-mesh-compile` 0.3.63, `axiolid-model` 0.3.20, `axiolid-reference` 0.3.23 and, for the reference backend, `axiolid-construct` 0.4.3. The deviation of a body clipped by a triangular bounded half-space is certified within the request again instead of a sound bound of 1.03 m (#739, axiolid/kernel#523). A reversed face's loop is read about the face's normal (axiolid/kernel#531), and faces that close across a collapsed edge or lie between two poles mesh (axiolid/kernel#499, axiolid/kernel#500).
-
-Semver: minor (dependency floors).
-
-### Added (#452)
-
-- Profile boundaries: a whole `IfcCircle` or `IfcEllipse`, a closed `IfcBSplineCurveWithKnots` (rational or not) and an `IfcTrimmedCurve` that closes are the outer or inner curve of an arbitrary profile, and ellipse and B-spline pieces, whole or trimmed, are segments of a composite one. They stay exact curves. A B-spline trimmed by a point alone is refused: its parameter is not stated.
-- `lower_open_profile_node` lowers an `IfcArbitraryOpenProfileDef` along arcs, B-splines and composites, not only an `IfcPolyline`.
-
-Semver: minor (additive).
-
-### Added (#643)
-
-- With `compile`: `compile_instanced_bodies(_with)` meshes each mapped representation once, in its own coordinates, and gives every product its `BodyInstance`s (`IfcMappedItem`, `IfcRepresentationMap`, transform to world), the items that are not mapped and the openings that void it. `InstancedBody::is_shared` says whether the instances alone are the Body.
-- `openings_by_host`: the openings of every voided element in one scan.
-
-Semver: minor (additive).
-
-### Performance (#707)
-
-- `lower_product_layers`, and with it `compile_product_layer_meshes`: a layer of a single `IfcExtrudedAreaSolid` is stated as an extrusion instead of a boolean when the planes run parallel to the profile (a slab, any profile) or along the sweep of a convex straight-edged profile (a wall, mitred ends included). Same parts, volumes and closure, 13 times faster for a four-layer wall (`benchmarks/baseline.md`); the triangulation of a part may differ. Every other Body, and a layer that would be empty or thinner than a micrometre, is cut by booleans as before.
-
-### Fixed (#747)
-
-- `IfcLShapeProfileDef`, `IfcUShapeProfileDef`, `IfcCShapeProfileDef` and `IfcTrapeziumProfileDef` sections lay off their `Position`: an L by half of both legs, a U or C by half its width, a trapezium by half its bounding box. IFC puts the centre of the bounding box there, and so does the lowering now, for bodies, net bodies and graphs. In a graph these profiles are a `Profile::Derived` translation of the section.
-- `IfcZShapeProfileDef`: `FlangeWidth` is measured over the web, as in the published figure; the section was one web thickness too wide on each side. A flange no wider than the web is `Degenerate`.
-
-### Fixed
-
-- An IFC2X3 `IfcRectangularPyramid` meshed half its base away from where the file puts it: IFC2X3 TC1 has one corner of the base at `Position`, IFC4 and IFC4X3 the centre of the base, and every release was read as the latter.
-
-### Added (#641)
-
-- `BodyItem::csg`: the tree of an `IfcCsgSolid` or boolean result, or one CSG primitive, as `CsgOperand` (operator, operands, `CsgPrimitive` dimensions in metres, `Position`, swept solids, half spaces), in the item's own frame. Kernel-free and as authored; nothing is evaluated.
-
-### Changed
-
-- `body_description` now reads the operands of a boolean, so a body whose tree is cyclic, dangling, deeper than 64 booleans or has a primitive without a positive dimension is refused, as lowering refuses it.
-
-Semver: minor.
-
-### Added (#456)
-
-- `NetOptions::parent_openings` (`with_parent_openings`): a net body also loses the openings of the elements it is a part of through `IfcRelAggregates`, at every level, so a wall's window is cut from its `IfcBuildingElementPart`s. A convention of implementers, not a rule of IFC, and off by default.
-
-Semver: minor (additive).
-
-### Added (#642, #459)
-
-- `IfcAnnotationFillArea` lowers to a planar surface, its outer boundary less the inner ones, so `compile_product_mesh_for` meshes it with closure `Surface`. 2D boundaries lie in the representation's xy plane; 3D polylines, indexed poly-curves, conics, trims and composites state their own. Boundaries that leave one plane by more than the model's `Precision`, or mix 2D and 3D, are `Degenerate`. `BodyKind::classify` knows the family.
-- `IfcCraneRailAShapeProfileDef` (IFC2X3) is read (`ProfileParameters::CraneRailA`) and lowers to the outline of its published figure, `Radius` rounding the two top edges of the head. `IfcCraneRailFShapeProfileDef` stays refused.
-
-### Added (#710)
-
-- With `compile`: `ProductPolylines::fill_areas`, the boundary polylines of every `IfcAnnotationFillArea` of a representation, also inside an `IfcMappedItem`, to the same chord bound as the curves. `skipped` still lists the representation's own.
-
-Semver: minor (additive; a fill area no longer refuses a mesh).
-
-### Added (#665)
-
-- With `compile`: `compile_product_item_meshes_net_with` / `compile_product_item_meshes_net`, one mesh per leaf item of a Body with every voiding opening subtracted from each, as `ItemNetMeshes { items, openings, taken_as_applied }`. Without openings the items are the gross ones bit for bit. A refusal names the opening, or the item when it is a surface.
-
-### Added (#711, #712)
-
-- With `compile`: `compile_product_mesh_net_with_options` takes `NetOptions`, and `NetMesh::taken_as_applied` lists the openings taken as already applied.
-- `LoweringSession::finish_roots` freezes a graph with several output roots, in order.
-
-Semver: minor (additive).
-
-### Fixed (#694)
-
-- `StartParam`/`EndParam` over an `IfcIndexedPolyCurve` directrix are read in the curve's own parameter, 1 per straight edge and each arc's angle in the plane-angle unit (IFC4 ADD2 TC1, Figure 392), and applied by cutting its segments. They were scaled as lengths. A range past the curve is `Degenerate`. An `IfcPointOnCurve` parameter on an indexed curve with `Segments` is refused as `Unsupported`.
-- A trim parameter of a B-spline curve is a knot value and is no longer scaled by the length unit.
-
-### Fixed (#653)
-
-- `product_bounds` bounds only the positions a mesh's faces use, so points of a shared or padded `IfcCartesianPointList3D` no face names no longer enlarge the box, exact or tessellated.
-
-### Changed (#685)
-
-- After a lenient read, an undeclared length unit is `UnitsIncomplete` instead of `LengthUnitUndeclared` when a skipped record names an id a kept record holds.
-
-Semver: patch.
-
-### Fixed (#714)
-
-- `IfcSurfaceOfRevolution` under a mirroring frame lowers with its axis negated, so `u` keeps running as the file's trims and faces read it. A part of the surface taken by angle was the complementary part before.
-
-### Changed (kernel floors)
-
-- With `compile`: `axiolid-mesh-compile` 0.3.54, `axiolid-model` 0.3.19, `axiolid-reference` 0.3.20 and, for the reference backend, `axiolid-construct` 0.4.1. `IfcAdvancedFace`s on `IfcSurfaceOfRevolution` and `IfcSurfaceOfLinearExtrusion` mesh from their 3D edges, and a face through a sphere pole meshes (both were refused); curved faces meet the requested tolerance where their certified bound exceeded it; an offset run beside a mitre is certified. A region whose rings cross into each other is refused (axiolid/kernel#448). A boolean's bound also covers the mesh's distance to the exact result, and is far too large for some clips whose mesh is right (#739, axiolid/kernel#523).
-
-Semver: minor (kernel floors on a new `axiolid-construct` line).
 
 Full history: [`crates/ifc-geometry/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-geometry/CHANGELOG.md)

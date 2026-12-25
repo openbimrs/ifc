@@ -11,7 +11,7 @@ The openbim-ifc command: validate, convert, inspect, query and edit IFC files (S
 | | |
 | --- | --- |
 | Status | <span class="status-partial">Partial</span> |
-| Latest release | 0.6.1 (2026-12-25) |
+| Latest release | 0.6.2 (2026-12-25) |
 | Registries | [crates.io `openbim-ifc-cli`](https://crates.io/crates/openbim-ifc-cli) |
 | API documentation | [docs.rs](https://docs.rs/openbim-ifc-cli) |
 | Source | [`crates/openbim-ifc-cli/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-cli) |
@@ -36,80 +36,12 @@ and formats the result. Nothing here interprets IFC on its own.
 
 ## Changes
 
-Latest release, 0.6.1 (2026-12-25):
+Latest release, 0.6.2 (2026-12-25):
 
-### Added (#471)
+### Changed
 
-- `patch absolute-coordinates`: far-off coordinates out of the shapes, into the placements.
-
-### Added (#477)
-
-- `export-cobie FILE OUTPUT`: the COBie 2.4 handover sheets as a workbook or as CSV files, with what they lack reported; `--strict` fails the run on gaps.
+- The prebuilt binaries, Debian packages and the Homebrew formula include the geometry backend, so `export` writes glTF, GLB and OBJ without a build from source. `cargo install` still needs `--features mesh`.
 
 Semver: minor (additive).
-
-### Added (#466)
-
-- `patch migrate --to ifc2x3|ifc4|ifc4x3`: the model in another release, with what does not carry over listed.
-
-Semver: minor (additive).
-
-### Added (#475)
-
-- `import-plan` and `export-plan`: work schedules from and to Microsoft Project XML and Primavera P6 XML.
-
-Semver: minor (additive).
-
-### Added (#476)
-
-- `import-costs` and `export-costs`: cost schedules from and to CSV, TSV and XLSX tables.
-
-Semver: minor (additive).
-
-### Added (#734)
-
-- `doctor`: compare models with a reference, report what is wrong and which fixes fit, and write a fixed model with `--fix`.
-
-Semver: minor (additive).
-
-### Added (#471)
-
-- `patch extract`, `patch split` and `patch merge`: keep selected elements, write a model for each storey, and join models.
-
-Semver: minor (additive).
-
-### Added (#471)
-
-- `patch`: change the whole model by a recipe, `purge`, `global-ids`, `move`, `origin` or `context-origin`, into a new file or in place, with a dry run and a JSON report.
-
-Semver: minor (additive).
-
-### Changed (#535)
-
-- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
-
-Semver: minor (more findings).
-
-### Added (#754)
-
-- `edit --si` and `import-table --si` read numbers as SI values. The report says so in `input_units` and shows changes in the model's units.
-
-### Added (#473)
-
-- `convert` and `export` take `--include` and `--exclude` selectors, repeatable, and `--log-format json`. `convert` removes the other elements with what only they use.
-- `export` takes `--rotate`, `--offset`, `--center` and `--threads`. The thread count never changes the output.
-
-### Added (#460, #457)
-
-- `export IN OUT`: each product's mesh as glTF, GLB or OBJ, with its placement, name, `GlobalId` and colour. `--include` and `--exclude` choose products, `--gross` keeps openings, `--context` takes shapes from named representation contexts. A product that cannot be meshed is reported and the run exits 1.
-- Feature `mesh`, off by default, links the geometry backend `export` needs. A build without it refuses the command with `unsupported`.
-
-Semver: minor (additive).
-
-### Changed (#600)
-
-- Relationship listings build the reverse index once per run instead of once per object.
-
-Semver: patch.
 
 Full history: [`crates/openbim-ifc-cli/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-cli/CHANGELOG.md)

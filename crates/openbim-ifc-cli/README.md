@@ -57,6 +57,11 @@ nothing written). A refusal names its kind on stderr
 (`unsupported-schema`, `missing-entity`, ...) and never becomes an empty or
 guessed answer.
 
+The downloads include the geometry backend that `export` needs; `cargo install`
+takes `--features mesh` for it. That backend is the Axiolid kernel, licensed
+MPL-2.0 OR LicenseRef-Commercial, with its source at
+[github.com/axiolid/kernel](https://github.com/axiolid/kernel).
+
 - Guide: [openbimrs.github.io/ifc/guide/cli](https://openbimrs.github.io/ifc/guide/cli)
 - Releases and checksums: [GitHub releases](https://github.com/openbimrs/ifc/releases)
 - Source and issues: [github.com/openbimrs/ifc](https://github.com/openbimrs/ifc)
