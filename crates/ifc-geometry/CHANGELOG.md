@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed
+
+- Needs `axiolid-project` 0.4.1 and `axiolid-overlay` 0.4.10.
+
+Semver: patch.
+
 ### Fixed
 
 - `product_measures`: the footprint of a small, finely faceted part was too small or zero, without an error. A bolt of 8 mm across with 60 sides had none.

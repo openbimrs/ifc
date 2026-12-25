@@ -205,9 +205,8 @@ fn measure(
         deviation: bound,
     };
     let footprint_area = footprint(mesh, tolerance)
-        .map_err(|error| degenerate(format!("body cannot be projected: {error:?}")))?
         .map(tessellated)
-        .ok_or_else(|| degenerate("body is too finely faceted to be projected".to_owned()))?;
+        .map_err(|error| degenerate(format!("body cannot be projected: {error:?}")))?;
 
     let solid = outcome.closure == MeshClosure::Solid;
     let exact = solid
@@ -370,12 +369,11 @@ fn area(mesh: &TriMesh) -> f64 {
         .sum()
 }
 
-/// The area `mesh` covers seen along Z; `None` when its triangles are too small
-/// for the projection to take them all in.
+/// The area `mesh` covers seen along Z.
 fn footprint(
     mesh: &TriMesh,
     tolerance: Tolerance,
-) -> Result<Option<f64>, axiolid_project::ProjectionError> {
+) -> Result<f64, axiolid_project::ProjectionError> {
     // About a vertex: a national grid's coordinates leave the overlay no
     // digits for the shape.
     let base = mesh.positions.first().copied().unwrap_or(Point3::ZERO);
@@ -385,46 +383,12 @@ fn footprint(
     }
     let plan = PlaneFrame::new(Point3::ZERO, Vec3::X, Vec3::Y, Tolerance::MILLIMETRE)
         .expect("the world axes are orthonormal");
-    // Three things go wrong at the tolerance asked for. A triangle seen nearly
-    // edge-on has corners nearer than it, and the whole mesh is refused for
-    // it, as a horizontal pipe is (axiolid/kernel#564). A triangle of less
-    // than its square is left out, which loses the whole of a small, finely
-    // faceted part. And edges of the outline shorter than it are merged, which
-    // cuts the corners of a fine circle. All pass at a finer one; how fine
-    // depends on the narrowest triangle, so the first that takes in everything
-    // counts.
-    let mut refusal = None;
-    for finer in [1e-3, 1e-4, 1e-5, 1e-6] {
-        let Ok(fine) = Tolerance::new(tolerance.linear() * finer, tolerance.angular()) else {
-            continue;
-        };
-        match axiolid_project::project_mesh(&local, plan, fine) {
-            Ok(found) => {
-                let area = axiolid_overlay::total_area(&found.polygons);
-                let lost = left_out(&local, fine);
-                // Rounding gives a triangle seen exactly edge-on some area.
-                if lost <= 1e-4 * area || lost <= f64::EPSILON {
-                    return Ok(Some(area));
-                }
-            }
-            Err(error) => refusal = Some(error),
-        }
-    }
-    refusal.map_or(Ok(None), Err)
-}
-
-/// The plan area of the triangles `axiolid_project::project_mesh` leaves out
-/// for being smaller than the tolerance squared; it only counts them.
-fn left_out(mesh: &TriMesh, tolerance: Tolerance) -> f64 {
-    let (triangles, _) = mesh.indices.as_chunks::<3>();
-    triangles
-        .iter()
-        .map(|triangle| {
-            let [a, b, c] = triangle.map(|index| mesh.positions[index as usize]);
-            (b - a).cross(c - a).z.abs() / 2.0
-        })
-        .filter(|area| *area <= tolerance.linear().powi(2))
-        .sum()
+    // The projection merges edges of the outline shorter than its tolerance,
+    // which cuts the corners of a fine circle and may lose the whole of a
+    // small part. A thousand times finer that is nothing.
+    let fine = Tolerance::new(tolerance.linear() * 1e-3, tolerance.angular()).unwrap_or(tolerance);
+    let found = axiolid_project::project_mesh(&local, plan, fine)?;
+    Ok(axiolid_overlay::total_area(&found.polygons))
 }
 
 #[cfg(test)]

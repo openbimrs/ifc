@@ -145,8 +145,9 @@ axiolid-curve-evaluate-contract = { version = "0.3.7" }
 # #763).
 axiolid-measure = { version = "0.3.21" }
 # The union of a projected mesh and its area (#470).
-axiolid-overlay = { version = "0.4.7" }
-axiolid-project = { version = "0.4.0" }
+axiolid-overlay = { version = "0.4.10" }
+# 0.4.1 keeps every triangle that is not edge-on (axiolid/kernel#564).
+axiolid-project = { version = "0.4.1" }
 axiolid-topology = { version = "0.3.0" }
 # Execution provider. Only ifc-geometry's opt-in `compile` feature may use
 # these; the default dependency graph stays representation-only (ADR 0004).
