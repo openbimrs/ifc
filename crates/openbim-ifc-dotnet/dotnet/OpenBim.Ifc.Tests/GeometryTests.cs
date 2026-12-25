@@ -2,6 +2,7 @@
 // the native library carries the `graph` and `mesh` features, as smoke.c's
 // `geometry()` checks them.
 
+using System;
 using System.Linq;
 using Xunit;
 

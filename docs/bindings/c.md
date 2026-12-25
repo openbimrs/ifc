@@ -721,8 +721,8 @@ size_t products = 0, node_count = 0, string_len = 0;
 openbim_ifc_v0_1_model_product_sections(model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET,
                                         &products, NULL, 0, &node_count, NULL, 0,
                                         &string_len);
-OpenbimIfcValueNode *nodes = calloc(node_count + 1, sizeof *nodes);
-uint8_t *strings = malloc(string_len + 1);
+OpenbimIfcValueNode *nodes = (OpenbimIfcValueNode *)calloc(node_count + 1, sizeof *nodes);
+uint8_t *strings = (uint8_t *)malloc(string_len + 1);
 if (openbim_ifc_v0_1_model_product_sections(
         model, plane, NULL, 0, OPENBIM_IFC_SECTION_NET, &products, nodes, node_count,
         &node_count, strings, string_len, &string_len) == OPENBIM_IFC_STATUS_OK) {
