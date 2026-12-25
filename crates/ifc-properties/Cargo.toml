@@ -24,6 +24,7 @@ group = "domain"
 ifc-model.workspace = true
 # No default features: the release features choose the tables (#306).
 ifc-schema.workspace = true
+ifc-units.workspace = true
 
 [dev-dependencies]
 # `Schema::from_express` for tests that parse EXPRESS fixtures or the
@@ -47,11 +48,11 @@ default = ["ifc2x3", "ifc4", "ifc4x1", "ifc4x2", "ifc4x3"]
 # default keeps all five, as before; a size-sensitive build (browser WASM)
 # names only the releases it ships, and the `openbim-ifc` facade forwards
 # its own release features here.
-ifc2x3 = ["ifc-schema/ifc2x3"]
-ifc4 = ["ifc-schema/ifc4"]
-ifc4x1 = ["ifc-schema/ifc4x1"]
-ifc4x2 = ["ifc-schema/ifc4x2"]
-ifc4x3 = ["ifc-schema/ifc4x3"]
+ifc2x3 = ["ifc-schema/ifc2x3", "ifc-units/ifc2x3"]
+ifc4 = ["ifc-schema/ifc4", "ifc-units/ifc4"]
+ifc4x1 = ["ifc-schema/ifc4x1", "ifc-units/ifc4x1"]
+ifc4x2 = ["ifc-schema/ifc4x2", "ifc-units/ifc4x2"]
+ifc4x3 = ["ifc-schema/ifc4x3", "ifc-units/ifc4x3"]
 
 [lints]
 workspace = true

@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#590)
+
+- Geometry and properties read units with one implementation, the new crate `ifc-units`. Door and window operations and georeferencing no longer refuse a file for a broken unit that is neither a length nor an angle.
+
+Semver: minor.
+
 ### Added (#513)
 
 - Feature `section`: `product_sections` cuts Bodies by a plane, for floor plans and cross-sections. The outlines are closed, have holes, name their representation item and are in the plane's own coordinates; curved surfaces are cut within a millimetre.

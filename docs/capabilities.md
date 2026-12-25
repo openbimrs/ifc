@@ -56,6 +56,7 @@ committed figure that moves that often only produces merge conflicts.
 | `ifc-systems` | <span class="status-implemented">Implemented</span> |  |
 | `ifc-tabular` | <span class="status-implemented">Implemented</span> |  |
 | `ifc-template-catalog` | <span class="status-implemented">Implemented</span> |  |
+| `ifc-units` | <span class="status-implemented">Implemented</span> |  |
 | `ifc-validate` | <span class="status-implemented">Implemented</span> |  |
 | `ifc-xml` | <span class="status-implemented">Implemented</span> |  |
 | `openbim-ifc` | <span class="status-implemented">Implemented</span> |  |
@@ -78,7 +79,7 @@ Every concrete `IfcRepresentationItem` subtype in IFC4 ADD2 TC1 and IFC4X3 ADD2 
 
 <!-- CAPABILITIES:SCAFFOLDCOUNT:BEGIN -->
 
-0 of 33 crates are scaffolds.
+0 of 34 crates are scaffolds.
 
 <!-- CAPABILITIES:SCAFFOLDCOUNT:END -->
 

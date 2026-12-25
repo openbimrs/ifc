@@ -2,7 +2,7 @@
 
 # Crate reference
 
-The family is 33 crates, each versioned and released on its own. Most applications depend on the [`openbim-ifc`](./crates/openbim-ifc) facade and enable the features they need; the crates below are what those features pull in.
+The family is 34 crates, each versioned and released on its own. Most applications depend on the [`openbim-ifc`](./crates/openbim-ifc) facade and enable the features they need; the crates below are what those features pull in.
 
 Every page here is generated from the crate itself: its manifest, its crate documentation and its changelog.
 
@@ -20,6 +20,7 @@ Every page here is generated from the crate itself: its manifest, its crate docu
 | [`ifc-model`](./crates/ifc-model) | <span class="status-implemented">Implemented</span> | 0.4.9 | The IFC entity graph: storage and structural queries, free of domain semantics and serialization. |
 | [`ifc-schema`](./crates/ifc-schema) | <span class="status-implemented">Implemented</span> | 0.3.7 | IFC schema as data: entity table, supertype chain, attribute names. |
 | [`ifc-step`](./crates/ifc-step) | <span class="status-implemented">Implemented</span> | 0.6.6 | STEP physical file (ISO 10303-21) codec for the IFC model. |
+| [`ifc-units`](./crates/ifc-units) | <span class="status-implemented">Implemented</span> | not released | What one unit of an IFC file means in SI: SI, conversion-based and derived units, resolved exactly or refused. |
 | [`ifc-validate`](./crates/ifc-validate) | <span class="status-implemented">Implemented</span> | 0.8.3 | Schema conformance: WHERE rules, cardinality, GUID and reference integrity. |
 | [`ifc-xml`](./crates/ifc-xml) | <span class="status-implemented">Implemented</span> | 0.5.2 | ifcXML (ISO 10303-28) codec for the IFC model. |
 

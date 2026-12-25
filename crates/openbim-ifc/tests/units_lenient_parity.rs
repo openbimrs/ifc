@@ -5,7 +5,7 @@
 
 use ifc::geometry::units::resolve;
 use ifc::geometry::GeometryError;
-use ifc::properties::{exact_unit, ExactPropertyError, ExactUnitError};
+use ifc::properties::{exact_unit, project_length_scale, ExactPropertyError, ExactUnitError};
 use ifc::{Codec, Diagnostic, DiagnosticKind, EntityId, Model, ParseOptions, StepCodec};
 
 #[derive(Debug, PartialEq)]
@@ -223,4 +223,19 @@ fn both_resolutions_give_one_verdict() {
         assert_eq!(properties_verdict(&model), expected, "properties: {name}");
         assert_eq!(geometry_verdict(&model), expected, "geometry: {name}");
     }
+}
+
+/// The factor a shape is placed with is the one door and window sizes are read
+/// with, and a broken pressure unit takes neither away (#590).
+#[test]
+fn a_broken_pressure_unit_leaves_the_length_unit() {
+    let model = lenient(&units(
+        &[(8, "#8=IFCSIUNIT(*,.PRESSUREUNIT.,.BOGUS.,.PASCAL.,$);")],
+        "",
+    ));
+    let geometry = resolve(&model).expect("a length unit").length_to_metres;
+    assert_eq!(project_length_scale(&model), Ok(geometry));
+    assert_eq!(geometry, 1e-3);
+    // A property value still needs a sound assignment.
+    assert!(exact_unit(&model, "IFCLENGTHMEASURE", None).is_err());
 }

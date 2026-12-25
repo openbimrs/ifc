@@ -22,7 +22,7 @@ bindings. This file is the only `AGENTS.md`; before editing a crate, read its
 ## Dependency rule
 
 Dependencies point down: `ifc-model` and `ifc-schema` at the bottom, codecs
-and domain views above them, the `openbim-ifc` facade above those, and the
+and domain views above them (domain crates may also use `ifc-units`, ADR 0024), the `openbim-ifc` facade above those, and the
 bindings above the facade through `openbim-ifc-binding-core`. Sibling domain
 crates never depend on one another; cross-domain work belongs in the facade.
 The geometry bridges (`ifc-geometry`, `ifc-georef`, `ifc-alignment`) have

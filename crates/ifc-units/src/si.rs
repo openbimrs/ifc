@@ -18,17 +18,43 @@
 use ifc_schema::SchemaVersion;
 
 /// SI dimensional exponents, `[L, M, T, I, Θ, N, J]`.
-pub(crate) type Dimensions = [i32; 7];
+pub type Dimensions = [i32; 7];
 
 const IFC4_FARAD: Dimensions = [-2, -1, 4, 2, 0, 0, 0];
 const IFC2X3_FARAD: Dimensions = [-2, -1, 4, 1, 0, 0, 0];
 const IFC4_CAPACITANCE: Dimensions = [-2, -1, 4, 2, 0, 0, 0];
 const IFC2X3_CAPACITANCE: Dimensions = [-2, 1, 4, 1, 0, 0, 0];
 
+/// The decimal exponent of an `IfcSIPrefix`.
+///
+/// Returns `None` for an unrecognised constant rather than assuming 0: a
+/// silent 1.0 would misreport every value using it.
+pub fn prefix_exponent(prefix: &str) -> Option<i32> {
+    Some(match prefix {
+        "EXA" => 18,
+        "PETA" => 15,
+        "TERA" => 12,
+        "GIGA" => 9,
+        "MEGA" => 6,
+        "KILO" => 3,
+        "HECTO" => 2,
+        "DECA" => 1,
+        "DECI" => -1,
+        "CENTI" => -2,
+        "MILLI" => -3,
+        "MICRO" => -6,
+        "NANO" => -9,
+        "PICO" => -12,
+        "FEMTO" => -15,
+        "ATTO" => -18,
+        _ => return None,
+    })
+}
+
 /// The power a prefix is raised to: `SQUARE_METRE` 2, `CUBIC_METRE` 3.
 ///
 /// Every other `IfcSIUnitName` is a first-power unit.
-pub(crate) fn name_power(name: &str) -> i32 {
+pub fn name_power(name: &str) -> i32 {
     match name.to_ascii_uppercase().as_str() {
         "SQUARE_METRE" => 2,
         "CUBIC_METRE" => 3,
@@ -38,7 +64,7 @@ pub(crate) fn name_power(name: &str) -> i32 {
 
 /// `IfcDimensionsForSiUnit` of the given release, or `None` for a name the
 /// function does not list (its `OTHERWISE` branch is not a unit).
-pub(crate) fn si_name_dimensions(version: SchemaVersion, name: &str) -> Option<Dimensions> {
+pub fn si_name_dimensions(version: SchemaVersion, name: &str) -> Option<Dimensions> {
     Some(match name.to_ascii_uppercase().as_str() {
         "METRE" => [1, 0, 0, 0, 0, 0, 0],
         "SQUARE_METRE" => [2, 0, 0, 0, 0, 0, 0],
@@ -79,7 +105,7 @@ pub(crate) fn si_name_dimensions(version: SchemaVersion, name: &str) -> Option<D
 ///
 /// `None` for `USERDEFINED` (the function answers `UNKNOWN`) and for any
 /// constant it does not list.
-pub(crate) fn unit_enum_dimensions(version: SchemaVersion, unit_type: &str) -> Option<Dimensions> {
+pub fn unit_enum_dimensions(version: SchemaVersion, unit_type: &str) -> Option<Dimensions> {
     Some(match unit_type.to_ascii_uppercase().as_str() {
         "LENGTHUNIT" => [1, 0, 0, 0, 0, 0, 0],
         "MASSUNIT" => [0, 1, 0, 0, 0, 0, 0],
@@ -121,7 +147,7 @@ pub(crate) fn unit_enum_dimensions(version: SchemaVersion, unit_type: &str) -> O
 /// the kilogram, not the gram, is the SI base unit of mass (the `IfcSIUnit`
 /// definition says an unprefixed mass unit is the gram), and degrees Celsius
 /// sit 273.15 above kelvin.
-pub(crate) fn si_to_base(prefix_exponent: i32, name: &str) -> (f64, f64) {
+pub fn si_to_base(prefix_exponent: i32, name: &str) -> (f64, f64) {
     let upper = name.to_ascii_uppercase();
     let power = name_power(&upper);
     let base_exponent = if upper == "GRAM" { -3 } else { 0 };
@@ -138,7 +164,7 @@ pub(crate) fn si_to_base(prefix_exponent: i32, name: &str) -> (f64, f64) {
 /// name's power, less three for the gram. The scale is exactly
 /// `10^si_decimal_exponent`, kept as an integer so that conversions between
 /// prefixed units shift by an exact power of ten (#469).
-pub(crate) fn si_decimal_exponent(prefix_exponent: i32, name: &str) -> i32 {
+pub fn si_decimal_exponent(prefix_exponent: i32, name: &str) -> i32 {
     let upper = name.to_ascii_uppercase();
     let base_exponent = if upper == "GRAM" { -3 } else { 0 };
     prefix_exponent * name_power(&upper) + base_exponent

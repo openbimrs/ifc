@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#590)
+
+- `units::resolve` reads units through the new crate `ifc-units`, as `ifc-properties` does. A length or angle unit defined through another conversion-based unit now resolves. One with a wrong number of attributes, or with `Dimensions` that contradict its type, is refused as `UnitUnreadable`; both were read before. A broken unit of another kind still does not matter.
+
+Semver: minor (some files are refused that were not).
+
 ### Added (#513)
 
 - Feature `section`: `section_product` cuts a product's Body, gross or net of its openings, by a `SectionPlane` and gives the pieces as closed outlines with holes, each naming the representation item it was cut from.
