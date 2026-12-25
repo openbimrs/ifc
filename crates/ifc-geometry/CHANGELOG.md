@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#657)
+
+- `lower_product_representation` lowers a `Body` that holds a boolean, a clip or an `IfcCsgSolid` in the product's frame, under one `Instance` of its world transform, as `lower_product_net` does since #655. The gross meshes, item meshes, bounds and measures follow. Shapes are the same; measuring turned walls with cuts flush with their faces is 6 times faster at the origin and 70 times and more at survey coordinates.
+
+Semver: minor (the lowered graph has another root for these Bodies).
+
 ### Fixed (#812)
 
 - Every function that compiles a mesh and `measure_product` merged points of an outline that lay within the tolerance, a millimetre as a rule. A flat sheet of 0.6 mm was refused, and one folded to an angle lost half its volume without an error. Points are now merged within a micrometre, or within as much more, up to the tolerance, as it takes to join an outline the file leaves open; `tolerance` is otherwise only how far the mesh may stray from a curved surface.

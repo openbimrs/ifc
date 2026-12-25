@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Changed (#657)
+
+- `product_measures` of a gross Body with a boolean or a clip is many times faster when the product is turned or far from the origin.
+
+Semver: patch.
+
 ### Fixed (#812)
 
 - `product_meshes` and its variants, `product_measures` and the other compiled geometry refused a body with an outline thinner than 1 mm, such as the sheet metal of a duct, or gave it a wrong shape without an error: an angle of 0.6 mm sheet had half its volume.

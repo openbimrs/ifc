@@ -53,7 +53,8 @@
 //!
 //! A host no opening voids is lowered the same way when an item of its Body
 //! is a boolean, a clip or an `IfcCsgSolid` (#655), so `gross` and `root`
-//! are both `Instance(host world, body in its frame)`. Any other opening-less
+//! are both `Instance(host world, body in its frame)`, as the gross lowering
+//! is (#657). Any other opening-less
 //! Body stays in world coordinates. A boolean under an `IfcMappedItem`
 //! already runs in the map's frame under the mapped item's `Instance`.
 //!
@@ -112,7 +113,7 @@ use crate::input::representation::{ProductShape, Representation};
 use crate::lower::session::NodeShape;
 use crate::lower::{lower_product_representation, LoweringSession, RepresentationPurpose};
 
-mod boolean_body;
+pub(crate) mod boolean_body;
 mod frame;
 #[cfg(feature = "compile")]
 pub(crate) mod items;
