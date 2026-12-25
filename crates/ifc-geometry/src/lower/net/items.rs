@@ -13,7 +13,9 @@ use super::boolean_body;
 use super::frame::NetFrame;
 use super::{opening_tools, place, solid_parts, NetOptions};
 use crate::error::{GeometryError, GeometryResult};
-use crate::lower::items::{lower_product_leaves, lower_product_leaves_in, LeafRoot};
+use crate::lower::items::{
+    lower_product_leaves, lower_product_leaves_in, lower_product_leaves_in_world, LeafRoot,
+};
 use crate::lower::session::LoweringSession;
 use crate::transform::Transform;
 
@@ -82,7 +84,7 @@ pub(crate) fn lower_product_net_leaves(
     let to_world = frame.to_world();
     let local = match &frame {
         NetFrame::Host { .. } => lower_product_leaves_in(session, product, Transform::identity())?,
-        NetFrame::World => lower_product_leaves(session, product)?,
+        NetFrame::World => lower_product_leaves_in_world(session, product)?,
     };
     let Some(local) = local else {
         return Ok(None);
