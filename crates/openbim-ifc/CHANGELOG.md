@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#513)
+
+- Feature `section`: `product_sections` cuts Bodies by a plane, for floor plans and cross-sections. The outlines are closed, have holes, name their representation item and are in the plane's own coordinates; curved surfaces are cut within a millimetre.
+
+Semver: minor (additive).
+
 ### Changed (#743)
 
 - `KeptEntity::users` lists the first 32 users by id (`KeptEntity::MAX_USERS`) instead of all; the new `user_count` counts them all. A batch that removes products sharing a resource no longer costs every user per product: 10,000 of 100,000 walls in one storey take seconds instead of more than ten minutes.

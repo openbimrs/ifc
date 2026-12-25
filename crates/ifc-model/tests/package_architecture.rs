@@ -38,9 +38,12 @@ const EXECUTION_PROVIDER: &[&str] = &[
     "axiolid-mesh-boolean-boolmesh",
     "axiolid-mesh-compile",
     "axiolid-mesh-compile-contract",
+    // A mesh cut by a plane (#513), behind `section`.
+    "axiolid-mesh-section-contract",
     "axiolid-overlay",
     "axiolid-predicates",
     "axiolid-project",
+    "axiolid-reference",
 ];
 
 const NEUTRAL_GEOMETRY: &[&str] = &[

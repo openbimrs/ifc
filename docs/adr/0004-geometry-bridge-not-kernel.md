@@ -90,6 +90,11 @@ planar union under the same three conditions. `compile::measure_product` calls
 them on the compiled Body and reports which boundary, exact or tessellated,
 each measure came from.
 
+**Plane sections (2026-12-25, [#513](https://github.com/openbimrs/ifc/issues/513)).**
+The non-default feature `section` admits Axiolid's plane section of a mesh, in
+`ifc-geometry` only. This crate picks the plane's frame and names the items; the
+cut is the kernel's.
+
 ## Consequences
 
 **Positive**
