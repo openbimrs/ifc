@@ -52,11 +52,15 @@ mod directrix;
 mod finest;
 mod instances;
 mod items;
+#[cfg(any(feature = "measure", feature = "section"))]
+mod joined;
 mod layers;
 #[cfg(feature = "measure")]
 mod measure;
 mod outline;
 mod output;
+#[cfg(feature = "section")]
+mod section;
 mod window;
 
 #[cfg(feature = "compile-reference-backend")]
@@ -90,6 +94,8 @@ pub use output::{
     ChordDeviation, CompiledFillArea, CompiledPolyline, MeshClosure, NonCurveItem, Point3,
     PolylineCompiler, ProductPolylines, SkippedItem,
 };
+#[cfg(feature = "section")]
+pub use section::{section_product, ProductSection, SectionPlane, SectionRegion};
 pub use window::SeamWindowRefusal;
 
 /// The tolerance every entry point takes and the mesh it returns,

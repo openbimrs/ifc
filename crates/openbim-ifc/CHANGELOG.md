@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#513)
+
+- Feature `section`: `product_sections` cuts Bodies by a plane, for floor plans and cross-sections. The outlines are closed, have holes, name their representation item and are in the plane's own coordinates; curved surfaces are cut within a millimetre.
+
+Semver: minor (additive).
+
 ### Changed (#657)
 
 - `product_measures` of a gross Body with a boolean or a clip is many times faster when the product is turned or far from the origin.

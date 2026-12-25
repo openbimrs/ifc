@@ -30,8 +30,6 @@
 //!   coordinates, holes left out: the projection along Z of everything in the
 //!   Body, overhangs included. It is not the area the product stands on.
 
-use std::collections::HashMap;
-
 use axiolid_contracts::ExecutionOptions;
 use axiolid_core::{Aabb, PlaneFrame, Point3, Tolerance, Vec3};
 use axiolid_curve::Curve2;
@@ -44,6 +42,7 @@ use axiolid_profile::Profile;
 use ifc_model::{EntityId, Model};
 
 use super::finest::{finest, Finest};
+use super::joined::joined;
 use super::{attribute_net_refusal, bounds, default_backend, refused};
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
@@ -335,31 +334,6 @@ fn is_round(profile: &Profile) -> bool {
         Profile::Composite(profiles) => profiles.iter().any(is_round),
         _ => false,
     }
-}
-
-/// `mesh` with every vertex of the same coordinates once. Exporters repeat a
-/// vertex for each face to give it that face's normal, and no edge of such a
-/// mesh is shared; no point moves here, so neither does the volume.
-fn joined(mesh: &TriMesh) -> TriMesh {
-    let mut joined = mesh.clone();
-    joined.positions.clear();
-    let mut places: HashMap<[u64; 3], u32> = HashMap::with_capacity(mesh.positions.len());
-    let index: Vec<u32> = mesh
-        .positions
-        .iter()
-        .map(|p| {
-            // `+ 0.0` turns a negative zero into zero.
-            let key = [p.x, p.y, p.z].map(|value| (value + 0.0).to_bits());
-            *places.entry(key).or_insert_with(|| {
-                joined.positions.push(*p);
-                u32::try_from(joined.positions.len() - 1).unwrap_or(u32::MAX)
-            })
-        })
-        .collect();
-    for corner in &mut joined.indices {
-        *corner = index[*corner as usize];
-    }
-    joined
 }
 
 /// The summed area of the triangles. `axiolid_measure::surface_properties`
