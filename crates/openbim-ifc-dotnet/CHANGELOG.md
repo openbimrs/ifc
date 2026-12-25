@@ -15,6 +15,14 @@ a release here does not imply a release of any other crate in the family.
 
 Semver: minor (breaking for code that read the users as complete).
 
+## [0.14.1] - 2026-12-25
+
+### Fixed (#812)
+
+- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+
+Semver: patch.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added (#801)

@@ -14,6 +14,14 @@ a release here does not imply a release of any other crate in the family.
 
 Semver: minor (breaking for code that read the users as complete).
 
+## [0.17.1] - 2026-12-25
+
+### Fixed (#812)
+
+- Product meshes and measures: a body with an outline thinner than 1 mm, such as sheet metal, was refused or had a wrong shape without an error.
+
+Semver: patch.
+
 ## [0.17.0] - 2026-12-25
 
 ### Added (#801)
@@ -775,7 +783,8 @@ Published to npm by hand, before the release workflow existed.
 - `scripts/build-node-pkg.sh` builds a Node package with the pinned
   `wasm-bindgen` CLI and runs the Node smoke and corpus suites.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.17.0...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/openbim-ifc-wasm-v0.17.1...HEAD
+[0.17.1]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.17.1
 [0.17.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.17.0
 [0.16.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.16.0
 [0.15.0]: https://github.com/openbimrs/ifc/releases/tag/openbim-ifc-wasm-v0.15.0

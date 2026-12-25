@@ -263,8 +263,9 @@ openbim-ifc export model.ifc model.obj --gross --exclude IfcFurniture
 openbim-ifc export site.ifc site.glb --center --threads 8
 ```
 
-`export` needs a build with the geometry backend, which the default one leaves
-out; others refuse with `unsupported`:
+`export` needs a build with the geometry backend. The downloads have it from
+0.6.2 on. A build from source leaves it out unless asked, and then refuses with
+`unsupported`:
 
 ```bash
 cargo install openbim-ifc-cli --features mesh
