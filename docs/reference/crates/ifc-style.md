@@ -11,7 +11,7 @@ Presentation: styles, colours, textures, layers, annotation.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.7.0 (2026-11-09) |
+| Latest release | 0.7.1 (2026-12-25) |
 | Registries | [crates.io `ifc-style`](https://crates.io/crates/ifc-style) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `style` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_style/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-style) |
@@ -34,12 +34,12 @@ IFC4, and IFC4X3 layout drift is explicit rather than guessed.
 
 ## Changes
 
-Latest release, 0.7.0 (2026-11-09):
+Latest release, 0.7.1 (2026-12-25):
 
-### Changed (#603)
+### Added (#491)
 
-- Breaking: `ColourSource` gains `MaterialSet { definition, materials }` (it is `#[non_exhaustive]`; `definition` is a layer, profile or constituent set, a material list or a usage of one), and a colour the materials of a set agree on is reported with it where the `openbim-ifc` facade used to report `Material` of the first material. `ColourSource` and `SurfaceColour` are no longer `Copy`: `materials` is a list. `StyleIndex` itself still returns `Material` for one material.
+- `draughting_rgb`, the numbers of a predefined colour, and `SurfaceSide::as_ifc` are public.
 
-Semver: minor (pre-1.0 breaking).
+Semver: minor (additive).
 
 Full history: [`crates/ifc-style/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-style/CHANGELOG.md)

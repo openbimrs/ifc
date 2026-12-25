@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Changed (#491)
 
 - One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
@@ -313,7 +315,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-schedule-v0.5.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-schedule-v0.6.0...HEAD
+[0.6.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-schedule-v0.6.0
 [0.5.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-schedule-v0.5.2
 [0.5.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-schedule-v0.5.1
 [0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-schedule-v0.5.0

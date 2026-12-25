@@ -11,7 +11,7 @@ Construction resources: labour, equipment, material, crew, subcontract.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.5.2 (2026-10-28) |
+| Latest release | 0.6.0 (2026-12-25) |
 | Registries | [crates.io `ifc-resource`](https://crates.io/crates/ifc-resource) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `resource` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_resource/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-resource) |
@@ -51,10 +51,18 @@ interpret calendars, or claim generic actor/inventory schema conformance.
 
 ## Changes
 
-Latest release, 0.5.2 (2026-10-28):
+Latest release, 0.6.0 (2026-12-25):
 
-### Changed
+### Fixed (#491)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- `ResourceEditor` checks an IFC4X3 model against the IFC4X3 table; it used IFC4's.
+
+Semver: patch.
+
+### Changed (#491)
+
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
 
 Full history: [`crates/ifc-resource/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-resource/CHANGELOG.md)

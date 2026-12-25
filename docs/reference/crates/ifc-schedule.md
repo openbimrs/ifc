@@ -11,7 +11,7 @@ IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.5.2 (2026-10-28) |
+| Latest release | 0.6.0 (2026-12-25) |
 | Registries | [crates.io `ifc-schedule`](https://crates.io/crates/ifc-schedule) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `schedule` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_schedule/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-schedule) |
@@ -38,10 +38,32 @@ IFC scheduling: IfcTask/IfcWorkSchedule, sequencing, 4D linkage.
 
 ## Changes
 
-Latest release, 0.5.2 (2026-10-28):
+Latest release, 0.6.0 (2026-12-25):
 
-### Changed
+### Changed (#491)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- One feature per bundled release (`ifc2x3`, `ifc4`, `ifc4x1`, `ifc4x2`, `ifc4x3`), all on by default. With `default-features = false` name the releases to read; before, all five were always linked.
+
+Semver: minor (breaking for `default-features = false`).
+
+### Added (#491)
+
+- `schedule_time_controls`: the IFC2X3 `IfcScheduleTimeControl`s of every task in one pass. `Task::schedule_time_controls` reads every assignment each time, which made reading all tasks quadratic.
+
+Semver: minor (additive).
+
+### Added (#488)
+
+- `critical_path`: a forward and a backward pass over the four sequence types with their lags, on each task's work calendar, in whole days: early and late dates, total and free float, and the critical tasks. What cannot be planned is a `PlanError` naming the task or sequence.
+- `create_baseline`: copies an `IfcWorkSchedule` as `BASELINE` with its tasks, times, sequences and nesting, and returns which copy belongs to which task. IFC4 and IFC4X3.
+
+Semver: minor (additive).
+
+### Added (#468)
+
+- `time`: `Date`, `TimeOfDay`, `DateTime` and `Duration`, parsed from and written as the `IfcDate`, `IfcTime`, `IfcDateTime` and `IfcDuration` text forms, and `IfcTimeStamp` to and from `DateTime`. Any other text is a `TimeError`.
+- `WorkingDays`: an `IfcWorkCalendar` evaluated from its working times, exceptions and recurrence patterns: the working periods of a day, whether it is worked, the working days between two dates and the date a number of working days on or back. What has no stated meaning is a `CalendarError` naming the entity, `BY_DAY_COUNT` and `BY_WEEKDAY_COUNT` included.
+
+Semver: minor (additive).
 
 Full history: [`crates/ifc-schedule/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-schedule/CHANGELOG.md)

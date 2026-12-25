@@ -8,6 +8,8 @@ a release here does not imply a release of any other crate in the family.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-25
+
 ### Added (#801)
 
 - `openbim_ifc_v0_1_model_run_tool` and `openbim_ifc_v0_1_tool_outcome_report`, `_file` and `_destroy`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.

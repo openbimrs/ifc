@@ -65,13 +65,13 @@ pub enum ArithmeticOperator {
     Add,
     /// `.DIVIDE.`
     Divide,
-    /// `.MODULO.`, IFC4X3 only: the remainder of dividing two positive
-    /// integers.
-    Modulo,
     /// `.MULTIPLY.`
     Multiply,
     /// `.SUBTRACT.`
     Subtract,
+    /// `.MODULO.`, IFC4X3 only: the remainder of dividing two positive
+    /// integers.
+    Modulo,
 }
 
 impl ArithmeticOperator {

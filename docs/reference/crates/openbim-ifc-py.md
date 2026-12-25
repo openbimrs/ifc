@@ -11,7 +11,7 @@ Python bindings for openbim-ifc: read, edit and write IFC STEP files from Python
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.16.0 (2026-11-09) |
+| Latest release | 0.17.0 (2026-12-25) |
 | Registries | [PyPI `openbim-ifc`](https://pypi.org/project/openbim-ifc/) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_py/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-py/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-py) |
@@ -42,37 +42,85 @@ This crate adds calling-convention glue only. IFC behaviour belongs in
 
 ## Changes
 
-Latest release, 0.16.0 (2026-11-09):
+Latest release, 0.17.0 (2026-12-25):
 
-### Changed (wire format 1.5)
+### Added (#801)
 
-- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+- `IfcModel.run_tool`: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
 
-### Added (#603)
+Semver: minor (additive).
 
-- `SurfaceColour.source` can be `"materialSet"`: `source_entity` is the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) whose materials all state the colour, and the new `source_materials` (a tuple, last field) lists the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); `()` for other sources.
+### Added (#491)
 
-Semver: minor (pre-1.0 breaking: a record field is added).
+- `IfcModel.entity_info`, `type_info` and `referenced_entities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
 
-### Changed (#651)
+Semver: minor (additive).
 
-- `representation` accepts `"Reference"`, the void geometry of an IFC4 Reference View opening.
+### Added (#491)
 
-Semver: patch (additive).
+- `IfcModel.alignments`: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
 
-### Changed (#614)
+Semver: minor (additive).
 
-- A diagnostic string with a position reads "warning at line L, column C
-  (bytes a..b): ...".
+### Added (#491)
 
-Semver: patch (Display text changes)
+- `IfcModel.styles`: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
 
-### Fixed (#617)
+Semver: minor (additive).
 
-- The first id handed out after a read is above every declared and
-  referenced id, so a new entity never takes the id of a dangling reference
-  or a skipped record.
+### Added (#491)
 
-Semver: patch
+- `IfcModel.structural_analysis`: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `working_days`, `offset_working_days` and `critical_path`: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `AuthorOp.remove_products`, `nest`, `reorder_nesting`, `add_members`, `survey_point` and `place_product`.
+
+- `IfcModel.patch_from` and `apply_patch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.product_layer_meshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings. Needs a wheel built with `mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `product_meshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `IfcModel.product_measures(ids=None, net=False)` in a `mesh` wheel: volume, surface area, footprint area and world bounds per product.
+
+### Added (#637, #639, #721)
+
+- `AuthorOp.reassign_class` and `AuthorOp.remove_relationship`.
+- `set_properties(edits, si=True)` and `set_property(..., si=True)` read numbers in SI and convert them into the unit that applies.
+
+Semver: minor (additive).
 
 Full history: [`crates/openbim-ifc-py/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-py/CHANGELOG.md)

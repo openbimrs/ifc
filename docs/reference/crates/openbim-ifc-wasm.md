@@ -11,7 +11,7 @@ WebAssembly bindings for openbim-ifc: read, edit and write IFC STEP files from J
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.16.0 (2026-11-09) |
+| Latest release | 0.17.0 (2026-12-25) |
 | Registries | [npm `@openbim/ifc`](https://www.npmjs.com/package/@openbim/ifc) |
 | API documentation | [rustdoc](/api/rustdoc/openbim_ifc_wasm/index.html){target="_self"} |
 | Source | [`crates/openbim-ifc-wasm/`](https://github.com/openbimrs/ifc/tree/main/crates/openbim-ifc-wasm) |
@@ -83,37 +83,105 @@ suites here cover only the JS conversion itself.
 
 ## Changes
 
-Latest release, 0.16.0 (2026-11-09):
+Latest release, 0.17.0 (2026-12-25):
 
-### Changed (wire format 1.5)
+### Added (#801)
 
-- The geometry graph payload (#367) may be Axiolid's wire format 1.5, written only when a graph holds a ruled surface (axiolid/kernel#402); every other graph keeps its version. The newest version the build advertises (`GEOMETRY_FORMAT_VERSION`) is `"1.5"`. A reader on `axiolid-model` 0.3.17 or older refuses `1.5`.
+- `exportTable` and `importTable` with `format: "xlsx"` in the `@openbim/ifc/mesh` entry.
 
-### Added (#603)
+### Fixed (#801)
 
-- `SurfaceColour.source` can be `"materialSet"`: `sourceEntity` is the set (`IfcMaterialLayerSet`, `IfcMaterialProfileSet`, `IfcMaterialConstituentSet` or `IfcMaterialList`, or a usage of one (`IfcMaterialLayerSetUsage`, `IfcMaterialProfileSetUsage` and its `Tapering`)) whose materials all state the colour, and the new `sourceMaterials` lists the materials of the set that colour the item: every one, or the constituents its shape aspects name (ascending id, distinct); empty for other sources.
+- A build with `sheet-xlsx` crashed when it wrote a workbook.
 
-Semver: minor (pre-1.0 breaking: a record field is added).
+Semver: minor (additive).
 
-### Changed (#651)
+### Added (#801)
 
-- `representation` accepts `"Reference"`, the void geometry of an IFC4 Reference View opening.
+- `IfcModel.runTool` and `runToolWith`, in the `@openbim/ifc/mesh` entry: tools that take a whole model by name. They move, extract, merge, split and migrate it, find what is wrong with it, work out costs, and exchange cost tables, work schedules and COBie sheets.
 
-Semver: patch (additive).
+Semver: minor (additive).
 
-### Changed (#614)
+### Added (#491)
 
-- A diagnostic string with a position reads "warning at line L, column C
-  (bytes a..b): ...".
+- `IfcModel.open(path, options?)` reads a file on Node. The browser and bundler builds read no files and throw `unsupported`.
 
-Semver: patch (Display text changes)
+Semver: minor (additive).
 
-### Fixed (#617)
+### Added (#491)
 
-- The first id handed out after a read is above every declared and
-  referenced id, so a new entity never takes the id of a dangling reference
-  or a skipped record.
+- `IfcModel.entityInfo`, `typeInfo` and `referencedEntities`: what the declared release says about an entity or type by name, and every entity one references, directly or through others
 
-Semver: patch
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.alignments`, feature `alignments`, on by default: alignments with their horizontal, vertical and cant segments and their stationing, in metres and radians
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.styles`, feature `styles`, on by default: presentation layers, styled items and surface, curve, fill and text styles as stated, colours as numbers
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.structuralAnalysis`, feature `structural`, on by default: analysis models, load and result groups, members, supports and joints, and actions and reactions with their loads
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.resources` and `inventories`, feature `resources`, on by default: every construction resource with its nesting, usage and what it is assigned to, and every inventory with what it lists
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.approvals`, `constraints` and `controls`, feature `governance`, on by default: every approval, metric and objective, permit, project order, action request and performance history, with the objects it applies to.
+
+Semver: minor (additive).
+
+### Added (#491)
+
+- `IfcModel.schedule`, `workingDays`, `offsetWorkingDays` and `criticalPath`, feature `schedule`, on by default: work plans and schedules, tasks, sequences, calendars and events, the working days of a calendar, and early and late dates with float and the critical path.
+
+- `author` operations `removeProducts`, `nest`, `reorderNesting`, `addMembers`, `surveyPoint` and `placeProduct`.
+
+- `IfcModel.patchFrom` and `applyPatch`: the change between two copies of a model as bytes, applied to another copy (#708). New code `patch-mismatch` for a copy that is another version.
+
+Semver: minor (additive).
+
+### Added (#700)
+
+- `IfcModel.productLayerMeshes`: one mesh per material layer of a wall, slab or plate, gross or net of openings, as ranges ready for draw groups. In `@openbim/ifc/mesh`.
+
+Semver: minor (additive).
+
+### Changed (#535)
+
+- Validation checks INVERSE cardinality by default, not only with an EXPRESS schema.
+
+Semver: minor (more findings).
+
+### Added (#457)
+
+- `productMeshes` takes `contexts`, the representation contexts to mesh from.
+
+### Added (#470)
+
+- `productMeasures(ids?, net?)` in `@openbim/ifc/mesh`: volume, surface area, footprint area and world bounds per product. It adds 1.2 MB (0.43 MB gzip) to that entry; the default entry is unchanged.
+
+### Changed (breaking) (#574)
+
+- The package requires Node 20: the seed fresh `GlobalId`s derive from is drawn from `crypto.getRandomValues`, not `Math.random`.
+
+### Added (#637, #639, #721)
+
+- `author` operations `reassignClass` and `removeRelationship`.
+- `setProperties(edits, { si: true })` and `setProperty(..., setType, { si: true })` read numbers in SI.
+
+Semver: minor (0.x breaking).
 
 Full history: [`crates/openbim-ifc-wasm/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/openbim-ifc-wasm/CHANGELOG.md)

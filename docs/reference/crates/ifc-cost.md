@@ -11,7 +11,7 @@ Cost semantics as a borrowed view over the IFC model.
 | | |
 | --- | --- |
 | Status | <span class="status-implemented">Implemented</span> |
-| Latest release | 0.5.2 (2026-10-28) |
+| Latest release | 0.5.3 (2026-12-25) |
 | Registries | [crates.io `ifc-cost`](https://crates.io/crates/ifc-cost) |
 | Via the facade | [`openbim-ifc`](./openbim-ifc) feature `cost` |
 | API documentation | [rustdoc](/api/rustdoc/ifc_cost/index.html){target="_self"} · [docs.rs](https://docs.rs/ifc-cost) |
@@ -38,10 +38,12 @@ Cost semantics as a borrowed view over the IFC model.
 
 ## Changes
 
-Latest release, 0.5.2 (2026-10-28):
+Latest release, 0.5.3 (2026-12-25):
 
-### Changed
+### Added (#489)
 
-- Copyright holder in NOTICE and licence texts is rheonda.
+- `ArithmeticOperator::Modulo`, which IFC4X3 declares. It was read as no operator before. Writing it to another release is refused.
+
+Semver: minor (a new variant of a non-exhaustive enum).
 
 Full history: [`crates/ifc-cost/CHANGELOG.md`](https://github.com/openbimrs/ifc/blob/main/crates/ifc-cost/CHANGELOG.md)

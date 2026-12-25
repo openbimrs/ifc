@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-25
+
 ### Added (#724)
 
 - `reproject::SpatialReprojector`: points with heights between geocentric coordinates (EPSG:4978), ellipsoidal heights and a national height system, by a GTX geoid grid the caller passes as bytes (`GeoidGrid`). Each answer lists its methods and the sum of their stated accuracies. No grid is shipped.
@@ -302,7 +304,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-georef-v0.8.3...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-georef-v0.8.4...HEAD
+[0.8.4]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.4
 [0.8.3]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.3
 [0.8.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.2
 [0.8.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-georef-v0.8.1

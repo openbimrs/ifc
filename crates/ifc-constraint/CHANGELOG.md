@@ -12,6 +12,8 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added (#491)
 
 - `token()` of `ConstraintGrade`, `Benchmark`, `LogicalOperator` and `ObjectiveQualifier` is public.
@@ -146,7 +148,8 @@ First release under per-crate versioning. See the
 [repository changelog](../../CHANGELOG.md) for the family-wide history
 that produced this version.
 
-[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-constraint-v0.4.2...HEAD
+[Unreleased]: https://github.com/openbimrs/ifc/compare/ifc-constraint-v0.5.0...HEAD
+[0.5.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-constraint-v0.5.0
 [0.4.2]: https://github.com/openbimrs/ifc/releases/tag/ifc-constraint-v0.4.2
 [0.4.1]: https://github.com/openbimrs/ifc/releases/tag/ifc-constraint-v0.4.1
 [0.4.0]: https://github.com/openbimrs/ifc/releases/tag/ifc-constraint-v0.4.0
