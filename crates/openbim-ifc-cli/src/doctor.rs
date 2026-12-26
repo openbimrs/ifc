@@ -152,6 +152,11 @@ fn human(examined: &[Examined], written: Option<&(Fix, String)>) -> String {
             let count = file.survey.unresolved.len();
             text += &format!("{path}: {count} placement(s) cannot be read and were left out\n");
         }
+        if file.survey.extent.is_none() && !file.survey.unplaced.is_empty() {
+            text += &format!(
+                "{path}: position not compared, every object is placed on its storey's origin\n"
+            );
+        }
     }
     if let Some((fix, path)) = written {
         text += &format!("fixed ({}); written to {path}\n", fix.code());
@@ -182,6 +187,7 @@ fn json(examined: &[Examined], written: Option<&(Fix, String)>) -> String {
             ("diagnoses", Json::Array(found.collect())),
             ("unread", Json::Array(unread.collect())),
             ("unresolved", patch::entities(&file.survey.unresolved)),
+            ("unplaced", patch::entities(&file.survey.unplaced)),
         ])
     });
     Json::object([

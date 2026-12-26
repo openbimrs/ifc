@@ -246,7 +246,7 @@ fn a_place_a_unit_and_storeys_that_differ_are_named() {
 #[test]
 fn a_model_on_grid_coordinates_and_a_stray_object_show_alone() {
     let mut walls = grid([512_000.0, 5_648_000.0], [512_030.0, 5_648_020.0]);
-    walls.push([0.0, 0.0, 0.0]);
+    walls.push([500.0, 0.0, 0.0]);
     let mut far = model(&House {
         walls,
         ..House::default()
@@ -264,4 +264,30 @@ fn a_model_on_grid_coordinates_and_a_stray_object_show_alone() {
     assert!(after.iter().all(|d| d.problem.code() == "outliers"));
     let house = Survey::of(&model(&House::default())).expect("measures");
     assert!(house.examine().is_empty());
+}
+
+/// Every wall stands on the storey's origin, and its shape holds the
+/// coordinates: the placements say nothing about where the model is.
+#[test]
+fn a_model_with_its_positions_in_the_shapes_is_not_moved() {
+    let in_shapes = House {
+        walls: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 1.2], [0.0, 0.0, 3.5]],
+        ..House::default()
+    };
+    let beside = House {
+        walls: grid([1.0, 1.0], [25.0, 20.0]),
+        ..House::default()
+    };
+    let survey = Survey::of(&model(&in_shapes)).expect("measures");
+    assert_eq!((survey.extent, survey.unplaced.len()), (None, 3));
+    assert_eq!(problems(&in_shapes, &beside), []);
+    assert_eq!(problems(&beside, &in_shapes), []);
+    // One object with a placement of its own is not joined by the others.
+    let mixed = House {
+        walls: [in_shapes.walls, beside.walls.clone()].concat(),
+        ..House::default()
+    };
+    let survey = Survey::of(&model(&mixed)).expect("measures");
+    assert_eq!(survey.extent.map(|e| e.min[0]), Some(1.0));
+    assert!(survey.examine().is_empty());
 }

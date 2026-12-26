@@ -4,6 +4,7 @@ use ifc_geometry::transform::Transform;
 use ifc_geometry::{products_world_transforms, units};
 use ifc_georef::ProjectToMap;
 use ifc_model::{EntityId, Model, Value};
+use ifc_schema::Schema;
 
 use super::problem::{Diagnosis, Problem};
 use super::Fix;
@@ -47,7 +48,7 @@ pub struct Survey {
     /// The project's length unit in metres.
     pub metres_per_unit: f64,
     /// Where the objects are, by their placements alone; `None` for a model
-    /// with fewer than one placed object.
+    /// in which no placement says so.
     pub extent: Option<Extent>,
     /// The first context, and the origin it states in metres.
     pub origin: Option<(EntityId, [f64; 3])>,
@@ -63,6 +64,10 @@ pub struct Survey {
     pub outliers: Vec<(EntityId, f64)>,
     /// Objects whose placement cannot be read. They are not in `extent`.
     pub unresolved: Vec<EntityId>,
+    /// Objects placed plumb on the origin of a storey, building or site.
+    /// Exporters that write positions into the shapes place every object
+    /// there, so this does not say where one is. They are not in `extent`.
+    pub unplaced: Vec<EntityId>,
     /// What the model states and could not be read: its coordinate operation
     /// or its site's place. Nothing is compared for these.
     pub unread: Vec<RecipeError>,
@@ -99,8 +104,13 @@ impl Survey {
         let placed = elements(model, schema)
             .into_iter()
             .filter(|id| !links::ends(model, schema, *id, "ObjectPlacement").is_empty());
+        let shared = structure_origins(model, schema, &scale);
+        let mut unplaced = Vec::new();
         for (id, at) in products_world_transforms(model, &scale, placed) {
             match at {
+                Ok(at) if shared.iter().any(|origin| plumb(origin, &at.origin)) => {
+                    unplaced.push(id);
+                }
                 Ok(at) => positions.push((id, at.origin)),
                 Err(_) => unresolved.push(id),
             }
@@ -129,6 +139,7 @@ impl Survey {
             outliers: extent.map_or_else(Vec::new, |extent| outliers(&positions, &extent)),
             extent,
             unresolved,
+            unplaced,
             unread,
             frame,
         })
@@ -228,6 +239,27 @@ impl Extent {
         };
         apart(0).hypot(apart(1))
     }
+}
+
+/// Where the sites, buildings and storeys are placed, each place on the
+/// ground once.
+fn structure_origins(model: &Model, schema: &Schema, scale: &units::UnitScale) -> Vec<[f64; 3]> {
+    let structure = ["IfcSite", "IfcBuilding", "IfcBuildingStorey"]
+        .into_iter()
+        .flat_map(|class| all(model, schema, class));
+    let mut origins: Vec<[f64; 3]> = Vec::new();
+    for (_, at) in products_world_transforms(model, scale, structure) {
+        let Ok(at) = at else { continue };
+        if !origins.iter().any(|origin| plumb(origin, &at.origin)) {
+            origins.push(at.origin);
+        }
+    }
+    origins
+}
+
+/// Whether two points are above one another, to a micrometre.
+fn plumb(a: &[f64; 3], b: &[f64; 3]) -> bool {
+    (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
 }
 
 fn extent(positions: &[(EntityId, [f64; 3])]) -> Option<Extent> {
