@@ -14,6 +14,12 @@ everything released before per-crate changelogs began.
 
 ## [0.45.0] - 2026-12-25
 
+### Fixed (#824)
+
+- `doctor` leaves out objects placed on the origin of a storey, building or site: exporters that write positions into the shapes place every object there. Such a model was measured as one point and was said to lie apart from the others, with a fix that moved it. `Survey::unplaced` names them.
+
+Semver: minor.
+
 ### Changed (#590)
 
 - Geometry and properties read units with one implementation, the new crate `ifc-units`. Door and window operations and georeferencing no longer refuse a file for a broken unit that is neither a length nor an angle.
