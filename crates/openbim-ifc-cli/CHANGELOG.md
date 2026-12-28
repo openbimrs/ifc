@@ -13,6 +13,12 @@ documents) is this crate's public interface.
 
 ## [0.6.3] - 2026-12-25
 
+### Fixed (#824)
+
+- `doctor` no longer reports a model whose positions are written into the shapes as lying apart from the others; it says that the position was not compared, and `--format json` lists those objects in `unplaced`.
+
+Semver: patch.
+
 ### Changed
 
 - Built on `openbim-ifc` 0.45: `export` refuses products of a file whose length or angle unit contradicts itself, and reads units defined through others (#590).
