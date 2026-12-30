@@ -564,6 +564,8 @@ fn fixed_reference_sweep_node(
     // StartParam/EndParam live in the DIRECTRIX's parameterisation: an angle
     // on a conic, the accumulated parametric length on a composite. Same rule
     // as IfcSweptDiskSolid; see lower_sweep_directrix.
+    // The directrix lies in the solid's own frame: the instance below places
+    // the swept solid, directrix included, by the world frame and `Position`.
     let (start, end) = directrix_parameter_trims(
         session,
         id,
@@ -576,7 +578,7 @@ fn fixed_reference_sweep_node(
         id,
         sweep_type,
         view.directrix()?,
-        world,
+        Transform::identity(),
         start,
         end,
     )?;
