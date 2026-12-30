@@ -19,6 +19,12 @@ everything released before per-crate changelogs began.
 
 Semver: minor (additive; more boxes are `Exact`).
 
+### Fixed (#827)
+
+- `IfcFixedReferenceSweptAreaSolid` and `IfcDirectrixDerivedReferenceSweptAreaSolid` were placed twice: the directrix was lowered in the world frame and the solid was then placed by it again. The shape stood as far beside its product as the product stands from the origin, and a turned product turned it twice. The directrix is now lowered in the frame of the solid. `compile_sweep_directrix` was right.
+
+Semver: patch.
+
 ## [0.36.0] - 2026-12-25
 
 ### Changed (#590)
