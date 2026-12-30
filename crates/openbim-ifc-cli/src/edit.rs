@@ -49,7 +49,10 @@ pub(crate) fn run(args: &EditArgs, out: &mut impl Write) -> CliResult<Outcome> {
         refusals: Vec::new(),
     };
     let mut edits = Vec::new();
-    let seed = ifc::fresh_seed().map_err(|error| CliError::Unsupported(error.to_string()))?;
+    let seed = match args.seed {
+        Some(seed) => seed,
+        None => ifc::fresh_seed().map_err(|error| CliError::Unsupported(error.to_string()))?,
+    };
     let planned = {
         let index = SelectorIndex::new(&loaded.model, schema);
         let selected = index
