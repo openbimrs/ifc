@@ -13,8 +13,9 @@
 //! It is a polygonal extrusion, so it is bounded exactly from its vertices
 //! (#98); so is the triangulated slab, a mesh leaf. The other bodies pin the
 //! rest of that rule, each worked out by hand beside its test: an oblique
-//! L-shaped extrusion under a 45 degree turn, a rotated block, and the
-//! curved profiles and boolean that must still go through the compiled mesh.
+//! L-shaped extrusion under a 45 degree turn, a rotated block, curved
+//! profiles, and the boolean that must still go through the compiled mesh.
+//! `curved_bounds.rs` has the revolutions and round primitives.
 #![cfg(feature = "compile-reference-backend")]
 
 use std::ops::ControlFlow;
@@ -310,14 +311,20 @@ fn a_placed_profile_is_bounded_where_its_position_puts_it() {
     assert_close(bounds.aabb, aabb([2.5, -1.0, 0.0], [3.5, 1.0, 1.0]));
 }
 
-/// Curved outlines are not polygons: a circle, a rounded rectangle and a
-/// contour with an arc (the D bulges to x = 2 between its corners at
-/// x = 1) fall back to the compiled mesh.
+/// A circle, a rounded rectangle and a contour with an arc, which bulges to
+/// x = 2 between its corners at x = 1, are bounded by their arcs (#826).
 #[test]
-fn curved_profiles_still_go_through_the_compiled_mesh() {
-    for product in [ROUND, ROUNDED, D_SHAPE] {
-        let bounds = bounds_of(1.0, product);
-        assert_eq!(bounds.source, BoundsSource::Tessellated, "{product}");
+fn curved_profiles_are_bounded_exactly() {
+    for (product, expected) in [
+        (ROUND, aabb([-1.0, -1.0, 0.0], [1.0, 1.0, 1.0])),
+        (ROUNDED, aabb([-1.0, -0.5, 0.0], [1.0, 0.5, 1.0])),
+        (D_SHAPE, aabb([-1.0, -1.0, 0.0], [2.0, 1.0, 1.0])),
+    ] {
+        for unit in [1.0, 1000.0] {
+            let bounds = bounds_of(unit, product);
+            assert_eq!(bounds.source, BoundsSource::Exact, "{product}");
+            assert_close(bounds.aabb, expected);
+        }
     }
 }
 
