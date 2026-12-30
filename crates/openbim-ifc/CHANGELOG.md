@@ -12,6 +12,12 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Fixed (#827)
+
+- Meshes, bounds and measures of products with an `IfcFixedReferenceSweptAreaSolid` or `IfcDirectrixDerivedReferenceSweptAreaSolid` away from the origin: the shape was placed twice and stood beside its product.
+
+Semver: patch.
+
 ## [0.45.0] - 2026-12-25
 
 ### Fixed (#824)
