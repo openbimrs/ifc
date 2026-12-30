@@ -2,24 +2,25 @@
 //!
 //! Only leaves whose extent is exact as written are bounded here: triangle
 //! and polygon meshes (their vertices are the shape), authored bounding
-//! boxes, and the straight-edged solids in [`solid`] -- a linear extrusion
-//! of a polygonal profile and a block, bounded from their vertices. Mesh
-//! positions are already in world coordinates, because lowering bakes
-//! placement into them. An `Instance` above a leaf applies its transform to
-//! the leaf's points, never to an intermediate box, so the result stays
-//! tight.
+//! boxes, and the solids in [`solid`] -- extrusions and revolutions of
+//! profiles made of lines and arcs, and the CSG primitives. Mesh positions
+//! are already in world coordinates, because lowering bakes placement into
+//! them. An `Instance` above a leaf applies its transform to the leaf, never
+//! to an intermediate box, so the result stays tight.
 //!
-//! Any other leaf — a curved profile or surface, a boolean — returns
-//! `None`, and the caller falls back to the compiled mesh. Refusing is
-//! cheaper than guessing: a boolean difference can only shrink its operand,
-//! so taking the operand's box would over-state the result.
+//! A union is as large as its operands together. Any other boolean, and any
+//! other leaf, returns `None`, and the caller falls back to the compiled
+//! mesh. Refusing is cheaper than guessing: a difference can only shrink its
+//! operand, so taking the operand's box would over-state the result.
 
-use axiolid_core::{Aabb, Point3, Transform3};
+use axiolid_core::{Aabb, BooleanOperator, Point3, Transform3};
 use axiolid_mesh::{PolygonMesh, TriMesh};
 use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation};
-use axiolid_primitive::Primitive;
 
+mod outline;
 mod solid;
+
+use solid::Solid;
 
 /// Nodes visited before giving up. Lowering never builds a cycle, but a
 /// mapped item repeated many times can multiply work; falling back to the
@@ -47,16 +48,16 @@ pub(super) fn exact(graph: &GeometryGraph, root: NodeId) -> Option<Aabb> {
             GeometryNode::BoundingBox(authored) => {
                 extend(&mut aabb, &corners(authored), transform);
             }
-            GeometryNode::SolidOperation(SolidOperation::Extrusion {
-                profile,
-                direction,
-                depth,
-            }) => {
-                let vertices = solid::extrusion(graph, *profile, *direction, *depth)?;
-                extend(&mut aabb, &vertices, transform);
+            GeometryNode::SolidOperation(SolidOperation::Boolean {
+                left,
+                right,
+                operator: BooleanOperator::Union,
+            }) => stack.extend([(*left, transform), (*right, transform)]),
+            GeometryNode::SolidOperation(operation) => {
+                join(&mut aabb, Solid::of(graph, operation)?.bounds(transform));
             }
-            GeometryNode::Primitive(Primitive::Block { x, y, z }) => {
-                extend(&mut aabb, &solid::block(*x, *y, *z)?, transform);
+            GeometryNode::Primitive(primitive) => {
+                join(&mut aabb, Solid::primitive(primitive)?.bounds(transform));
             }
             GeometryNode::Instance(instance) => {
                 stack.push((instance.source, transform * instance.transform));
@@ -108,6 +109,11 @@ fn referenced(positions: &[Point3], indices: impl Iterator<Item = u32>) -> Optio
             .filter_map(|(point, used)| used.then_some(*point))
             .collect(),
     )
+}
+
+fn join(aabb: &mut Aabb, other: Aabb) {
+    aabb.extend(other.min);
+    aabb.extend(other.max);
 }
 
 fn extend(aabb: &mut Aabb, points: &[Point3], transform: Transform3) {

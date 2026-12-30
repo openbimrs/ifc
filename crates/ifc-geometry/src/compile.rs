@@ -108,16 +108,19 @@ pub use axiolid_mesh::TriMesh;
 use axiolid_contracts::ExecutionOptions;
 use axiolid_core::Aabb;
 use axiolid_mesh_compile_contract::MeshCompiler;
+use axiolid_model::NodeId;
 use ifc_model::{EntityId, Model};
 
 use finest::Finest;
 
 use crate::error::{GeometryError, GeometryResult};
 use crate::input::context_selector::ContextSelector;
+use crate::lower::context::lower_product_representation_in;
 use crate::lower::{
     lower_product_net_with, lower_product_representation, LayerBody, LoweringSession, NetLowering,
     NetOptions, RepresentationPurpose,
 };
+use crate::transform::Transform;
 use crate::units;
 
 #[cfg(feature = "compile-reference-backend")]
@@ -508,9 +511,10 @@ fn attribute_net_refusal<B: MeshCompiler>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BoundsSource {
-    /// Read off the exact lowered geometry without tessellating: every leaf
-    /// was a mesh, an authored bounding box, a polygonal extrusion or a
-    /// block, bounded from its vertices, so the box is the shape's.
+    /// Read off the exact lowered geometry without tessellating, so the box
+    /// is the shape's: every leaf was a mesh, an authored bounding box, a
+    /// CSG primitive, or an extrusion or revolution of a profile made of
+    /// lines, circles and ellipses, alone or in a union.
     Exact,
     /// Taken from the compiled mesh. Exact for planar geometry; for curved
     /// geometry the mesh's vertices lie on the surface and chords cut
@@ -519,7 +523,8 @@ pub enum BoundsSource {
     Tessellated,
 }
 
-/// A product's axis-aligned bounds in world coordinates, in metres.
+/// A product's axis-aligned bounds in metres, in world coordinates or, from
+/// [`product_local_bounds`], in the product's own frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct ProductBounds {
@@ -550,11 +555,12 @@ pub fn product_bounds(
 ///
 /// The body is resolved and placed exactly as [`compile_product_mesh_with`]
 /// does, and returns `Ok(None)` in the same case: a product with no body
-/// representation. When every leaf is a mesh, an authored bounding box, a
-/// linear extrusion of a straight-edged profile or a block, the box is read
-/// off the lowered graph from their vertices without tessellating
-/// ([`BoundsSource::Exact`]). Otherwise -- a curved profile or surface, a
-/// boolean -- the body is compiled with `backend` and the mesh's bounds are
+/// representation. When every leaf is a mesh, an authored bounding box, a CSG
+/// primitive, or an extrusion or revolution of a profile made of lines,
+/// circles and ellipses, the box is read off the lowered graph without
+/// tessellating ([`BoundsSource::Exact`]); a union is as large as its
+/// operands. Otherwise -- a cut, a steel section, a B-spline, a sweep along a
+/// curve -- the body is compiled with `backend` and the mesh's bounds are
 /// used ([`BoundsSource::Tessellated`]).
 ///
 /// The result feeds a spatial index such as `axiolid_spatial::Bvh` directly;
@@ -572,11 +578,61 @@ pub fn product_bounds_with<B: MeshCompiler>(
     product: EntityId,
     tolerance: Tolerance,
 ) -> GeometryResult<Option<ProductBounds>> {
+    bounds_of(backend, model, product, tolerance, |session| {
+        lower_product_representation(session, product, RepresentationPurpose::Body)
+    })
+}
+
+/// The bounding box of one product's body along the axes of the product's
+/// own frame.
+///
+/// Uses [`default_backend`] for the tessellated fallback; see
+/// [`product_local_bounds_with`].
+///
+/// # Errors
+///
+/// As [`product_bounds_with`].
+#[cfg(feature = "compile-reference-backend")]
+pub fn product_local_bounds(
+    model: &Model,
+    product: EntityId,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ProductBounds>> {
+    product_local_bounds_with(&default_backend(), model, product, tolerance)
+}
+
+/// The bounding box of one product's body along the axes of the product's
+/// own frame: its length, width and height however it stands in the model.
+///
+/// As [`product_bounds_with`], without the product's `ObjectPlacement` and
+/// the context's `WorldCoordinateSystem`.
+///
+/// # Errors
+///
+/// As [`product_bounds_with`].
+pub fn product_local_bounds_with<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    tolerance: Tolerance,
+) -> GeometryResult<Option<ProductBounds>> {
+    let body = RepresentationPurpose::Body;
+    bounds_of(backend, model, product, tolerance, |session| {
+        lower_product_representation_in(session, product, body, Transform::identity())
+    })
+}
+
+/// The bounds of the body `lower` lowers for `product`.
+fn bounds_of<B: MeshCompiler>(
+    backend: &B,
+    model: &Model,
+    product: EntityId,
+    tolerance: Tolerance,
+    lower: impl FnOnce(&mut LoweringSession<'_>) -> GeometryResult<Option<NodeId>>,
+) -> GeometryResult<Option<ProductBounds>> {
     let scale = units::resolve(model)?;
     let mut session = LoweringSession::new(model, &scale);
-    let Some(root) =
-        lower_product_representation(&mut session, product, RepresentationPurpose::Body)?
-    else {
+    let Some(root) = lower(&mut session)? else {
         return Ok(None);
     };
     let lowered = session.finish(root)?;

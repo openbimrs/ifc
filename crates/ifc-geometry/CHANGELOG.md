@@ -12,6 +12,13 @@ everything released before per-crate changelogs began.
 
 ## [Unreleased]
 
+### Added (#826)
+
+- `product_local_bounds` and `product_local_bounds_with`: a product's box along the axes of its own frame, its length, width and height however it stands in the model.
+- `product_bounds` is exact for extrusions, tapered extrusions and revolutions of circles, hollow circles, ellipses, rounded rectangles and outlines with arcs, for the cylinder, cone, sphere and pyramid, and for unions of these. A round column of 400 mm was reported 398 mm wide, because the box came from its mesh. A cut, a steel section, a B-spline and a sweep along a curve are still measured on the mesh and say so (`BoundsSource::Tessellated`).
+
+Semver: minor (additive; more boxes are `Exact`).
+
 ### Fixed (#827)
 
 - `IfcFixedReferenceSweptAreaSolid` and `IfcDirectrixDerivedReferenceSweptAreaSolid` were placed twice: the directrix was lowered in the world frame and the solid was then placed by it again. The shape stood as far beside its product as the product stands from the origin, and a turned product turned it twice. The directrix is now lowered in the frame of the solid. `compile_sweep_directrix` was right.
